@@ -5,7 +5,7 @@ AMEN-1 is custom firmware for the M-VAVE FM-1 (made for the pink/purple edition)
 an instrument, not a DAW. Less is more: every button does what its label says, no menu diving.
 
 - **SELECT** picks the mode (DRUM or SYNTH), **PRESETS** the instrument, **ALGORITHM** its flavor.
-- **DRUM**: synthesized, tunable kits, one 16-step beat (accent, swing, mute, live record, tap tempo);
+- **DRUM**: synthesized, tunable kits, one 16-step beat (swing, mute, live record, tap tempo);
   black keys are pads, white keys are steps.
 - **SYNTH**: curated basses, keys, pads and leads over the running beat, with subtle piano help
   (note and chord names, key and scale like Push), chord mode and arpeggiator.

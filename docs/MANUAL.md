@@ -133,18 +133,17 @@ the next thing that shapes their colour (ATTACK, TAIL or DRIVE).
 
 ### The beat
 
-![SEQ: a grid with a row per voice and a column per step; the selected voice's row framed, accents brighter, the playhead a mint column.](img/amen-drum-seq.png "The step sequencer")
+![SEQ: a grid with a row per voice and a column per step; the selected voice's row framed, the playhead a mint column.](img/amen-drum-seq.png "The step sequencer")
 
 A project has **one beat of 16 steps**. Pick a voice with its black key, then press white keys to
-set its steps. Each press moves a step on: **off → on → accent → off.** An accent is the step's,
-the way it is on a 909: every voice on that step plays louder.
+set its steps. Each press turns a step **on or off.** Every hit plays at the same level.
 
 SEQ shows the whole beat as a grid: a row per voice, a column per step. The playhead is the mint
 column; the white keys light the selected voice's steps.
 
 | Knob | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
-| SEQ | SWING (50–75 %) | ACCENT (how much louder) | | TEMPO |
+| SEQ | SWING (50–75 %) | | | TEMPO |
 
 **Live record:** press REC, then PLAY, and play the pads. Each hit lands on the step that is
 playing. Press REC again to stop recording.
@@ -161,8 +160,7 @@ are the voices that play. Press SEQ to go back to the steps.
 
 ### Changing the kit
 
-Turn PRESETS to change the drum instrument. The beat moves over voice by voice, with its accents
-and mutes, so your groove keeps playing on the new kit.
+Turn PRESETS to change the drum instrument. The beat moves over voice by voice, with its mutes, so your groove keeps playing on the new kit.
 
 ---
 

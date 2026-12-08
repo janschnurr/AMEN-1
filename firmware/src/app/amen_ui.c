@@ -10,7 +10,7 @@
  *   ENV / LFO / ARP / SEL the synth's pages                FX the chain, again the next slot
  *   GLO settings   SAVE save now   PLAY start / stop   REC record the pads   OCT- / OCT+ octave
  *
- * DRUM: black keys = pads (play and pick the voice), white keys = the 16 steps (off, on, accent).
+ * DRUM: black keys = pads (play and pick the voice), white keys = the 16 steps (on/off).
  * SYNTH: all keys a keyboard.
  *
  * Built on X0X's engine, sequencer and project (one beat: pattern 1; the drum instrument is one of
@@ -273,7 +273,6 @@ static void perf_build(void)
         a->hit[DR_BD][0] = 0x1111u;
         a->hit[DR_CP][0] = 0x1010u;
         a->hit[DR_OH][0] = 0x4444u;
-        a->accent[0] = 0x0101u;
         if (i >= 1) {
             b->hit[D8_BD][0] = 0x1111u;
             b->hit[D8_CP][0] = 0x1010u;
@@ -287,7 +286,6 @@ static void perf_build(void)
             a->hit[DR_CR][0] = 0x0001u;
             a->hit[DR_RD][0] = 0x1111u;
             a->hit[DR_LT][0] = 0x4000u;
-            a->accent[0] = 0x1111u;
             b->hit[D8_SD][0] = 0x1010u;
             b->hit[D8_CH][0] = 0xFFFFu;
             b->hit[D8_CY][0] = 0x0101u;
@@ -1031,7 +1029,7 @@ static int find_param(int t, int v, const char *const *names, uint32_t *used)
 }
 
 /* ------------------------------------------------------------- the knobs --- */
-enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_ACCENT, K_SOON, K_GLO, K_STALLS };
+enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS };
 typedef struct {
     uint8_t kind, t, v, i, i2;         /* K_SEND: i the reverb send, i2 the delay send */
     const char *label;                 /* 0: the parameter's own name */
@@ -1089,7 +1087,6 @@ static void page_knobs(knob_t k[4])
     case P_SEQ:
     case P_MUTE:
         k[0] = KN(K_SWING, 0, 0, 0, 0, "SWING");
-        k[1] = KN(K_ACCENT, 0, 0, 0, 0, "ACCENT");
         k[3] = KN(K_TEMPO, 0, 0, 0, 0, "TEMPO");
         break;
     case P_ENV:
@@ -1245,6 +1242,8 @@ static void amen_apply(void)
         beat()->drum[k].len = 16;
         beat()->drum[k].rate = RATE_16;
     }
+    for (k = 0; k < NKIT; k++)                         /* accents are gone: none left over from an older beat */
+        memset(beat()->drum[k].accent, 0, sizeof beat()->drum[k].accent);
     seq.mute = seq_part_mask(!kit()) | (1u << (MUTE_BASS0 + 1)) | (1u << MUTE_BRK);
     seq.ch[PART_808] = seq.ch[PART_909];               /* one drum channel, whichever machine plays */
     proj.sound.v[T_MST][0][MST_PUMPSRC] = (uint8_t)(kit() ? PUMP_808 : PUMP_909);
@@ -1390,7 +1389,6 @@ static int kmax(const knob_t *k)
     case K_SEND: d = engine_param(k->t, k->v, k->i); return d ? d->max : 0;
     case K_TEMPO: return 200;
     case K_SWING: return 100;
-    case K_ACCENT: return 127;
     case K_GLO: return glo_max(ui.glo_sel);
     case K_STALLS: return 1;
     default: return 0;
@@ -1403,7 +1401,6 @@ static int kget(const knob_t *k)
     case K_SEND: return pget(k->t, k->v, k->i);
     case K_TEMPO: return (int)(seq.bpm + 0.5f);
     case K_SWING: return beat()->swing;
-    case K_ACCENT: return 127 - seq.accent_q7;
     case K_GLO: return glo_get(ui.glo_sel);
     case K_STALLS: return perf.stalls_on;
     default: return 0;
@@ -1430,7 +1427,6 @@ static void kset(const knob_t *k, int v)
         mark_dirty();
         break;
     case K_SWING: beat()->swing = (uint8_t)v; mark_dirty(); break;
-    case K_ACCENT: seq.accent_q7 = (uint8_t)(127 - v); mark_dirty(); break;
     case K_STALLS:
         perf.stalls_on = (uint8_t)v;
         plat_stalls_enable(v);
@@ -1454,7 +1450,6 @@ static void kvalue(const knob_t *k, int v, char *num, char *unit)
     switch (k->kind) {
     case K_TEMPO: put_i(num, v); put_s(unit, "BPM"); return;
     case K_SWING: put_i(num, 50 + v / 4); put_s(unit, "%"); return;
-    case K_ACCENT: put_i(num, v); return;
     case K_GLO: glo_value(ui.glo_sel, num); return;
     case K_STALLS: put_s(num, ONOFF_N[v & 1]); return;
     case K_SOON: put_s(num, "-"); return;
@@ -1505,19 +1500,10 @@ static void live_hit(int role)
     mark_dirty();
 }
 
-/* a white key, a step of the voice: off, on, accent (the step's, every voice on it: as the 909), off */
+/* a white key, a step of the voice: on or off (no accents: every hit plays at the same level) */
 static void step_key(int s)
 {
-    dpart_t *d = drums();
-    uint32_t *h = d->hit[veng(ui.voice)];
-    if (!sm_get(h, s))
-        sm_set(h, s);
-    else if (!sm_get(d->accent, s))
-        sm_set(d->accent, s);
-    else {
-        sm_flip(h, s);
-        sm_flip(d->accent, s);
-    }
+    sm_flip(drums()->hit[veng(ui.voice)], s);
     mark_dirty();
 }
 
@@ -2186,7 +2172,7 @@ static const char *footer(void)
     case P_HOME:
         return ui.mode == M_DRUM ? "BLACK KEYS PLAY   WHITE KEYS STEP" : "PLAY THE KEYS   OCT- OCT+: OCTAVE";
     case P_EDIT: return ui.mode == M_DRUM ? "HOME: BACK   SEQ: STEPS" : "HOME: BACK   OCT- OCT+: OCTAVE";
-    case P_SEQ: return "WHITE KEY: ON > ACCENT > OFF   SEQ: MUTE";
+    case P_SEQ: return "WHITE KEY: STEP ON/OFF   SEQ: MUTE";
     case P_MUTE: return "BLACK KEYS MUTE   SEQ: STEPS";
     case P_FX: return "FX AGAIN: NEXT SLOT";
     case P_GLO: return "SELECT: ROW   KNOB 1: VALUE   GLO: BACK";

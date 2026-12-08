@@ -8,8 +8,8 @@ Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
   instrument, ALGORITHM the flavor. HOME goes home (tap it there for tap tempo), EDIT is the sound,
   SEQ the steps and again MUTE, FX the effects and again the next slot, GLO the settings.
   ENV, LFO, ARP and SEL open the synth's pages (their engines arrive in M3).
-- **One beat per project**, 16 steps: black keys are pads, white keys steps. A step goes
-  off → on → accent → off. REC + PLAY records the pads.
+- **One beat per project**, 16 steps: black keys are pads, white keys steps. A tap turns a step
+  on or off. REC + PLAY records the pads.
 - **Change the kit and keep the groove:** the beat moves from the 808 to the 909 voice by voice.
 - **New screens:** the voices standing over their keys (stem = level, lean = pan, a hit makes
   them jump), a large voice picture on EDIT (rings = decay), the beat as a grid, mute chips, the

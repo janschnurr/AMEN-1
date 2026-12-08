@@ -77,7 +77,7 @@ A flavor is a finished sound to start from. You turn through flavors until one f
 |---|---|---|---|---|
 | DRUM home | LEVEL | PAN | SEND | TEMPO |
 | DRUM edit | TUNE | DECAY | TONE | CHARACTER (snappy / noise / drive, per voice) |
-| DRUM seq / mute | SWING (50–75 %) | ACCENT (strength) | — | TEMPO |
+| DRUM seq / mute | SWING (50–75 %) | — | — | TEMPO |
 | SYNTH play | Macro 1 | Macro 2 | Macro 3 | Macro 4 (per flavor, e.g. REESE: DETUNE · CUTOFF · RESO · GLIDE) |
 | SYNTH edit | 4 more sound parameters per engine (incl. SEND) | | | |
 | ENV | ATTACK | DECAY | SUSTAIN | RELEASE |
@@ -105,7 +105,7 @@ Knob 4 is TEMPO on every DRUM page, so tempo is always in the same place.
 **Sequencer (one beat per project):**
 
 - 16 steps, one pattern. No pattern switching, no song mode.
-- Step on a white key: off → on → **accent** → off.
+- Step on a white key: on / off. No accents (user decision: no double-tap layers).
 - Swing global, tempo 60–200 BPM, **tap tempo** via HOME.
 - **Live record:** REC + PLAY, play pads, quantized to 16ths.
 - **Mute** per voice on the MUTE page (SEQ again): black keys toggle mutes.
@@ -179,7 +179,7 @@ Always on:
   - DELAY: echo rings getting smaller; SPACE: a room that grows with size
   - TAPE/COLOR: two reels (own design); FILTER: a curve that bends live
 - DRUM home: every voice as an abstract shape reacting to its triggers; size = level, position = pan.
-- Sequencer: steps as colored blocks, accent as brightness, a running light as playhead.
+- Sequencer: steps as colored blocks, a running light as playhead.
 - Boot animation with the AMEN-1 logo (own design). Transitions < 250 ms.
 - Key LEDs mirror state: steps, selected voice, mutes, scale tones.
 
@@ -226,7 +226,7 @@ Every milestone ends with a **tagged release (.fwsc)**, a changelog entry and a 
 
 **M2 – DRUM mode**
 
-- Instruments and flavors from §6, voice parameters, sequencer (accent, swing, mute, live record, tap tempo), first scenes.
+- Instruments and flavors from §6, voice parameters, sequencer (swing, mute, live record, tap tempo), first scenes.
 - ✅ Acceptance: user builds a DnB 2-step, a boom bap and a house beat, tunes the kick like an 808 and records it.
 
 **M3 – SYNTH mode**

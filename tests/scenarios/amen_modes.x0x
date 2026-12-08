@@ -11,6 +11,7 @@ tapkey b1
 tapkey w4
 tapkey w12
 tapkey w12
+tapkey w12
 tapkey b3
 tapkey w0
 tapkey w2
@@ -21,7 +22,7 @@ tapkey w10
 tapkey w12
 tapkey w14
 expect voice 3
-expect step1.13 2
+expect step1.13 1
 expect step0.1 1
 expect step0.2 0
 tap PLAY
@@ -58,7 +59,7 @@ expect page 0
 # PRESETS: the 909, the beat moves over
 turn PRESET 1
 expect kit 0
-expect step1.13 2
+expect step1.13 1
 expect step3.3 1
 wait 400
 shot drum_909.png

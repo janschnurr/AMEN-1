@@ -16,9 +16,8 @@ expect tempo 120
 expect dirty 1
 backup proj.x0b
 expect dirty 0
-# ---- changed and saved: 125 BPM, step 5 off (on > accent > off), step 3 on
+# ---- changed and saved: 125 BPM, step 5 off (one tap), step 3 on
 turn K4 5 100
-tapkey w4
 tapkey w4
 tapkey w2
 tap SAVE
