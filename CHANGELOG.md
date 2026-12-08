@@ -2,6 +2,27 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 0.1.0 (M1, design and controls) – unreleased
+
+- **New controls, all on the labels** (SPEC.md §5): SELECT picks DRUM or SYNTH, PRESETS the
+  instrument, ALGORITHM the flavor. HOME goes home (tap it there for tap tempo), EDIT is the sound,
+  SEQ the steps and again MUTE, FX the effects and again the next slot, GLO the settings.
+  ENV, LFO, ARP and SEL open the synth's pages (their engines arrive in M3).
+- **One beat per project**, 16 steps: black keys are pads, white keys steps. A step goes
+  off → on → accent → off. REC + PLAY records the pads.
+- **Change the kit and keep the groove:** the beat moves from the 808 to the 909 voice by voice.
+- **New screens:** the voices standing over their keys (stem = level, lean = pan, a hit makes
+  them jump), a large voice picture on EDIT (rings = decay), the beat as a grid, mute chips, the
+  synth's wave with a little keyboard, a picture per effect, the settings as a list.
+- **Four knobs, four colours** everywhere: pink, lilac, mint, peach. One palette (pink/lilac).
+- **Animated start screen** and a quick colour wipe when you change mode (under 250 ms).
+- **The screen gives way to the sound:** fewer frames when the audio is busy, never the other way.
+- Note names in Ableton's format (A#, C3 = MIDI 60).
+- **Removed** (less is more): the second 303, TB-3PO, song mode, the break player and its upload
+  page, pattern banks, probability, p-locks, knob motion recording, undo, help cards, MIDI CC,
+  extra colour themes. Projects saved by X0X still load (their pattern 1 plays).
+- New manual, in English, with the controls per mode.
+
 ## 0.0.1 (M0, foundation) – unreleased
 
 - AMEN-1 is born: a fork of X0X (upstream commit `37dbb02`), playing exactly like X0X.

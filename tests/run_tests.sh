@@ -97,7 +97,6 @@ else
 fi
 run upload-images sh -c "python3 tests/host/make_test_loops.py build/test_loops && \
     python3 tools/upload_breaks.py --dry-run build/test_upload build/test_loops/loop*.wav"
-command -v node >/dev/null 2>&1 && run breaks-web node web/test_breaks.mjs   # the browser uploader: upload_breaks.py's bytes
 run host-build sh host/build_host.sh
 # the MIDI CC map (engine.c): the drum voices' pots by name, every CC its pot's own (or an alias), a value out and
 # back in unchanged (after the host build: the engine needs its generated tables)

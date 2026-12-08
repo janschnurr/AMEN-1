@@ -1,21 +1,23 @@
 # AMEN-1 for the M-VAVE FM-1
 
 AMEN-1 is custom firmware for the M-VAVE FM-1 (made for the pink/purple edition): a pocket box for
-**drum & bass and hip-hop**. You program drums, jam with basses and synths, and sample the results
-into an SP-404 or Ableton. It is an instrument, not a DAW.
+**liquid drum & bass, boom bap and house**. You start ideas on it and finish them in Ableton. It is
+an instrument, not a DAW. Less is more: every button does what its label says, no menu diving.
 
-Planned (see [SPEC.md](SPEC.md)):
+- **SELECT** picks the mode (DRUM or SYNTH), **PRESETS** the instrument, **ALGORITHM** its flavor.
+- **DRUM**: synthesized, tunable kits, one 16-step beat (accent, swing, mute, live record, tap tempo);
+  black keys are pads, white keys are steps.
+- **SYNTH**: curated basses, keys, pads and leads over the running beat, with subtle piano help
+  (note and chord names, key and scale like Push), chord mode and arpeggiator.
+- One shared FX chain (filter, color, delay, space, pump) with a send per voice, a warm master.
+- A look inspired by the OP-1, professional but playful, in pink and lilac, with four colour-coded
+  knobs and an animated scene for every sound and effect.
 
-- **DRUM mode**: synthesized, tunable kits (808, 909, 707, 606, BOOM BAP, DNB, LOFI, your own breaks)
-  with a 16-step sequencer: velocity, swing, tap tempo, live and step recording.
-- **SYNTH mode**: curated bass, keys, pad and bell presets with scale lock, chord mode and arpeggiator.
-- A 4-slot FX chain (filter, color, delay, space), PUMP and a master limiter.
-- A look inspired by the OP-1, professional but playful, in a pink/purple palette, with four
-  colour-coded knobs and an animated scene for every sound and effect.
+The full plan is in [SPEC.md](SPEC.md), the manual in [docs/MANUAL.md](docs/MANUAL.md).
 
-> **Status: 0.0.x (milestone M0).** AMEN-1 is currently [X0X](https://github.com/charlesvestal/fm1-x0x)
-> with a new name, its own start screen and its own install pages. Everything X0X does works the
-> same. AMEN-1's own modes arrive milestone by milestone; see [CHANGELOG.md](CHANGELOG.md).
+> **Status: 0.1.x (milestone M1).** AMEN-1's controls and look are in place, on X0X's 808, 909 and
+> 303. More kits and flavors (M2), the synth engines (M3) and the final effects (M4) follow; see
+> [CHANGELOG.md](CHANGELOG.md).
 
 ## Try, install, go back
 
@@ -36,7 +38,7 @@ See [docs/DEV.md](docs/DEV.md) (setup on Linux/WSL, build, tests, simulator, rel
 ```
 ./build.sh                 # build/x0x.fwsc (development build)
 tests/run_tests.sh         # all host tests, including the whole app in the simulator
-tools/release.sh 0.0.1     # release package, tests and the GitHub Pages site in build/pages
+tools/release.sh 0.1.0     # release package, tests and the GitHub Pages site in build/pages
 ```
 
 ## Licence and credits
@@ -50,5 +52,4 @@ M-VAVE and FM-1 are trademarks of their owners. TR-808, TR-909, TR-707, TR-606 a
 Roland trademarks, used only to describe what sounds are modelled on. OP-1 is a trademark of
 Teenage Engineering, named only as a design inspiration: AMEN-1 contains no Teenage Engineering
 code, graphics, data or sounds. AMEN-1 is not affiliated with or endorsed by M-VAVE, Roland,
-Teenage Engineering or Hügelton Instruments. AMEN-1 ships no recorded samples; breaks you load are
-your own and keep their own copyright.
+Teenage Engineering or Hügelton Instruments. AMEN-1 ships no recorded samples.

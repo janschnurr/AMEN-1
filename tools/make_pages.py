@@ -2,17 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Make the AMEN-1 site for GitHub Pages (https://janschnurr.github.io/AMEN-1/), after X0X's:
 
-  index.html                  what X0X is, and the three ways in: install, manual, source
-  emu/                        X0X in the browser (web/emu: build/emu, from web/emu/build.sh), with the screen reader
+  index.html                  what AMEN-1 is, and the ways in: try, install, manual, source
+  emu/                        AMEN-1 in the browser (web/emu: build/emu, from web/emu/build.sh), with the screen reader
                               (words.js, words/ below, and fm1-reader's voice in emu/reader/)
   install/index.html          the web installer (web/x0x_installer.html, with fm1pkg.js, fm1ota.js
                               and the package's metadata inlined; Chrome or Edge, Web MIDI)
-  breaks/index.html           your own break loops onto the FM-1 (web/x0x_breaks.html with
-                              x0x_breaks.js inlined; Chrome or Edge, Web MIDI)
   backup/index.html           the project to a file and back (web/backup/index.html; Chrome or Edge, Web MIDI)
   manual/index.html, img/     the manual (tools/manual_html.py, from docs/MANUAL.md)
-  manual-ja/index.html        its Japanese translation (docs/manual-ja.html; the manual's img/)
-  new/index.html, img/new/    what's new in each version (the same, from docs/NEW.md)
   firmware/x0x-VERSION.fwsc   the package the installer writes; also the download
 
   tools/make_pages.py build/x0x-0.1-beta.fwsc 0.1-beta OUT_DIR
@@ -85,15 +81,15 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </div>
 <div class="knobs" aria-hidden="true"><i style="background:var(--pink)"></i><i style="background:var(--lav)"></i><i style="background:var(--mint)"></i><i style="background:var(--peach)"></i></div>
 <p class="lede">AMEN-1 is custom firmware for the M-VAVE FM-1: a pocket box for drum &amp; bass and hip-hop.
-Program drums, jam with basses and synths, all in pink and lilac. Version __VERSION__ is still largely
-X0X by Charles Vestal; AMEN-1's own DRUM and SYNTH modes arrive step by step.</p>
+Two modes, three layers, four coloured knobs: pick DRUM or SYNTH, an instrument and a flavor, and shape it.
+Version __VERSION__ has AMEN-1's controls and look on X0X's 808, 909 and 303; more kits, synths and effects
+arrive step by step.</p>
 <div class="status">AMEN-1 installs and uninstalls the way X0X and Felucca do, and the installer can put M-VAVE's own
 firmware back. You install it at your own risk.</div>
 <nav class="ways" aria-label="AMEN-1">
   <a href="emu/"><strong>Try it in the browser</strong><span>Listen right here, and play it with a mouse, a touch screen or the keyboard. It runs the same code as the FM-1.</span></a>
   <a href="install/"><strong>Install v__VERSION__</strong><span>Connect your FM-1 by USB and install from Chrome or Edge. There is nothing to install on your computer.</span></a>
-  <a href="manual/"><strong>Manual</strong><span>Controls, keys and knobs (X0X's manual until AMEN-1's own modes arrive).</span></a>
-  <a href="breaks/"><strong>Your own breaks</strong><span>Load your own loops into the sample slots from Chrome or Edge.</span></a>
+  <a href="manual/"><strong>Manual</strong><span>Every button, knob and key, mode by mode.</span></a>
   <a href="backup/"><strong>Back up your project</strong><span>Save your project to a file and load it back later.</span></a>
   <a href="firmware/__PKG__"><strong>Download __PKG__</strong><span>For the command-line installer: <code>python3 tools/fm1_install.py __PKG__</code></span></a>
   <a href="__REPO__"><strong>Source</strong><span>On GitHub under GPL-3.0. A fork of X0X (Charles Vestal), built on Felucca (Hügelton Instruments).</span></a>
@@ -118,7 +114,7 @@ def main(pkg, version, out):
     name = f"amen1-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
     if out.exists():
         shutil.rmtree(out)
-    for d in ("install", "manual", "firmware", "breaks", "backup", "new"):
+    for d in ("install", "manual", "firmware", "backup"):
         (out / d).mkdir(parents=True)
     shutil.copy(pkg, out / "firmware" / name)
     # the installer
@@ -131,25 +127,12 @@ def main(pkg, version, out):
             raise SystemExit(f"x0x_installer.html must contain {mark} once")
     (out / "install" / "index.html").write_text(page.replace("/*LIB*/", lib).replace("/*META*/", meta), encoding="utf-8")
     # the break loop uploader
-    page = (SRC / "web" / "x0x_breaks.html").read_text(encoding="utf-8")
-    if page.count("/*LIB*/") != 1:
-        raise SystemExit("x0x_breaks.html must contain /*LIB*/ once")
-    lib = strip_module((SRC / "web" / "x0x_breaks.js").read_text(encoding="utf-8"))
-    (out / "breaks" / "index.html").write_text(page.replace("/*LIB*/", lib), encoding="utf-8")
     # the backup page (self-contained)
     shutil.copy(SRC / "web" / "backup" / "index.html", out / "backup" / "index.html")
     # the manual (a complete page; its images beside it)
     subprocess.run([sys.executable, str(SRC / "tools" / "manual_html.py"), str(SRC / "docs" / "MANUAL.md"),
                     str(out / "manual" / "index.html")], check=True, capture_output=True)
     shutil.copytree(SRC / "docs" / "img", out / "manual" / "img")
-    # the Japanese translation (a complete page, kept by hand): the English manual's pictures
-    (out / "manual-ja").mkdir(exist_ok=True)
-    ja = (SRC / "docs" / "manual-ja.html").read_text(encoding="utf-8")
-    (out / "manual-ja" / "index.html").write_text(ja.replace('src="img/', 'src="../manual/img/'), encoding="utf-8")
-    # what's new (the same converter; its pictures beside it)
-    subprocess.run([sys.executable, str(SRC / "tools" / "manual_html.py"), str(SRC / "docs" / "NEW.md"),
-                    str(out / "new" / "index.html")], check=True, capture_output=True)
-    shutil.copytree(SRC / "docs" / "img" / "new", out / "new" / "img" / "new")
     # the landing page
     (out / "index.html").write_text(LANDING.replace("__VERSION__", html.escape(version)).replace("__PKG__", name)
                                     .replace("__REPO__", REPO), encoding="utf-8")
@@ -167,7 +150,7 @@ def main(pkg, version, out):
         '<h1>The screen reader has moved</h1>\n<p>It is now at <a href="https://charlesvestal.github.io/fm1-reader/">'
         'charlesvestal.github.io/fm1-reader</a>.</p>\n</main>\n</body>\n</html>\n', encoding="utf-8")
     (out / ".nojekyll").write_text("")
-    print(f"site: {out}: index.html, install/ ({product}), manual/, breaks/, backup/, new/, firmware/{name} ({len(raw)} B)")
+    print(f"site: {out}: index.html, install/ ({product}), manual/, backup/, firmware/{name} ({len(raw)} B)")
 
 
 if __name__ == "__main__":

@@ -157,10 +157,10 @@ static char *put_i(char *b, int v)
     return b;
 }
 static const char *const NOTE_N[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-static char *put_note(char *b, int n)
+static char *put_note(char *b, int n)            /* AMEN-1: Ableton's names, C3 = MIDI 60 */
 {
     b = put_s(b, NOTE_N[(n % 12 + 12) % 12]);
-    return put_i(b, n / 12 - 1);
+    return put_i(b, n / 12 - 2);
 }
 static char *put_hex(char *b, uint32_t v, int digits)
 {
@@ -1246,6 +1246,7 @@ static void amen_apply(void)
         beat()->drum[k].rate = RATE_16;
     }
     seq.mute = seq_part_mask(!kit()) | (1u << (MUTE_BASS0 + 1)) | (1u << MUTE_BRK);
+    seq.ch[PART_808] = seq.ch[PART_909];               /* one drum channel, whichever machine plays */
     proj.sound.v[T_MST][0][MST_PUMPSRC] = (uint8_t)(kit() ? PUMP_808 : PUMP_909);
     engine_set(T_MST, 0, MST_PUMPSRC, proj.sound.v[T_MST][0][MST_PUMPSRC]);
 }
@@ -1770,31 +1771,31 @@ static void step_lane(int32_t y, int role, uint16_t col)
     }
 }
 
+/* DRUM home: every voice stands over its black key, a stem as tall as its level, its shape on top,
+ * leaning with its pan; a hit lights it and makes it jump */
 static void draw_drum_home(void)
 {
     int bl, sel = ui.voice;
-    int32_t y = 40;
     char t[24];
-    cv_rect(0, 66, 240, 1, C_LINE);                    /* the keys' edge: each shape stands over its key */
+    cv_rect(0, 66, 240, 1, C_LINE);                    /* the keys' edge */
     for (bl = 0; bl < NROLE; bl++) {
-        int32_t x = black_x(bl);
+        int32_t x = black_x(bl), top;
         float lv = pot01(kit_target(), veng(bl), "Level"), pn = pot01(kit_target(), veng(bl), "Pan") - 0.5f;
-        float h = hit_of(bl), r = 3.5f + lv * 3.5f + h * 3.0f;
-        uint16_t c = muted(bl) ? C_DIM : blend(bl == sel ? C_DRUM : C_AMB, C_ACT, (int)(h * 12.0f));
-        cv_rect(x, 62, 1, 4, bl == sel ? C_DRUM : C_LINE);
-        if (bl == sel) {
-            cv_rect(x, y + 11, 1, 51 - 11, dim(C_DRUM, 6));
-            circle((float)x + pn * 8.0f + 0.5f, (float)y + 0.5f, r + 3.5f, C_INK);
-        }
-        voice_shape(bl, (float)x + pn * 8.0f + 0.5f, (float)y + 0.5f, r, c);
-        if (muted(bl))
-            cv_rect(x - 5, y, 11, 1, C_WARN);
+        float h = hit_of(bl), r = 4.0f + h * 2.5f, cx = (float)x + pn * 7.0f + 0.5f;
+        int mu = muted(bl);
+        uint16_t c = mu ? C_DIM : blend(bl == sel ? C_DRUM : C_AMB, C_ACT, (int)(h * 12.0f));
+        top = 58 - (int32_t)(lv * 36.0f) - (int32_t)(h * 4.0f);
+        cv_line(x, 65, (int32_t)cx, top + (int32_t)r, mu ? C_LINE : bl == sel ? dim(C_DRUM, 10) : C_DIM);
+        if (bl == sel)
+            circle(cx, (float)top + 0.5f, r + 3.0f, C_INK);
+        voice_shape(bl, cx, (float)top + 0.5f, r, c);
+        if (mu)
+            cv_rect(x - 5, top, 11, 1, C_WARN);
     }
-    cv_text(6, 4, &FONT_XS, "VOICES", C_GRAY);
-    put_s(put_s(t, ui.rec ? "REC " : ""), "TAP HOME: TEMPO");
-    text_r(234, 4, &FONT_XS, t, ui.rec ? C_REC : C_DIM);
+    put_s(put_s(t, ui.rec ? "REC  " : ""), "TAP HOME: TEMPO");
+    text_r(234, 2, &FONT_XS, t, ui.rec ? C_REC : C_DIM);
     cv_text(6, vc(&FONT_M, 72, 26), &FONT_M, ROLE_N[kit()][sel], C_INK);
-    text_r(234, vc(&FONT_XS, 74, 22), &FONT_XS, muted(sel) ? "MUTED" : INST_N[M_DRUM][ui.inst[M_DRUM]],
+    text_r(234, vc(&FONT_XS, 74, 22), &FONT_XS, muted(sel) ? "MUTED" : ROLE_S[kit()][sel],
            muted(sel) ? C_WARN : C_GRAY);
     step_lane(114, sel, C_DRUM);
 }
@@ -1962,7 +1963,7 @@ static void draw_fx(void)
                 g += reso * 22.0f * fm_maxf(0.0f, 1.0f - fm_fabsf(d) * 9.0f);
             y = 70 - (int32_t)g;
             y = y < y0 + 4 ? y0 + 4 : y > 134 ? 134 : y;
-            cv_rect(x, y + 1, 1, 136 - y, dim(C_KNOB(0), 3));
+            cv_rect(x, y + 1, 1, 136 - y, dim(C_KNOB(0), 2));
             if (x)
                 cv_line(x - 1, py, x, y, C_KNOB(0));
             py = y;
