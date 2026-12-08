@@ -50,6 +50,10 @@ float engine_fx_dl_wb(void);                                /* ping-pong: an ech
 int engine_fx_dl_ping(void);                                /* ping-pong on (PING WIDTH above 0) */
 extern volatile uint32_t eng_guard_count;                   /* times it engaged (PERF screen) */
 extern volatile uint8_t eng_step[NTRACKS];   /* playheads for the UI */
+/* AMEN-1 live record: a hit recorded onto the NEXT step (played just before it) has already sounded,
+ * so the sequencer skips that voice's next hit once. The UI sets a flag (a byte: no read-modify-write
+ * against the audio ISR), the ISR clears it */
+extern volatile uint8_t eng_rec_skip[NKIT][NDRUM];
 extern volatile uint16_t eng_peak[NPARTS];   /* part meters, Q15, decaying (UI) */
 extern volatile uint8_t eng_hit[NKIT][NDRUM]; /* each drum track's last hit, 255 = full velocity (the UI lets it fall) */
 #define SCOPE_N 256u

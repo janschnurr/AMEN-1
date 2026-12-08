@@ -953,6 +953,8 @@ static int expect(const char *what, const char *val)
         got = ui.fx;
     else if (!strcmp(what, "oct"))
         got = ui.oct;
+    else if (!strcmp(what, "swing"))                /* AMEN-1: the beat's swing, 0..100 (50..75 %) */
+        got = proj.pat[0].swing;
     else if (!strcmp(what, "rec"))
         got = ui.rec;
     else if (!strcmp(what, "voice"))                /* the drum voice (role, black key 0..10) */

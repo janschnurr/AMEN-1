@@ -357,8 +357,13 @@ static int prob_skip(int part, int v)                 /* ISR: 1 = this hit does 
     return prob_rng % 100u >= p;
 }
 static void s_drum(void *x, int kit, int v, float vel);
+volatile uint8_t eng_rec_skip[NKIT][NDRUM];
 static int s_drum_seq(void *x, int kit, int v, float vel)
 {
+    if ((unsigned)kit < NKIT && (unsigned)v < NDRUM && eng_rec_skip[kit][v]) {
+        eng_rec_skip[kit][v] = 0;        /* recorded a moment early: the live hit was this step's */
+        return 0;
+    }
     if (prob_skip(kit, v))
         return 0;
     s_drum(x, kit, v, vel);

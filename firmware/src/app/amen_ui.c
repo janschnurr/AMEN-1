@@ -1534,12 +1534,19 @@ static void kturn(const knob_t *k, int e, int role)
 /* ================================================================= input === */
 static void live_hit(int role)
 {
-    int s;
-    engine_drum(kit(), veng(role), 0.8f);
+    const seq_track_t *t = &seq.t[TRK_DRUM + kit()];
+    int s, v = veng(role);
+    engine_drum(kit(), v, 0.8f);
     if (!ui.rec || !seq.playing)
         return;
+    /* quantised to the nearest 16th: in the second half of a step the hit belongs to the next one */
     s = eng_step[TRK_DRUM + kit()] & 15;
-    sm_set(drums()->hit[veng(role)], s);
+    if (t->started && t->to_next < t->step_len / 2u) {
+        s = (s + 1) & 15;
+        if (!sm_get(drums()->hit[v], s))
+            eng_rec_skip[kit()][v] = 1;
+    }
+    sm_set(drums()->hit[v], s);
     mark_dirty();
 }
 
@@ -1609,6 +1616,7 @@ static void button_press(int b)
     }
     switch (b) {
     case B_PLAY:
+        memset((void *)eng_rec_skip, 0, sizeof eng_rec_skip);
         if (seq.playing)
             seq_stop(&seq);
         else

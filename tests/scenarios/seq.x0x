@@ -1,0 +1,34 @@
+# M2 sequencer: swing on SEQ (knob 1), live record (REC + PLAY) quantised to the nearest 16th, mutes.
+wait 300
+tap SEQ
+expect page 2
+expect swing 0
+turn K1 20 80
+expect swing 20
+turn K1 -20 80
+# record the rim (black key 9) at 120 BPM: a 16th is 125 ms. In the simulator a hit at 1000..1040 ms
+# lands on step 10 and one 1060..1140 ms on step 11: each step takes the hits from half a step before
+# it to half a step into it (nearest 16th), not only the ones after it starts
+tap REC
+expect rec 1
+tap PLAY
+wait 1030
+tapkey b8
+wait 60
+tapkey b8
+wait 200
+tap PLAY
+tap REC
+expect rec 0
+expect step8.9 0
+expect step8.10 1
+expect step8.11 1
+expect step8.12 0
+shot rec.png
+# MUTE (SEQ again): the black keys mute their voices
+tap SEQ
+expect page 3
+tapkey b0
+expect muted0 1
+tapkey b0
+expect muted0 0
