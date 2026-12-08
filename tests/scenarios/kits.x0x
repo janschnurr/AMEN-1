@@ -1,0 +1,56 @@
+# M2: PRESETS turns through the drum instruments, ALGORITHM through each one's flavors. A flavor
+# sets the engine's sound pots (defaults plus its own), keeps the pans, and both are saved.
+wait 300
+expect inst 0
+expect flav 0
+expect kit 1
+expect sound1.0.2 87
+# a pan moved by hand stays through a flavor change (808 BD PAN: 1.0.9)
+tap HOME
+turn K2 -10 80
+expect sound1.0.9 54
+# 808 BOOM BAP: the kick shorter and darker, rounded by SAT
+turn ALGO 1
+expect flav 1
+expect sound1.0.2 72
+expect sound1.0.1 30
+expect sound1.0.6 2
+expect sound1.0.9 54
+# past the last flavor it stays on the last (808 has five)
+turn ALGO 9
+expect flav 4
+expect sound1.0.6 6
+# back to CLASSIC: the defaults again
+turn ALGO -9
+expect flav 0
+expect sound1.0.2 87
+expect sound1.0.6 0
+# the 909 (kit 0); then the SP-12: the 909 engine through the crusher (909 BD: DRIVE 0.0.6, DIST 0.0.7)
+turn PRESET 1
+expect inst 1
+expect kit 0
+expect flav 0
+expect sound0.0.7 0
+turn PRESET 3
+expect inst 4
+expect kit 0
+expect flav 0
+expect sound0.0.7 6
+expect sound0.0.6 50
+wait 300
+shot sp12.png
+# the 606 on the 808 engine: a short kick, tuned up
+turn PRESET -1
+expect inst 3
+expect kit 1
+expect sound1.0.2 44
+expect sound1.0.3 80
+turn ALGO 1
+expect flav 1
+# saved: the instrument and flavor come back after a power cycle
+tap SAVE
+reboot
+expect inst 3
+expect flav 1
+expect kit 1
+expect sound1.0.6 6

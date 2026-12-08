@@ -945,6 +945,10 @@ static int expect(const char *what, const char *val)
         got = ui.page;
     else if (!strcmp(what, "kit"))                  /* the drum machine playing: 0 the 909, 1 the 808 */
         got = kit();
+    else if (!strcmp(what, "inst"))                 /* AMEN-1: the drum instrument (0 808, 1 909, 2 707, 3 606, 4 SP-12) */
+        got = ui.inst[M_DRUM];
+    else if (!strcmp(what, "flav"))                 /* AMEN-1: the drum flavor */
+        got = ui.flav[M_DRUM];
     else if (!strcmp(what, "fx"))                   /* the FX slot */
         got = ui.fx;
     else if (!strcmp(what, "oct"))

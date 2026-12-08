@@ -39,11 +39,8 @@ static const char *const PAGE_N[NPAGES] = {"HOME", "EDIT", "SEQ", "MUTE", "ENVEL
 enum { FX_FILTER, FX_COLOR, FX_DELAY, FX_SPACE, FX_PUMP, NFXSLOTS };
 static const char *const FXSLOT_N[NFXSLOTS] = {"FILTER", "COLOR", "DELAY", "SPACE", "PUMP"};
 
-/* instruments and their flavors (SPEC.md 6, 7): what exists so far; M2 and M3 add the rest */
-#define NINST_MAX 5
-static const char *const INST_N[2][NINST_MAX] = {{"808", "909"}, {"BASS"}};
-static const uint8_t INST_NUM[2] = {2, 1};
-static const char *const FLAVOR_N[2][NINST_MAX] = {{"CLASSIC", "CLASSIC"}, {"ACID"}};
+/* instruments and their flavors (SPEC.md 6, 7): the drums' in amen_kits.h; the synth's come in M3 */
+#include "amen_kits.h"
 
 /* the drum voices by role, one per black key, left to right: the hand finds kick, snare and clap
  * together, the hats beside them, then the toms, then rim, cymbal, ride / cowbell */
@@ -63,7 +60,7 @@ static const char *const ROLE_S[NKIT][NROLE] = {
 
 typedef struct {
     uint8_t mode, page, prev_page;
-    uint8_t inst[2];                   /* each mode's instrument (DRUM's is saved: proj.set.amen) */
+    uint8_t inst[2], flav[2];          /* each mode's instrument and flavor (DRUM's are saved: proj.set.amen) */
     uint8_t voice;                     /* the drum voice (role) the knobs and the steps are */
     uint8_t fx;                        /* the FX slot */
     uint8_t glo_sel, glo_top;          /* GLO: the row */
@@ -123,7 +120,11 @@ static struct {
     float bpm;
 } perf = {.test = PT_IDLE};
 
-static int kit(void) { return ui.inst[M_DRUM] == 0 ? 1 : 0; }   /* the drum machine: 808 = X0X's kit 1 */
+static int kit(void) { return DINST[ui.inst[M_DRUM]].kit; }   /* the drum engine: 0 = 909, 1 = 808 */
+static int inst_num(int m) { return m == M_DRUM ? NDINST : 1; }
+static int flav_num(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].nflav : 1; }
+static const char *inst_name(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].name : "BASS"; }
+static const char *flav_name(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].flav[ui.flav[M_DRUM]].name : "ACID"; }
 static int kit_target(void) { return kit() ? T_808 : T_909; }
 static int veng(int role) { return ROLE_ENG[kit()][role]; }    /* a role's voice in the engine */
 static pattern_t *beat(void) { return &proj.pat[0]; }          /* one beat per project */
@@ -1230,7 +1231,11 @@ static void glo_set(int g, int v)
 static void amen_apply(void)
 {
     int p, k;
-    ui.inst[M_DRUM] = (uint8_t)((proj.set.amen & 1u) ? 1 : 0);
+    {
+        int in = proj.set.amen & 7u, fl = proj.set.amen >> 3 & 7u;
+        ui.inst[M_DRUM] = (uint8_t)(in < NDINST ? in : 0);
+        ui.flav[M_DRUM] = (uint8_t)(fl < DINST[ui.inst[M_DRUM]].nflav ? fl : 0);
+    }
     for (p = 0; p < NPARTS; p++) {
         seq.ppat[p] = 0;
         seq.pcue[p] = 0xFF;
@@ -1253,17 +1258,54 @@ static void amen_apply(void)
 static void say_mode_inst(void)
 {
     char t[24];
-    put_s(put_s(put_s(t, INST_N[ui.mode][ui.inst[ui.mode]]), " "), FLAVOR_N[ui.mode][ui.inst[ui.mode]]);
+    put_s(put_s(put_s(t, inst_name(ui.mode)), " "), flav_name(ui.mode));
     say(t, 0);
 }
 
 /* the drum instrument: the beat moves over to the new machine, voice by voice (its roles), with its
  * accents and mutes, so a groove stays when the kit changes */
+/* the flavor: the engine's defaults with the flavor's pots moved; the mix (pan, sends) stays */
+static void flavor_apply(void)
+{
+    static const char *const keep[] = {"Pan", "Rev", "Dly", 0};
+    const kpot_t *k = DINST[ui.inst[M_DRUM]].flav[ui.flav[M_DRUM]].pots;
+    int t = kit_target(), v, i;
+    for (v = 0; v < NDRUM; v++) {
+        uint32_t kept = 0;
+        while (find_param(t, v, keep, &kept) >= 0)
+            ;
+        for (i = 0; i < engine_nparams(t, v) && i < 32; i++)
+            if (!(kept >> i & 1u))
+                pset(t, v, i, engine_param(t, v, i)->def);
+    }
+    for (; k->role != 0xFF; k++) {
+        const char *nm[2] = {k->pot, 0};
+        uint32_t used = 0;
+        v = ROLE_ENG[kit()][k->role];
+        if ((i = find_param(t, v, nm, &used)) >= 0)
+            pset(t, v, i, k->v);
+    }
+}
+
+static void amen_store(void)
+{
+    proj.set.amen = (uint8_t)((proj.set.amen & 0xC0u) | ui.inst[M_DRUM] | ui.flav[M_DRUM] << 3);
+}
+
+static void drum_flavor(int f)
+{
+    ui.flav[M_DRUM] = (uint8_t)f;
+    amen_store();
+    flavor_apply();
+    mark_dirty();
+}
+
 static void drum_inst(int to)
 {
     int from = kit(), r;
     ui.inst[M_DRUM] = (uint8_t)to;
-    proj.set.amen = (uint8_t)((proj.set.amen & ~1u) | (to ? 1u : 0u));
+    ui.flav[M_DRUM] = 0;
+    amen_store();
     if (kit() != from) {
         dpart_t *a = &beat()->drum[from], *b = &beat()->drum[kit()], n = *b;
         uint32_t vm = seq.vmute & ~(((1u << NDRUM) - 1u) << (kit() * NDRUM));
@@ -1287,6 +1329,7 @@ static void drum_inst(int to)
         seq.vmute = vm & ~(((1u << NDRUM) - 1u) << (from * NDRUM));
     }
     amen_apply();
+    flavor_apply();
     mark_dirty();
 }
 
@@ -1651,18 +1694,26 @@ static void input(void)
     }
     if ((e = enc(EN_PRESET)) != 0) {                   /* PRESETS: the instrument */
         int n = ui.inst[ui.mode] + (e > 0 ? 1 : -1);
-        n = n < 0 ? 0 : n >= INST_NUM[ui.mode] ? INST_NUM[ui.mode] - 1 : n;
+        n = n < 0 ? 0 : n >= inst_num(ui.mode) ? inst_num(ui.mode) - 1 : n;
         if (n != ui.inst[ui.mode]) {
             if (ui.mode == M_DRUM)
                 drum_inst(n);
             else
                 ui.inst[ui.mode] = (uint8_t)n;
             say_mode_inst();
-        } else
-            say(ui.mode == M_DRUM ? "MORE KITS COME IN M2" : "MORE SOUNDS COME IN M3", 0);
+        } else if (ui.mode == M_SYNTH)
+            say("MORE SOUNDS COME IN M3", 0);
     }
-    if ((e = enc(EN_ALGO)) != 0)                       /* ALGORITHM: the flavor */
-        say(ui.mode == M_DRUM ? "FLAVORS COME IN M2" : "FLAVORS COME IN M3", 0);
+    if ((e = enc(EN_ALGO)) != 0) {                     /* ALGORITHM: the flavor */
+        int n = ui.flav[ui.mode] + (e > 0 ? 1 : -1);
+        n = n < 0 ? 0 : n >= flav_num(ui.mode) ? flav_num(ui.mode) - 1 : n;
+        if (ui.mode == M_SYNTH)
+            say("FLAVORS COME IN M3", 0);
+        else if (n != ui.flav[M_DRUM]) {
+            drum_flavor(n);
+            say_mode_inst();
+        }
+    }
     page_knobs(k);
     for (i = 0; i < 4; i++) {
         if ((e = enc(EN_K1 + (int)i)) == 0)
@@ -1800,7 +1851,7 @@ static void draw_drum_edit(void)
     cv_text(132, vc(&FONT_M, 34, 26), &FONT_M, ROLE_N[kit()][sel], C_INK);
     {
         char s[24];
-        put_s(put_s(put_s(s, INST_N[M_DRUM][ui.inst[M_DRUM]]), "  "), FLAVOR_N[M_DRUM][ui.inst[M_DRUM]]);
+        put_s(put_s(put_s(s, inst_name(M_DRUM)), "  "), flav_name(M_DRUM));
         cv_text(132, vc(&FONT_XS, 62, 14), &FONT_XS, s, C_GRAY);
     }
     cv_text(132, vc(&FONT_XS, 96, 14), &FONT_XS, "BLACK KEYS: VOICE", C_DIM);
@@ -2053,8 +2104,8 @@ static void draw_header(void)
     w = tw(&FONT_T, MODE_N[ui.mode]) + 8;
     box(0, 2, w, 15, mode_col());
     cv_text(4, vc(&FONT_T, 2, 15), &FONT_T, MODE_N[ui.mode], C_ONFILL);
-    x = cv_text(w + 5, vc(&FONT_B, 1, 17), &FONT_B, INST_N[ui.mode][ui.inst[ui.mode]], C_INK) + 5;
-    cv_text(x, vc(&FONT_XS, 1, 17), &FONT_XS, FLAVOR_N[ui.mode][ui.inst[ui.mode]], C_GRAY);
+    x = cv_text(w + 5, vc(&FONT_B, 1, 17), &FONT_B, inst_name(ui.mode), C_INK) + 5;
+    cv_text(x, vc(&FONT_XS, 1, 17), &FONT_XS, flav_name(ui.mode), C_GRAY);
     {   /* following an external clock, the measured tempo wanders a little from clock to clock: the
          * display averages it over about a second, and moves only when that is half a BPM away */
         static float avg;
