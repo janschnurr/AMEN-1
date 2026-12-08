@@ -2028,10 +2028,345 @@ static void stage_sp12(void)
     }
 }
 
+/* ---------------------------------------------- design variants (under review) --- */
+/* dev_home: 0 the M2 stages, 1 KIT, 2 ORBIT, 3 BAUHAUS; dev_mix: 0 the grid, 1 LED meters, 2 dot
+ * matrix (on MUTE). The simulator's "variant H M" sets them; the one the user picks stays */
+static uint8_t dev_home, dev_mix;
+#define PORT_H 86                              /* a portrait's band: y 0..85 */
+
+typedef struct { float cx, h, ring, lv, tune, dec, tone; uint32_t age; int mu; } vstate_t;
+static void vstate(int role, vstate_t *v)
+{
+    int t = kit_target(), e = veng(role);
+    v->age = hit_age(role);
+    v->h = fade(v->age, 150.0f);
+    v->ring = fade(v->age, decay_ms(role));
+    v->lv = lvl(role);
+    v->tune = pot01(t, e, "Tune");
+    v->dec = pot01(t, e, "Decay");
+    v->tone = pot01(t, e, "Tone");
+    v->mu = muted(role);
+    if (v->mu)
+        v->h = v->ring = 0.0f;
+}
+static uint16_t pcol(int role, const vstate_t *v, uint16_t base)
+{
+    if (v->mu)
+        return C_DIM;
+    return blend(dim(base, 9 + (int)(v->lv * 7.0f)), role == ui.voice ? C_INK : C_ACT, (int)(v->h * 13.0f));
+}
+
+/* SP-12: the picture sampled and held in blocks, as the crusher does to the sound */
+static void crush_band(int32_t y0, int32_t y1, int b)
+{
+    int32_t x, y, i, j;
+    if (b < 2)
+        return;
+    for (y = y0; y < y1; y += b)
+        for (x = 0; x < (int32_t)cv_w; x += b) {
+            uint16_t c;
+            if (y + cv_oy < cv_y0 || y + cv_oy >= cv_y1)
+                continue;
+            c = cv_px[(uint32_t)(y + cv_oy) * cv_w + (uint32_t)x];
+            for (j = 0; j < b && y + j < y1 && y + j + cv_oy < cv_y1; j++)
+                for (i = 0; i < b && x + i < (int32_t)cv_w; i++)
+                    cv_px[(uint32_t)(y + j + cv_oy) * cv_w + (uint32_t)(x + i)] = c;
+        }
+}
+static void fill_tri(float ax, float ay, float bx, float by, float cx, float cy, uint16_t c, uint32_t a16)
+{
+    int32_t y, y0 = (int32_t)fm_minf(ay, fm_minf(by, cy)), y1 = (int32_t)fm_maxf(ay, fm_maxf(by, cy)), x;
+    for (y = y0; y <= y1; y++) {
+        float py = (float)y + 0.5f, lo = 1e9f, hi = -1e9f;
+        const float P[3][2] = {{ax, ay}, {bx, by}, {cx, cy}};
+        int k;
+        for (k = 0; k < 3; k++) {
+            float x0 = P[k][0], y0f = P[k][1], x1 = P[(k + 1) % 3][0], y1f = P[(k + 1) % 3][1];
+            if ((py >= y0f && py < y1f) || (py >= y1f && py < y0f)) {
+                float xi = x0 + (py - y0f) * (x1 - x0) / (y1f - y0f);
+                lo = fm_minf(lo, xi);
+                hi = fm_maxf(hi, xi);
+            }
+        }
+        for (x = (int32_t)(lo + 0.5f); x < (int32_t)(hi + 0.5f); x++)
+            px_blend(x, y, c, a16);
+    }
+}
+static void thick(float x0, float y0, float x1, float y1, float w, uint16_t c)   /* a round-capped bar */
+{
+    float dx = x1 - x0, dy = y1 - y0, L = fm_sqrtf(dx * dx + dy * dy), t;
+    int n = (int)(L / (w * 0.5f)) + 1, k;
+    for (k = 0; k <= n; k++) {
+        t = (float)k / (float)n;
+        disc(x0 + dx * t, y0 + dy * t, w * 0.5f, c);
+    }
+}
+
+/* A: KIT. The instrument drawn as a drum kit, flat and geometric: kick in front with the
+ * instrument's badge, toms on it, the floor tom, snare, hats, the cymbals. A hit flashes its piece
+ * and rings it as long as it decays; TUNE sizes a drum (lower = bigger), the hats open on the open
+ * hat. Each instrument draws it its own way: 808 solid, 909 outlined with an LED, 707 in dots,
+ * 606 small, SP-12 crushed */
+static void kit_drum(float cx, float cy, float r, int role, const vstate_t *v, uint16_t base, int style)
+{
+    uint16_t c = pcol(role, v, base);
+    r *= 1.0f + v->h * 0.08f;
+    if (v->ring > 0.0f)
+        circle(cx, cy, r + 2.0f + (1.0f - v->ring) * (6.0f + v->dec * 10.0f), dim(C_ACT, (int)(v->ring * 10.0f)));
+    if (style == 1) {                                  /* outlined, with a red-eye LED */
+        circle(cx, cy, r, c);
+        circle(cx, cy, r - 2.5f, dim(c, 8));
+        disc(cx + r * 0.62f, cy - r * 0.62f, 1.6f, v->h > 0.1f ? C_ACT : dim(C_DRUM, 8));
+    } else if (style == 2) {                           /* 707: dots on a grid inside the shell */
+        int32_t x, y;
+        circle(cx, cy, r, dim(c, 10));
+        for (y = (int32_t)(cy - r); y <= (int32_t)(cy + r); y += 3)
+            for (x = (int32_t)(cx - r); x <= (int32_t)(cx + r); x += 3) {
+                float dx = (float)x - cx, dy = (float)y - cy;
+                if (dx * dx + dy * dy < (r - 2.0f) * (r - 2.0f))
+                    cv_rect(x, y, 2, 2, (x / 3 + y / 3) & 1 ? c : dim(c, 7));
+            }
+    } else {
+        disc(cx, cy, r, dim(c, 6 + (int)(v->tone * 4.0f)));
+        circle(cx, cy, r, c);
+        disc(cx, cy, r * 0.42f, c);
+    }
+    if (role == ui.voice)
+        circle(cx, cy, r + 3.0f, C_INK);
+}
+static void port_kit(void)
+{
+    static const uint8_t style_of[NDINST] = {0, 1, 2, 0, 0};
+    int in = ui.inst[M_DRUM], st = style_of[in], r;
+    float S = in == 3 ? 0.82f : 1.0f, ox = 120.0f, oy = 50.0f;
+    vstate_t v[NROLE];
+    for (r = 0; r < NROLE; r++)
+        vstate(r, &v[r]);
+#define PX(x) (ox + ((x) - 120.0f) * S)
+#define PY(y) (oy + ((y) - 50.0f) * S)
+    /* hats, left: the top one lifts on the open hat, shuts on the closed */
+    {
+        float gap = 1.0f + v[R_OH].ring * 7.0f * (1.0f - v[R_CH].h);
+        uint16_t c = pcol(R_CH, &v[R_CH], C_AMB), co = pcol(R_OH, &v[R_OH], C_AMB);
+        cv_line((int32_t)PX(24), (int32_t)PY(30), (int32_t)PX(24), (int32_t)PY(84), C_LINE);
+        thick(PX(6), PY(32), PX(42), PY(32), 3.0f * S, c);
+        thick(PX(6), PY(30 - gap), PX(42), PY(30 - gap), 3.0f * S, co);
+        if (ui.voice == R_CH || ui.voice == R_OH)
+            rframe((int32_t)PX(2), (int32_t)PY(20), (int32_t)(44 * S), (int32_t)(18 * S), 3, C_INK);
+    }
+    /* ride / cowbell and the crash: tilted bars that rock while they ring */
+    {
+        float t1 = fm_sinf((float)v[R_X1].age * 0.03f) * v[R_X1].ring * 6.0f;
+        float t2 = fm_sinf((float)v[R_X2].age * 0.04f) * v[R_X2].ring * 4.0f;
+        cv_line((int32_t)PX(206), (int32_t)PY(18), (int32_t)PX(206), (int32_t)PY(84), C_LINE);
+        thick(PX(184), PY(14 + t1), PX(228), PY(8 - t1), 3.0f * S, pcol(R_X1, &v[R_X1], C_AMB));
+        disc(PX(206), PY(11), 2.5f * S, pcol(R_X1, &v[R_X1], C_INK));
+        if (kit())                                     /* 808 engine: a cowbell on the kick */
+            fill_tri(PX(114), PY(14 - v[R_X2].h * 2), PX(126), PY(14 - v[R_X2].h * 2), PX(120), PY(26), pcol(R_X2, &v[R_X2], C_WARN), 16u);
+        else
+            thick(PX(56 - t2), PY(8 + t2), PX(92), PY(10 - t2), 2.5f * S, pcol(R_X2, &v[R_X2], C_AMB));
+        if (ui.voice == R_X1)
+            rframe((int32_t)PX(180), (int32_t)PY(2), (int32_t)(52 * S), (int32_t)(18 * S), 3, C_INK);
+        if (ui.voice == R_X2)
+            rframe((int32_t)(kit() ? PX(110) : PX(52)), (int32_t)PY(2), (int32_t)((kit() ? 20 : 44) * S), (int32_t)(26 * S), 3, C_INK);
+    }
+    /* snare: a flat drum on its stand, the wires rattling under it as long as it rings */
+    {
+        const vstate_t *q = &v[R_SD];
+        uint16_t c = pcol(R_SD, q, C_DRUM);
+        int32_t x0 = (int32_t)PX(40), y0 = (int32_t)PY(46 - q->h * 2), w = (int32_t)(40 * S), k;
+        cv_line((int32_t)PX(60), y0 + 12, (int32_t)PX(60), (int32_t)PY(84), C_LINE);
+        if (q->ring > 0.0f)
+            rframe(x0 - 3, y0 - 3, w + 6, (int32_t)(16 * S) + 6, 4, dim(C_ACT, (int)(q->ring * 9.0f)));
+        box(x0, y0, w, (int32_t)(5 * S), st == 1 ? dim(c, 6) : c);
+        box(x0, y0 + (int32_t)(5 * S), w, (int32_t)(9 * S), dim(c, st == 1 ? 4 : 9));
+        if (st == 1)
+            rframe(x0, y0, w, (int32_t)(14 * S), 2, c);
+        for (k = 0; k < 9; k++) {                      /* the wires */
+            int32_t wx = x0 + 3 + k * (w - 6) / 9, j = (int32_t)(q->ring * 2.0f * ((k + (int32_t)(q->age / 30u)) & 1 ? 1 : -1));
+            cv_line(wx, y0 + (int32_t)(15 * S) + j, wx + (w - 6) / 9, y0 + (int32_t)(15 * S) - j, dim(C_INK, 4 + (int)(q->ring * 8.0f)));
+        }
+        disc((float)(x0 + w - 2), (float)y0 + 1.0f, 2.0f, pcol(R_RS, &v[R_RS], C_INK));   /* the rim */
+        if (ui.voice == R_SD || ui.voice == R_RS)
+            rframe(x0 - 3, y0 - 3, w + 6, (int32_t)(20 * S) + 6, 4, C_INK);
+    }
+    /* clap: a burst over the snare */
+    {
+        const vstate_t *q = &v[R_CP];
+        float cx = PX(88), cy = PY(28), L = 3.0f + q->ring * 8.0f;
+        int k;
+        for (k = 0; k < 8; k++) {
+            float a = (float)k * 0.785398f;
+            cv_line((int32_t)(cx + fm_cosf(a) * 3.0f), (int32_t)(cy + fm_sinf(a) * 3.0f), (int32_t)(cx + fm_cosf(a) * (3.0f + L)),
+                    (int32_t)(cy + fm_sinf(a) * (3.0f + L)), pcol(R_CP, q, C_WARN));
+        }
+        if (ui.voice == R_CP)
+            circle(cx, cy, 14.0f, C_INK);
+    }
+    /* the drums */
+    kit_drum(PX(196), PY(58), (13.0f + (1.0f - v[R_LT].tune) * 4.0f) * S, R_LT, &v[R_LT], C_AMB, st);
+    kit_drum(PX(120), PY(56), (20.0f + (1.0f - v[R_BD].tune) * 8.0f) * S, R_BD, &v[R_BD], C_DRUM, st);
+    kit_drum(PX(98), PY(22), (8.0f + (1.0f - v[R_MT].tune) * 3.0f) * S, R_MT, &v[R_MT], C_AMB, st);
+    kit_drum(PX(144), PY(22), (7.0f + (1.0f - v[R_HT].tune) * 3.0f) * S, R_HT, &v[R_HT], C_AMB, st);
+    {                                                  /* the badge on the kick */
+        int32_t w = tw(&FONT_T, DINST[in].name) + 8;
+        box((int32_t)PX(120) - w / 2, (int32_t)PY(52), w, 10, C_BG);
+        text_c((int32_t)PX(120), vc(&FONT_T, (int32_t)PY(52), 10), &FONT_T, DINST[in].name, C_INK);
+    }
+#undef PX
+#undef PY
+    if (in == 4)                                       /* SP-12: crushed, as hard as the kit */
+        crush_band(0, PORT_H, 1 + (int)((pot01(kit_target(), veng(0), "Drive") + pot01(kit_target(), veng(1), "Drive")) * 2.0f));
+}
+
+/* B: ORBIT. The kick a planet at the centre, as big as it is low; the other voices moons on tilted
+ * orbits (hats outermost and quickest), one turn per bar at the tempo; a hit flares a moon and
+ * leaves a trail as long as its decay. Moons behind the planet are drawn first */
+static void port_orbit(void)
+{
+    static const uint8_t ring_of[NROLE] = {0, 2, 3, 6, 6, 4, 4, 5, 3, 5, 1};
+    static const uint8_t speed_of[NROLE] = {0, 1, 1, 2, 2, 1, 1, 1, 2, 1, 1};
+    uint32_t now = plat_ms();
+    float bar = (float)(now % 1000000u) * seq.bpm * (1.0f / 240000.0f), cx = 120.5f, cy = 43.5f;
+    int r, pass, i;
+    vstate_t v[NROLE];
+    for (i = 0; i < 40; i++) {                         /* stars */
+        uint32_t hsh = (uint32_t)(i + 1) * 2654435761u;
+        cv_rect((int32_t)(hsh % 240u), (int32_t)((hsh >> 12) % PORT_H), 1, 1, dim(C_INK, 2 + (int)((hsh >> 20) % 4u) + (((now >> 9) + hsh) % 7u == 0 ? 4 : 0)));
+    }
+    for (r = 0; r < NROLE; r++)
+        vstate(r, &v[r]);
+    for (r = 1; r < NROLE; r++) {                      /* the orbits */
+        float rx = 26.0f + (float)ring_of[r] * 15.0f;
+        if (r == 3 || r == 5 || r == 2 || r == 7 || r == 9 || r == 10 || r == 1)
+            rings(cx, cy, rx, 1.0f, 1, dim(C_LINE, 10), 6u, PORT_H);
+    }
+    for (pass = 0; pass < 2; pass++) {
+        if (pass == 1) {                               /* the planet */
+            const vstate_t *q = &v[R_BD];
+            float R = (9.0f + (1.0f - q->tune) * 9.0f) * (1.0f + q->h * 0.15f);
+            uint16_t c = pcol(R_BD, q, C_DRUM);
+            if (q->ring > 0.0f)
+                rings(cx, cy, R + 3.0f + (1.0f - q->ring) * 20.0f, 4.0f, 2, C_ACT, (uint32_t)(q->ring * 12.0f), PORT_H);
+            disc(cx, cy, R, dim(c, 10));
+            disc(cx - R * 0.25f, cy - R * 0.25f, R * 0.55f, c);
+            thick(cx - R * 1.7f, cy + R * 0.25f, cx + R * 1.7f, cy - R * 0.25f, 1.5f, dim(C_INK, 8));
+            if (ui.voice == R_BD)
+                circle(cx, cy, R + 4.0f, C_INK);
+        }
+        for (r = 1; r < NROLE; r++) {
+            const vstate_t *q = &v[r];
+            float rx = 26.0f + (float)ring_of[r] * 15.0f, ry = rx * 0.32f, a = (bar * (float)speed_of[r] + (float)r * 0.37f) * 6.2831853f;
+            float mx = cx + fm_cosf(a) * rx, my = cy + fm_sinf(a) * ry, m = 1.8f + q->lv * 2.8f + q->h * 2.5f, k;
+            int front = fm_sinf(a) > 0.0f;
+            uint16_t c = pcol(r, q, r == R_SD ? C_DRUM : r == R_CP ? C_WARN : C_AMB);
+            if (front != pass)
+                continue;
+            for (k = 1; k <= 6; k++)                   /* the trail */
+                if (q->ring > 0.0f) {
+                    float b = a - k * 0.09f * (0.5f + q->dec);
+                    disc(cx + fm_cosf(b) * rx, cy + fm_sinf(b) * ry, m * (1.0f - k / 7.0f), dim(C_ACT, (int)(q->ring * (12.0f - k * 1.6f))));
+                }
+            disc(mx, my, m, c);
+            if (r == ui.voice)
+                circle(mx, my, m + 2.5f, C_INK);
+        }
+    }
+    text_c(120, 76, &FONT_T, DINST[ui.inst[M_DRUM]].name, dim(C_INK, 7));
+}
+
+/* C: BAUHAUS. A poster of flat shapes that dances: kick a big circle, snare a square, hats two
+ * bars, toms half circles, clap a triangle, cymbals long thin lines, the rim a dot. A hit makes its
+ * shape jump and flash; TUNE scales it, its decay is how long it wobbles. Shapes overlap, see-through */
+static void port_bauhaus(void)
+{
+    int r;
+    vstate_t v[NROLE];
+    for (r = 0; r < NROLE; r++)
+        vstate(r, &v[r]);
+    {
+        const vstate_t *q = &v[R_BD];
+        float R = (22.0f + (1.0f - q->tune) * 10.0f) * (1.0f + q->h * 0.1f);
+        disc(78.0f, 54.0f, R, pcol(R_BD, q, C_DRUM));
+        if (ui.voice == R_BD)
+            circle(78.0f, 54.0f, R + 3.0f, C_INK);
+    }
+    {
+        const vstate_t *q = &v[R_SD];
+        float w = 30.0f + (1.0f - q->tune) * 8.0f, wob = fm_sinf((float)q->age * 0.05f) * q->ring * 4.0f;
+        uint16_t c = pcol(R_SD, q, C_SYNTH);
+        int32_t x = (int32_t)(112.0f + wob), y = (int32_t)(20.0f - q->h * 4.0f), y2;
+        for (y2 = 0; y2 < (int32_t)w; y2++)
+            for (int32_t x2 = 0; x2 < (int32_t)w; x2++)
+                px_blend(x + x2, y + y2, c, 11u);
+        if (ui.voice == R_SD)
+            frame(x - 3, y - 3, (int32_t)w + 6, (int32_t)w + 6, C_INK);
+    }
+    {                                                  /* hats: two bars, apart while the open one rings */
+        float gap = 3.0f + v[R_OH].ring * 10.0f;
+        box(172, (int32_t)(14.0f - gap * 0.5f), 56, 4, pcol(R_OH, &v[R_OH], C_AMB));
+        box(172, (int32_t)(18.0f + gap * 0.5f), 56, 4, pcol(R_CH, &v[R_CH], C_AMB));
+        if (ui.voice == R_CH || ui.voice == R_OH)
+            frame(168, 2, 64, 30, C_INK);
+    }
+    {                                                  /* clap: a triangle */
+        const vstate_t *q = &v[R_CP];
+        float s2 = 14.0f + q->h * 5.0f, cx = 164.0f, cy = 58.0f;
+        fill_tri(cx - s2, cy + s2 * 0.8f, cx + s2, cy + s2 * 0.8f, cx, cy - s2 * 0.9f, pcol(R_CP, q, C_WARN), 12u);
+        if (ui.voice == R_CP)
+            circle(cx, cy + 2.0f, s2 + 5.0f, C_INK);
+    }
+    {                                                  /* toms: half circles, rising in pitch */
+        static const float tx[3] = {200.0f, 220.0f, 234.0f};
+        for (r = 0; r < 3; r++) {
+            const vstate_t *q = &v[R_LT + r];
+            float R = (9.0f - r * 2.0f + (1.0f - q->tune) * 3.0f) * (1.0f + q->h * 0.2f);
+            int32_t x, y;
+            uint16_t c = pcol(R_LT + r, q, C_AMB);
+            for (y = (int32_t)(84.0f - R); y < 84; y++)
+                for (x = (int32_t)(tx[r] - R); x <= (int32_t)(tx[r] + R); x++) {
+                    float dx = (float)x + 0.5f - tx[r], dy = (float)y + 0.5f - 84.0f;
+                    if (dx * dx + dy * dy < R * R)
+                        px_blend(x, y, c, 12u);
+                }
+            if (ui.voice == R_LT + r)
+                circle(tx[r], 84.0f, R + 3.0f, C_INK);
+        }
+    }
+    {                                                  /* cymbals: long lines across, swinging */
+        float s1 = fm_sinf((float)v[R_X1].age * 0.02f) * v[R_X1].ring * 8.0f, s2 = fm_sinf((float)v[R_X2].age * 0.03f) * v[R_X2].ring * 6.0f;
+        thick(8.0f, 10.0f + s1, 150.0f, 2.0f - s1, 1.6f, pcol(R_X1, &v[R_X1], C_INK));
+        thick(100.0f, 80.0f - s2, 236.0f, 70.0f + s2, 1.6f, pcol(R_X2, &v[R_X2], C_INK));
+        if (ui.voice == R_X1)
+            frame(4, 0, 150, 16, C_INK);
+        if (ui.voice == R_X2)
+            frame(98, 62, 140, 22, C_INK);
+    }
+    disc(150.0f, 36.0f, 3.0f + v[R_RS].h * 3.0f, pcol(R_RS, &v[R_RS], C_INK));
+    if (ui.voice == R_RS)
+        circle(150.0f, 36.0f, 8.0f, C_INK);
+    cv_text(6, 76, &FONT_T, DINST[ui.inst[M_DRUM]].name, dim(C_INK, 7));
+    if (ui.inst[M_DRUM] == 4)
+        crush_band(0, PORT_H, 1 + (int)((pot01(kit_target(), veng(0), "Drive") + pot01(kit_target(), veng(1), "Drive")) * 2.0f));
+}
+
 static void draw_drum_home(void)
 {
     int sel = ui.voice;
     char t[24];
+    if (dev_home) {                                    /* a portrait: the instrument itself */
+        switch (dev_home) {
+        case 1: port_kit(); break;
+        case 2: port_orbit(); break;
+        default: port_bauhaus(); break;
+        }
+        cv_rect(0, PORT_H + 1, 240, 1, C_LINE);
+        cv_text(6, vc(&FONT_B, PORT_H + 4, 20), &FONT_B, ROLE_N[kit()][sel], C_INK);
+        text_r(234, vc(&FONT_XS, PORT_H + 4, 20), &FONT_XS, muted(sel) ? "MUTED" : ui.rec ? "REC" : "TAP HOME: TEMPO",
+               muted(sel) ? C_WARN : ui.rec ? C_REC : C_DIM);
+        step_lane(124, sel, C_DRUM);
+        return;
+    }
     cv_rect(0, 66, 240, 1, C_LINE);                    /* the keys' edge */
     switch (ui.inst[M_DRUM]) {
     case 1: stage_909(); break;
@@ -2047,6 +2382,49 @@ static void draw_drum_home(void)
     text_r(234, vc(&FONT_XS, 74, 22), &FONT_XS, muted(sel) ? "MUTED" : ROLE_S[kit()][sel],
            muted(sel) ? C_WARN : C_GRAY);
     step_lane(114, sel, C_DRUM);
+}
+
+/* MIX variants: every voice a meter, one look for every instrument; black keys mute */
+static void draw_mix(void)
+{
+    int bl;
+    for (bl = 0; bl < NROLE; bl++) {
+        int32_t cx = 12 + bl * 21, sg;
+        vstate_t q;
+        int n, lit;
+        vstate(bl, &q);
+        n = 3 + (int)(q.lv * 15.0f + 0.5f);
+        lit = q.mu ? 0 : (int)(fade(q.age, decay_ms(bl) * 0.7f) * (float)n + 0.99f);
+        if (dev_mix == 1) {                            /* LED meters */
+            for (sg = 0; sg < 18; sg++) {
+                int32_t y = 104 - sg * 5;
+                uint16_t c = sg >= n ? (sg & 1 ? C_BG : dim(C_LINE, 8)) : sg < lit ? (sg >= n - 2 ? C_INK : bl == ui.voice ? C_DRUM : C_ACT)
+                                                                                  : dim(q.mu ? C_DIM : bl == ui.voice ? C_DRUM : C_AMB, 5);
+                cv_rect(cx - 7, y, 15, 3, c);
+            }
+        } else {                                       /* dot matrix */
+            int32_t row, k;
+            if (bl == 0)
+                box(1, 6, 238, 104, dim(C_SYNTH, 2));
+            for (row = 0; row < 24; row++)
+                for (k = 0; k < 4; k++) {
+                    int on = row < n * 24 / 18, hot = row < lit * 24 / 18;
+                    uint16_t c = hot ? (row >= n * 24 / 18 - 2 ? C_INK : bl == ui.voice ? C_DRUM : C_SYNTH)
+                                     : on ? dim(q.mu ? C_DIM : bl == ui.voice ? C_DRUM : C_SYNTH, 7) : dim(C_SYNTH, 4);
+                    cv_rect(cx - 7 + k * 4, 104 - row * 4, 2, 2, c);
+                }
+        }
+        {                                              /* pan: a tick under the meter */
+            int32_t px = cx + (int32_t)(pan(bl) * 14.0f);
+            cv_rect(cx - 7, 112, 15, 1, C_LINE);
+            cv_rect(px - 1, 111, 3, 3, q.mu ? C_DIM : C_SYNTH);
+        }
+        text_c(cx, vc(&FONT_T, 118, 12), &FONT_T, ROLE_S[kit()][bl], q.mu ? C_WARN : bl == ui.voice ? C_INK : C_GRAY);
+        if (q.mu)
+            cv_rect(cx - 7, 132, 15, 2, C_WARN);
+        if (bl == ui.voice)
+            rframe(cx - 10, 2, 21, 134, 3, dim(C_DRUM, 9));
+    }
 }
 
 static void draw_drum_edit(void)
@@ -2072,6 +2450,10 @@ static void draw_drum_edit(void)
 /* the beat as a grid: a row per voice (in key order), a column per step */
 static void draw_drum_seq(void)
 {
+    if (ui.page == P_MUTE && dev_mix) {
+        draw_mix();
+        return;
+    }
     const dpart_t *d = drums();
     int r, c, ph = seq.playing ? eng_step[TRK_DRUM + kit()] : -1, mute_pg = ui.page == P_MUTE;
     if (ph >= 0)

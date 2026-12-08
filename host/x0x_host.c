@@ -1234,7 +1234,10 @@ int main(int argc, char **argv)
             peak_out = 0.0f;
         else if (!strcmp(cmd, "wavstop"))
             wav_close();
-        else if (!strcmp(cmd, "shot")) {
+        else if (!strcmp(cmd, "variant")) {          /* variant H M: the design variants under review */
+            dev_home = (uint8_t)atoi(a);
+            dev_mix = (uint8_t)atoi(b);
+        }         else if (!strcmp(cmd, "shot")) {
             snprintf(out, sizeof out, "%s/%s", dir, a);
             png_write(out);
         } else if (!strcmp(cmd, "splash")) {         /* AMEN-1: the start screen to a PNG, then the UI again */
