@@ -2031,7 +2031,7 @@ static void stage_sp12(void)
 /* ---------------------------------------------- design variants (under review) --- */
 /* dev_home: 0 the M2 stages, 1 KIT, 2 ORBIT, 3 BAUHAUS; dev_mix: 0 the grid, 1 LED meters, 2 dot
  * matrix (on MUTE). The simulator's "variant H M" sets them; the one the user picks stays */
-static uint8_t dev_home, dev_mix;
+static uint8_t dev_home, dev_mix = 1;               /* MIX: the LED meters (the user's pick, 2026-12-09) */
 #define PORT_H 86                              /* a portrait's band: y 0..85 */
 
 typedef struct { float cx, h, ring, lv, tune, dec, tone; uint32_t age; int mu; } vstate_t;
@@ -2350,6 +2350,145 @@ static void port_bauhaus(void)
         crush_band(0, PORT_H, 1 + (int)((pot01(kit_target(), veng(0), "Drive") + pot01(kit_target(), veng(1), "Drive")) * 2.0f));
 }
 
+/* D: MACHINE. The instrument's own machine, abstracted: its layout in a few flat shapes, alive. The
+ * knobs point where the voices' pots are, the faders sit at their levels, a hit lights its column,
+ * the step buttons run with the playhead and glow on the selected voice's steps */
+static void mknob(float cx, float cy, float r, float v, uint16_t ring, uint16_t ind)
+{
+    float a = 2.356f + v * 4.712f;                     /* 7 o'clock .. 5 o'clock */
+    disc(cx, cy, r, ring);
+    cv_line((int32_t)cx, (int32_t)cy, (int32_t)(cx + fm_cosf(a) * (r - 0.5f)), (int32_t)(cy + fm_sinf(a) * (r - 0.5f)), ind);
+}
+static void msteps(int32_t x0, int32_t y, int32_t w, int32_t h, int32_t gap, const uint16_t grp[4], int led)
+{
+    const dpart_t *d = drums();
+    int c, ph = seq.playing ? eng_step[TRK_DRUM + kit()] : -1;
+    for (c = 0; c < 16; c++) {
+        int32_t x = x0 + c * (w + gap) + (c >> 2) * gap;
+        int on = sm_get(d->hit[veng(ui.voice)], c);
+        if (led) {                                     /* a key with its LED over it (909) */
+            box(x, y + 4, w, h - 4, grp[c >> 2]);
+            box(x + w / 2 - 1, y, 3, 2, c == ph ? C_ACT : on ? C_REC : dim(C_REC, 4));
+        } else
+            box(x, y, w, h, c == ph ? C_ACT : on ? blend(grp[c >> 2], C_INK, 8) : grp[c >> 2]);
+    }
+}
+static float hitv(int role) { return muted(role) ? 0.0f : fade(hit_age(role), 160.0f); }
+
+static void mach_808(void)
+{
+    uint16_t grp[4] = {dim(C_DRUM, 12), dim(C_WARN, 12), dim(C_WARN, 8), dim(C_INK, 10)};
+    int r;
+    box(4, 2, 232, 82, dim(C_LINE, 14));                 /* the body */
+    cv_rect(4, 48, 232, 1, C_BG);
+    text_c(30, vc(&FONT_B, 54, 16), &FONT_B, "808", C_INK);
+    for (r = 0; r < NROLE; r++) {                        /* a column of pots per voice: level, tune, decay */
+        float cx = 21.5f + (float)r * 21.0f, h = hitv(r);
+        int t = kit_target(), e = veng(r);
+        uint16_t ring = r == ui.voice ? C_DRUM : dim(C_INK, 6), ind = C_BG;
+        if (h > 0.05f)
+            box((int32_t)cx - 9, 5, 18, 40, dim(C_ACT, (int)(h * 8.0f)));
+        mknob(cx, 13.5f, 5.5f, pot01(t, e, "Level"), muted(r) ? C_DIM : blend(ring, C_ACT, (int)(h * 12.0f)), ind);
+        mknob(cx, 28.5f, 4.0f, pot01(t, e, "Tune"), dim(C_INK, 5), ind);
+        mknob(cx, 40.5f, 4.0f, pot01(t, e, "Decay"), dim(C_INK, 5), ind);
+    }
+    msteps(54, 58, 9, 18, 2, grp, 0);
+}
+
+static void mach_909(void)
+{
+    uint16_t grp[4] = {dim(C_INK, 8), dim(C_INK, 8), dim(C_INK, 8), dim(C_INK, 8)};
+    int r;
+    box(4, 2, 232, 82, dim(C_AMB, 4));                   /* silver-grey body, a dark band for the voices */
+    box(8, 6, 224, 40, dim(C_LINE, 12));
+    for (r = 0; r < NROLE; r++) {
+        float cx = 20.5f + (float)r * 20.0f, h = hitv(r);
+        int t = kit_target(), e = veng(r);
+        mknob(cx, 15.5f, 5.0f, pot01(t, e, "Tune"), dim(C_INK, 9), C_BG);
+        mknob(cx, 31.5f, 5.0f, pot01(t, e, "Level"), r == ui.voice ? C_DRUM : dim(C_INK, 9), C_BG);
+        box((int32_t)cx - 4, 40, 9, 3, h > 0.05f ? blend(C_REC, C_INK, (int)(h * 8.0f)) : dim(C_REC, 4));
+    }
+    text_r(230, vc(&FONT_T, 50, 10), &FONT_T, "909", dim(C_INK, 8));
+    msteps(10, 62, 10, 18, 3, grp, 1);
+}
+
+static void mach_707(void)
+{
+    const dpart_t *d = drums();
+    int r, c, ph = seq.playing ? eng_step[TRK_DRUM + kit()] : -1;
+    box(4, 2, 232, 82, dim(C_LINE, 13));
+    for (r = 0; r < 10; r++) {                           /* ten level faders */
+        int32_t x = 12 + r * 9, y0 = 10, hgt = 52;
+        float lv = lvl(r), h = hitv(r);
+        cv_rect(x + 2, y0, 1, hgt, C_BG);
+        box(x, y0 + (int32_t)((1.0f - lv) * (float)(hgt - 6)), 5, 6,
+            muted(r) ? C_DIM : blend(r == ui.voice ? C_DRUM : dim(C_INK, 10), C_ACT, (int)(h * 12.0f)));
+    }
+    box(108, 8, 124, 58, dim(C_SYNTH, 3));               /* the LCD: the beat as dots, a row per voice */
+    rframe(108, 8, 124, 58, 3, dim(C_SYNTH, 7));
+    for (r = 0; r < NROLE; r++)
+        for (c = 0; c < 16; c++) {
+            int on = sm_get(d->hit[veng(r)], c);
+            uint16_t col = on ? (c == ph ? C_INK : r == ui.voice ? C_DRUM : C_SYNTH) : c == ph ? dim(C_ACT, 7) : dim(C_SYNTH, 5);
+            cv_rect(113 + c * 7 + (c >> 2), 12 + r * 5, 4, 3, col);
+        }
+    text_c(170, vc(&FONT_T, 70, 10), &FONT_T, "707", dim(C_INK, 9));
+}
+
+static void mach_606(void)
+{
+    uint16_t grp[4] = {dim(C_INK, 10), dim(C_INK, 10), dim(C_INK, 10), dim(C_INK, 10)};
+    int r;
+    box(36, 4, 168, 80, dim(C_AMB, 5));                  /* small, silver, striped sides */
+    for (r = 0; r < 5; r++) {
+        cv_rect(38 + r * 3, 6, 1, 76, dim(C_INK, 7));
+        cv_rect(200 - r * 3, 6, 1, 76, dim(C_INK, 7));
+    }
+    for (r = 0; r < 7; r++) {                            /* its seven voices: a pot each */
+        static const uint8_t role[7] = {R_BD, R_SD, R_LT, R_HT, R_X1, R_OH, R_CH};
+        float cx = 66.5f + (float)r * 18.0f, h = hitv(role[r]);
+        mknob(cx, 18.5f, 5.5f, lvl(role[r]), muted(role[r]) ? C_DIM : blend(role[r] == ui.voice ? C_DRUM : dim(C_INK, 10), C_ACT, (int)(h * 12.0f)), C_BG);
+        disc(cx, 30.5f, 1.5f, h > 0.05f ? C_REC : dim(C_REC, 4));
+    }
+    text_c(120, vc(&FONT_T, 38, 10), &FONT_T, "606", dim(C_INK, 9));
+    msteps(62, 56, 6, 12, 2, grp, 0);
+}
+
+static void mach_sp12(void)
+{
+    int r;
+    char t[8];
+    box(4, 2, 232, 82, dim(C_LINE, 14));
+    for (r = 0; r < 8; r++) {                            /* eight faders over eight pads */
+        int32_t x = 92 + r * 18;
+        float lv = lvl(r), h = hitv(r);
+        uint16_t c = muted(r) ? C_DIM : blend(r == ui.voice ? C_DRUM : dim(C_INK, 9), C_ACT, (int)(h * 12.0f));
+        cv_rect(x + 6, 6, 1, 30, C_BG);
+        box(x + 3, 6 + (int32_t)((1.0f - lv) * 24.0f), 7, 6, c);
+        box(x, 46 - (int32_t)(h * 2.0f), 14, 14, h > 0.05f ? c : dim(c, 7));
+    }
+    for (r = 8; r < NROLE; r++) {                        /* the rest: small pads on the left */
+        float h = hitv(r);
+        box(12 + (r - 8) * 22, 48, 16, 12, h > 0.05f ? C_ACT : dim(r == ui.voice ? C_DRUM : C_INK, 6));
+    }
+    crush_band(0, PORT_H, 1 + (int)((pot01(kit_target(), veng(0), "Drive") + pot01(kit_target(), veng(1), "Drive")) * 2.0f));
+    box(10, 7, 70, 22, dim(C_REC, 3));                   /* the red display: the tempo, readable over the grit */
+    put_i(t, (int32_t)(seq.bpm + 0.5f));
+    text_c(45, vc(&FONT_B, 8, 20), &FONT_B, t, C_REC);
+    text_c(45, vc(&FONT_T, 32, 10), &FONT_T, "SP-12", dim(C_INK, 8));
+}
+
+static void port_machine(void)
+{
+    switch (ui.inst[M_DRUM]) {
+    case 1: mach_909(); break;
+    case 2: mach_707(); break;
+    case 3: mach_606(); break;
+    case 4: mach_sp12(); break;
+    default: mach_808(); break;
+    }
+}
+
 static void draw_drum_home(void)
 {
     int sel = ui.voice;
@@ -2358,6 +2497,7 @@ static void draw_drum_home(void)
         switch (dev_home) {
         case 1: port_kit(); break;
         case 2: port_orbit(); break;
+        case 4: port_machine(); break;
         default: port_bauhaus(); break;
         }
         cv_rect(0, PORT_H + 1, 240, 1, C_LINE);
