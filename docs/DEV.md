@@ -13,7 +13,8 @@ Linux or Windows with WSL (Ubuntu).
   the update loader come from Felucca and are **not touched** by AMEN-1.
 - What you see and touch is `firmware/src/app/amen_ui.c` (AMEN-1's own: controls, screens, LEDs;
   SPEC.md §5). Under it are X0X's engines (`firmware/src/dsp/`), sequencer (`firmware/src/seq/`),
-  `engine.c` and the project and its saving (`project.c`). The start screen is `amen_boot.c`.
+  `engine.c` and the project and its saving (`project.c`). The start screen is `amen_boot.c`; the
+  drum instruments and their flavors are tables in `amen_kits.h`.
 - The same app code also runs on a computer: `host/x0x_host.c` (scripted simulator, for tests and
   screenshots) and `web/emu/` (the same compiled to WebAssembly, for the browser).
 - Internal names (`x0x_*`, `build/x0x.fwsc`, `X0X_VERSION`) stay as in X0X so upstream fixes
@@ -90,10 +91,10 @@ then open <http://localhost:8077/>: AMEN-1 in the browser.
 ## Releases
 
 ```bash
-tools/release.sh 0.1.0
+tools/release.sh 0.2.0
 ```
 
-builds `build/amen1-0.1.0.fwsc`, runs all tests against it, builds the emulator and the site in
+builds `build/amen1-0.2.0.fwsc`, runs all tests against it, builds the emulator and the site in
 `build/pages`. To try the installer with your own build, serve that folder locally
 (`cd build/pages && python3 -m http.server 8000`, open <http://localhost:8000/install/>; Web MIDI
 needs localhost or https).

@@ -49,11 +49,11 @@ the way back is in [FIRST-FLASH.md](https://github.com/janschnurr/AMEN-1/blob/ma
 
 The three encoders at the top left choose what you play, from coarse to fine:
 
-| Encoder | Chooses | Now (0.1) | Later |
+| Encoder | Chooses | Now (0.2) | Later |
 |---|---|---|---|
 | **SELECT** | the mode | DRUM, SYNTH | |
-| **PRESETS** | the instrument | DRUM: 808, 909 · SYNTH: BASS | 707, 606, SP-12 · KEYS, PAD, LEAD |
-| **ALGORITHM** | the flavor | CLASSIC (drums), ACID (bass) | e.g. 808 BOOM BAP, DNB, HOUSE, LOFI |
+| **PRESETS** | the instrument | DRUM: 808, 909, 707, 606, SP-12 · SYNTH: BASS | KEYS, PAD, LEAD |
+| **ALGORITHM** | the flavor | 2–5 per drum instrument (list in section 4), ACID (bass) | the synth's flavors |
 
 A flavor is a finished sound to start from. Turn through the flavors until one fits, then shape
 it with the four knobs.
@@ -101,15 +101,47 @@ Each black key is one voice, grouped the way your hand finds them:
 
 | Black key | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Voice | Kick | Snare | Clap | Closed hat | Open hat | Low tom | Mid tom | High tom | Rim | Cymbal (808) / Crash (909) | Cowbell (808) / Ride (909) |
+| Voice | Kick | Snare | Clap | Closed hat | Open hat | Low tom | Mid tom | High tom | Rim | Cymbal (808, 606) / Crash (909, 707, SP-12) | Cowbell (808, 606) / Ride (909, 707, SP-12) |
+
+### Instruments and flavors
+
+Turn **PRESETS** for the instrument and **ALGORITHM** for its flavor. A flavor is a finished kit
+sound to start from; the knobs shape it from there.
+
+| Instrument | Flavors | Character |
+|---|---|---|
+| **808** | CLASSIC · BOOM BAP · DNB · HOUSE · LOFI | the long boom, hand claps, cowbell |
+| **909** | CLASSIC · HOUSE · DNB · GARAGE | punch, a snappy snare, bright sampled hats |
+| **707** | CLASSIC · HOUSE | clean and short, a little thin, no drive |
+| **606** | CLASSIC · LOFI | a small kick, a sharp snare, bright hats |
+| **SP-12** | BOOM BAP · DUSTY · LOFI | 12-bit grit on every voice, a fat snare |
+
+All five are synthesized: the 808 and 606 on the 808 engine, the 909, 707 and SP-12 on the 909
+engine. The SP-12's grit is each voice's CRUSH stage. A new flavor sets every sound knob of the
+kit, but keeps your pans and sends. Your own tweaks are saved with the project, until you choose
+another flavor.
+
+The sounds are first versions, tuned by reading the machines, not yet by ear. If something sounds
+off next to a real 808 or 909, say what ("snare too long", "kick needs more punch").
 
 ### Home
 
-![DRUM home: each voice stands over its black key as a stem, as tall as its level, with its shape on top; below, the selected voice's name and its 16 steps.](img/amen-drum-home.png "DRUM home")
+![DRUM home on the 808: each voice a speaker cone over its black key; below, the selected voice's name and its 16 steps.](img/amen-drum-home.png "DRUM home")
 
-Every voice stands over its key: a stem as tall as its level, its shape on top, leaning left or
-right with its pan. A voice lights mint and jumps when it plays. Below are the selected voice's
-name and its 16 steps.
+Every instrument has its own stage over the keys, and every stage tells the same things: one
+voice over each black key, as big as its level, leaning with its pan, moving when it plays (as
+long as it decays). Muted voices turn gray with a peach bar. Below are the selected voice's name
+and its 16 steps.
+
+![The five stages, top to bottom: 808 speaker cones, 909 running lights and LED meters, 707 dot-matrix display, 606 balls on a wire, SP-12 record with dust.](img/amen-stages.png "The stages")
+
+- **808:** every voice is a speaker cone. A hit pushes it out and sends a ring off it.
+- **909:** the running lights along the top show the step and the selected voice's hits; every
+  voice is an LED meter.
+- **707:** a dot-matrix display. A voice's column is as tall as its level and flashes on a hit.
+- **606:** balls on a wire. A hit throws a ball up, higher the louder.
+- **SP-12:** a record turning at the tempo, the voices as pads. The more crushed the kit, the
+  more dust.
 
 | Knob | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
@@ -145,8 +177,8 @@ column; the white keys light the selected voice's steps.
 |---|---|---|---|---|
 | SEQ | SWING (50–75 %) | | | TEMPO |
 
-**Live record:** press REC, then PLAY, and play the pads. Each hit lands on the step that is
-playing. Press REC again to stop recording.
+**Live record:** press REC, then PLAY, and play the pads. Each hit lands on the
+nearest 16th: a little early counts for the next step. Press REC again to stop recording.
 
 **Tap tempo:** on the home view, tap HOME in time. From the third tap the tempo follows (60–200
 BPM). The first HOME from another page only takes you home.
@@ -160,7 +192,8 @@ are the voices that play. Press SEQ to go back to the steps.
 
 ### Changing the kit
 
-Turn PRESETS to change the drum instrument. The beat moves over voice by voice, with its mutes, so your groove keeps playing on the new kit.
+Turn PRESETS to change the drum instrument. The beat moves over voice by voice, with its mutes,
+so your groove keeps playing on the new kit. Instrument and flavor are saved with the project.
 
 ---
 

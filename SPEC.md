@@ -90,7 +90,7 @@ Knob 4 is TEMPO on every DRUM page, so tempo is always in the same place.
 
 ## 6. DRUM mode
 
-**Instruments and flavors** (synthesized, so tunable and light on RAM; final list trimmed by ear in M2):
+**Instruments and flavors** (synthesized, so tunable and light on RAM; final list trimmed by ear in M2). Every instrument is a voicing of one of X0X's two drum engines (808 and 606 on the 808 engine; 909, 707 and SP-12 on the 909 engine, the SP-12 through each voice's CRUSH stage), so a kit costs no RAM or CPU. Tables: `firmware/src/app/amen_kits.h`:
 
 | Instrument | Flavors |
 |---|---|

@@ -2,6 +2,22 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 0.2.0 (M2, drums) – unreleased
+
+- **Five drum instruments:** 808, 909, 707, 606 and SP-12. Turn PRESETS to pick one.
+- **Flavors:** ALGORITHM turns through each instrument's ready sounds: 808 CLASSIC, BOOM BAP, DNB,
+  HOUSE, LOFI · 909 CLASSIC, HOUSE, DNB, GARAGE · 707 CLASSIC, HOUSE · 606 CLASSIC, LOFI ·
+  SP-12 BOOM BAP, DUSTY, LOFI. A flavor keeps your pans and sends.
+- Instrument and flavor are saved with the project.
+- **A stage per instrument** on the home view: speaker cones (808), running lights and LED
+  meters (909), a dot-matrix display (707), balls on a wire (606), a turning record with dust
+  (SP-12). Every one shows each voice's level, pan and hits.
+- **Live record lands on the nearest 16th:** a hit a little early counts for the next step, and
+  it doesn't play twice.
+- **No more accents:** a white key turns a step on or off. The ACCENT knob is gone.
+- The sounds are first versions, tuned by reading the machines. Tuning by ear follows from your
+  A/B feedback.
+
 ## 0.1.0 (M1, design and controls) – unreleased
 
 - **New controls, all on the labels** (SPEC.md §5): SELECT picks DRUM or SYNTH, PRESETS the
