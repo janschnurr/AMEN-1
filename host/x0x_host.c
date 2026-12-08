@@ -375,7 +375,7 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)
     return 0;
 }
 #include "../firmware/src/app/project.c"
-#include "../firmware/src/app/ui.c"
+#include "../firmware/src/app/amen_ui.c"
 #include "../firmware/src/app/amen_boot.c"            /* AMEN-1: the start screen */
 
 /* ---------------------------------------------------------- outputs --- */
@@ -546,15 +546,8 @@ static void boot(void)
         splash_until = now_ms + AMEN_BOOT_MS + 250u;
         return;
     }
-    lcd_fill(0, 0, 240, 240, C_BLACK);
+    lcd_fill(0, 0, 240, 240, C_BG);
     ui_init();
-#ifndef X0X_WEB
-    if (getenv("AMEN_THEME")) {                     /* AMEN-1: look at a theme without the settings list */
-        proj.set.palette = (uint8_t)atoi(getenv("AMEN_THEME"));
-        palette_set(proj.set.palette);
-        ui_redraw();
-    }
-#endif
 }
 
 static uint8_t last_pat = 0xFF;
@@ -901,7 +894,7 @@ static int expect(const char *what, const char *val)
         got = perf.res_load[atoi(what + 7) % 3];
     else if (!strncmp(what, "linechg", 7)) {       /* linechgB: 303 B's steps differ from snapline B */
         int b = atoi(what + 7) % NBASS;
-        got = memcmp(cur_pat()->bass[b].step, line_snap[b].step, sizeof line_snap[b].step) != 0;
+        got = memcmp(proj.pat[0].bass[b].step, line_snap[b].step, sizeof line_snap[b].step) != 0;
     } else if (!strcmp(what, "guard"))               /* the overload guard: 1 engaged */
         got = engine_guard_active();
     else if (!strcmp(what, "guardcount"))
@@ -946,33 +939,34 @@ static int expect(const char *what, const char *val)
         got = engine_brk_slice() + 1;
     else if (!strcmp(what, "mempct"))
         got = project_mem_pct();
-    else if (!strcmp(what, "part"))
-        got = ui.part;
-    else if (!strcmp(what, "help"))                 /* the help card's button + 1, 0 none */
-        got = ui.help;
-    else if (!strcmp(what, "helpfits"))
-        got = help_fits();
+    else if (!strcmp(what, "mode"))                 /* AMEN-1: 0 DRUM, 1 SYNTH */
+        got = ui.mode;
+    else if (!strcmp(what, "page"))                 /* AMEN-1: P_* (0 HOME, 1 EDIT, 2 SEQ, 3 MUTE, 4 ENV .. 8 FX, 9 GLO, 10 PERF) */
+        got = ui.page;
+    else if (!strcmp(what, "kit"))                  /* the drum machine playing: 0 the 909, 1 the 808 */
+        got = kit();
+    else if (!strcmp(what, "fx"))                   /* the FX slot */
+        got = ui.fx;
+    else if (!strcmp(what, "oct"))
+        got = ui.oct;
     else if (!strcmp(what, "rec"))
         got = ui.rec;
-    else if (!strcmp(what, "liststale")) {        /* the open list's rows for a drum track not the one picked */
-        int i, t = ui.part == PART_808 ? T_808 : T_909;
-        got = 0;
-        for (i = 0; ui.overlay == O_LIST && i < ui.list_n; i++)
-            if (list_rows[i].kind == R_ENG && list_rows[i].a == t && list_rows[i].b < NDRUM &&
-                list_rows[i].b != ui.sel[ui.part])
-                got++;
-    } else if (!strcmp(what, "listsel"))          /* the open list's selected row, -1 no list */
-        got = ui.overlay == O_LIST ? ui.list_sel : -1;
-    else if (!strcmp(what, "sel"))                  /* the selected track of the part on screen */
-        got = ui.sel[ui.part];
-    else if (!strncmp(what, "knobdef", 7)) {        /* knobdefK: knob K (1-4) on this page at its power-on value */
-        pref_t r = pg.r[cur_page()][(atoi(what + 7) - 1) & 3];
-        const x0x_param_t *d = pref_desc(r);
-        got = d && pref_get(r) == d->def;
+    else if (!strcmp(what, "voice"))                /* the drum voice (role, black key 0..10) */
+        got = ui.voice;
+    else if (!strcmp(what, "glosel"))
+        got = ui.glo_sel;
+    else if (!strncmp(what, "step", 4) && what[4] >= '0' && what[4] <= '9') {   /* stepR.S: role R on step S (1-based): 0 off, 1 on, 2 accent */
+        int r, st;
+        sscanf(what, "step%d.%d", &r, &st);
+        got = sm_get(drums()->hit[veng(r)], st - 1) ? 1 + sm_get(drums()->accent, st - 1) : 0;
+    } else if (!strncmp(what, "muted", 5))          /* mutedR: role R muted */
+        got = muted(atoi(what + 5));
+    else if (!strncmp(what, "knob", 4) && what[4] >= '1' && what[4] <= '4') {   /* knobK: knob K's value on this page */
+        knob_t k[4];
+        page_knobs(k);
+        got = kget(&k[what[4] - '1']);
     } else if (!strcmp(what, "projsame"))           /* 1: the patterns are as at the last snapproj */
         got = memcmp(proj.pat, pat_snap, sizeof pat_snap) == 0;
-    else if (!strcmp(what, "view"))
-        got = ui.view;
     else if (!strcmp(what, "tempo"))
         got = (int)(seq.bpm + 0.5f);
     else if (!strcmp(what, "clocks_out"))
@@ -1227,7 +1221,7 @@ int main(int argc, char **argv)
             wav_open(out);
         } else if (!strcmp(cmd, "snapline")) {
             int b = atoi(a) % NBASS;
-            line_snap[b] = cur_pat()->bass[b];
+            line_snap[b] = proj.pat[0].bass[b];
         } else if (!strcmp(cmd, "load"))              /* load N: every block costs N% (the guard's input) */
             load_force = atoi(a);
         else if (!strcmp(cmd, "peakreset"))
@@ -1409,8 +1403,6 @@ int main(int argc, char **argv)
             said_log[0] = 0;
             ann_frame(HELLO, sizeof HELLO, now_ms);
             run_ms(40);
-        } else if (!strcmp(cmd, "speakdump")) {        /* every screen's text for a screen reader, to stdout */
-            speak_dump();
         } else if (!strcmp(cmd, "where")) {
             static const uint8_t WHERE[] = {ANN_H0, ANN_H1, ANN_H2, ANN_WHERE};
             ann_frame(WHERE, sizeof WHERE, now_ms);

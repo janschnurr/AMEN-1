@@ -1,5 +1,5 @@
 # A project saved by X0X 0.10 (tests/fixtures/v1_store.bin: 16 patterns of 32 steps, 32-step lanes,
-# the 909 SD before its DECAY) loads into 64 steps and 32 patterns as it was, and saves packed.
+# the 909 SD before its DECAY) loads into 64 steps and 32 patterns as it was, and saves packed. (AMEN-1 plays its pattern 1.)
 storeload tests/fixtures/v1_store.bin
 wait 100
 # pattern 1: BD on steps 1 and 32, the 303's note on step 1, nothing past 32
@@ -22,13 +22,6 @@ expect laneval0.1.4.40 255
 # the song
 expect songlen 2
 expect songbar2.0 16
-# pattern 16
-tap LFO
-tap LFO
-tapkey w15
-wait 50
-expect pattern 16
-expect hit0.0.1 1
 # saved in the new format and booted again: all the same
 tap SAVE
 reboot
@@ -37,10 +30,5 @@ expect pattern 1
 expect hit0.0.31 1
 expect hit0.0.1 0
 expect laneval0.1.4.5 105
-tap LFO
-tap LFO
-tapkey w15
-wait 50
-expect hit0.0.1 1
 expect sound0.1.4 105
 expect songbar2.0 16

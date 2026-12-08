@@ -7,16 +7,7 @@ wait 300
 param 2 0 9 2
 param 2 0 7 96
 param 2 0 8 10
-tap HOME
-expect part 2
-tap SEQ
-tapkey w0
-expect gate0.0 1
-tap EDIT
-turn SELECT 1
-key w0 down
-spin K3 20
-key w0 up
+lane 2 0 8 0 30
 expect lanes 1
 expect laneval2.0.8.0 30
 # 303 B: Soft, Volume 96, Drive 64

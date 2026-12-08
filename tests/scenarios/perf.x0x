@@ -1,30 +1,35 @@
-# PERF: the performance screen, and PERF TEST (three patterns of its own on the factory sound), which
-# must put back everything it changed: the patterns, the sound, the tempo, the mutes, the song mode.
+# PERF: the performance screen (GLO > PERFORMANCE), and PERF TEST (three patterns of its own on the
+# factory sound), which must put back everything it changed: the beat, the sound, the tempo, the mutes.
 wait 300
 tapkey b0
 tapkey w0
 tapkey w8
-press HOME
-turn SELECT -5
-release HOME
+turn K4 -5 100
 expect tempo 120
-tap LFO
-tap LFO
+tap SEQ
+tap SEQ
+expect page 3
 tapkey b2
-expect mute 4194304
-# GLO > PERFORMANCE (the nineteenth row)
+expect mute 25167871
+expect muted2 1
+# GLO > PERFORMANCE (the ninth row): a turn of knob 1 opens it
 tap GLO
-turn SELECT 18
-tap SEL
-expect view 7
+turn SELECT 8
+expect glosel 8
+turn K1 1
+expect page 10
 tap PLAY
 wait 2500
 shot p01_live.png
 tap PLAY
-# SEL > RUN PERF TEST
-tap SEL
+# GLO > PERF TEST
+tap GLO
+expect page 3
+tap GLO
 turn SELECT 1
-tap SEL
+expect glosel 9
+turn K1 1
+expect page 10
 wait 300
 expect perftest 0
 expect patptr 0
@@ -40,14 +45,14 @@ shot p03_results.png
 expect patptr 1
 expect playing 0
 expect tempo 120
-expect mute 4194304
-expect hit0.0.8 1
-expect sound2.0.0 48
+expect mute 25167871
+expect muted2 1
+expect step0.9 1
 # run it again and stop it halfway with HOME: everything back as well
-expect view 7
-tap SEL
-turn SELECT 1
-tap SEL
+tap GLO
+tap GLO
+expect glosel 9
+turn K1 1
 wait 300
 expect perftest 0
 wait 6000
@@ -58,4 +63,4 @@ expect perftest -1
 expect patptr 1
 expect playing 0
 expect tempo 120
-expect mute 4194304
+expect mute 25167871

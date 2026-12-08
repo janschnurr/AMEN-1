@@ -1,5 +1,6 @@
 # Backup and restore over USB (tools/x0x_backup.py, web/backup; the device's side, a cut cable, a power cut and the
 # question: tests/backup_test.c). A backup of a project; the project changed and saved; the backup put back as the
+# (AMEN-1: the beat is on the 808, kit 1; the older backup at the end is a 909 beat.)
 # device does once SEL answers RESTORE FROM USB?: everything as it was, at once and after a reboot. Refused while
 # playing (STOP FIRST), when the file is damaged and when it is Polly's: nothing changes. A backup of a project an
 # older X0X saved (format 1) restores, and loads as it would at power-on.
@@ -10,24 +11,21 @@ tapkey w0
 tapkey w4
 tapkey w8
 tapkey w12
-press HOME
-turn SELECT -5
-release HOME
+turn K4 -5 100
 expect tempo 120
 expect dirty 1
 backup proj.x0b
 expect dirty 0
-# ---- changed and saved: 125 BPM, step 5 off, step 3 on
-press HOME
-turn SELECT 5
-release HOME
+# ---- changed and saved: 125 BPM, step 5 off (on > accent > off), step 3 on
+turn K4 5 100
+tapkey w4
 tapkey w4
 tapkey w2
 tap SAVE
 reboot
 expect tempo 125
-expect hit0.0.4 0
-expect hit0.0.2 1
+expect hit1.0.4 0
+expect hit1.0.2 1
 # ---- refused while playing: nothing changes
 tap PLAY
 wait 300
@@ -48,21 +46,21 @@ backup_damage polly.x0b head
 restore polly.x0b
 expect restore_rc 3
 expect tempo 125
-expect hit0.0.4 0
+expect hit1.0.4 0
 # ---- put back: as backed up, at once (reloaded) and after a reboot
 restore proj.x0b
 expect restore_rc 0
 expect tempo 120
-expect hit0.0.4 1
-expect hit0.0.2 0
-expect hit0.0.12 1
+expect hit1.0.4 1
+expect hit1.0.2 0
+expect hit1.0.12 1
 expect dirty 0
 wait 100
 shot restored.png
 reboot
 expect tempo 120
-expect hit0.0.4 1
-expect hit0.0.2 0
+expect hit1.0.4 1
+expect hit1.0.2 0
 # ---- a backup of what X0X 0.10 saved (tests/fixtures/v1_store.bin: format 1), restored over this project: loaded
 # as at power-on (migrate.x0x), its steps on 1-32, the SD's pots moved for DECAY, the lanes widened, the song
 storeload tests/fixtures/v1_store.bin

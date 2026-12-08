@@ -1,20 +1,14 @@
-# The overload guard (engine.c): past the CPU it lightens the 303s and the 808's tails, shows GUARD,
+# The overload guard (engine.c): past the CPU it lightens the 303 and the 808's tails, shows GUARD,
 # and lets go after 3 s back under 65%. "load N" stands in for the FM-1's measured load.
 # Start below the threshold too, independently of the build machine's speed or load.
 load 0
 wait 300
-# 909 kick on the quarters, 808 too, 303 A on a TB-3PO line
+# the kick on the quarters
 tapkey b0
 tapkey w0
 tapkey w4
 tapkey w8
 tapkey w12
-turn ALGO 1
-tapkey w0
-tapkey w8
-turn ALGO 1
-tap ARP
-tap OCT+
 tap PLAY
 wait 1500
 expect guard 0
@@ -49,12 +43,9 @@ expect guard 1
 load 95
 tap PLAY
 tap GLO
-turn SELECT 18
-tap SEL
-expect view 7
-tap SEL
-turn SELECT 1
-tap SEL
+turn SELECT 9
+turn K1 1
+expect page 10
 wait 1000
 expect perftest 0
 expect guard 0

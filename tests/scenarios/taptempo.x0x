@@ -1,75 +1,75 @@
-# Tap tempo: hold HOME and tap SEQ in time. From the third tap it sets the tempo (one or two taps
-# change nothing), the last four gaps average; a pause of two seconds starts over. SEQ's release does nothing (the steps screen doesn't open), nor HOME's.
-# (The simulator reads the buttons once a block: a tap lands a few ms late, so the tempo is a bound.)
+# Tap tempo: tap HOME in time on the home view (SPEC.md 5.2). From the third tap it sets the tempo
+# (one or two taps change nothing), the last four gaps average; a pause of two seconds starts over.
+# Away from home, the first HOME only goes home. (The simulator reads the buttons once a block: a
+# tap lands a few ms late, so the tempo is a bound.)
 wait 300
 expect tempo 125
 tapkey b0
 tapkey w0
 tapkey w8
 tap PLAY
+tap EDIT
+expect page 1
 press HOME
-press SEQ
 wait 30
-release SEQ
+release HOME
+expect page 0
+expect tempo 125
+wait 370
+press HOME
+wait 30
+release HOME
 wait 370
 expect tempo 125
-press SEQ
+press HOME
 wait 30
-release SEQ
-wait 470
+release HOME
+wait 370
 expect tempo 125
-press SEQ
+press HOME
 wait 30
-release SEQ
-expect tempo >130
-expect tempo <136
-wait 470
-press SEQ
+release HOME
+expect tempo >146
+expect tempo <154
+wait 370
+press HOME
 wait 30
-release SEQ
-wait 470
-press SEQ
-wait 30
-release SEQ
-shot tap.png
 release HOME
 wait 100
-expect view 1
+shot tap.png
+expect page 0
 expect playing 1
-expect tempo >121
-expect tempo <127
 # a pause, then 4 taps at 100 BPM: the old taps are forgotten
 wait 2500
 press HOME
-press SEQ
 wait 30
-release SEQ
+release HOME
 wait 570
-press SEQ
+press HOME
 wait 30
-release SEQ
+release HOME
 wait 570
-press SEQ
+press HOME
 wait 30
-release SEQ
+release HOME
 wait 570
-press SEQ
+press HOME
 wait 30
-release SEQ
 release HOME
 expect tempo >98
 expect tempo <102
 expect dirty 1
-# the help cards say how
-wait 600
+# never under 60 or over 200 (SPEC.md 6)
+wait 2500
 press HOME
-wait 1000
-shot homecard.png
+wait 20
 release HOME
-wait 100
-expect view 1
-press SEQ
-wait 1000
-shot seqcard.png
-release SEQ
-wait 100
+wait 230
+press HOME
+wait 20
+release HOME
+wait 230
+press HOME
+wait 20
+release HOME
+expect tempo 200

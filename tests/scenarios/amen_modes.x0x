@@ -1,52 +1,134 @@
-# AMEN-1: the two modes. HOME switches DRUM <-> SYNTH (with a wipe), ALGORITHM picks within the mode,
-# LFO goes MIX -> PATTERNS -> SONG; the knob strip in the four knob colours.
-expect part 0
+# AMEN-1: the controls of SPEC.md 5. SELECT picks the mode, PRESETS the instrument, every button
+# opens what its label says; the beat follows the drum instrument.
+expect mode 0
+expect page 0
+expect kit 1
+# a beat on the 808: kick on 1 and 9, snare on 5 and 13, closed hats on the 8ths
 tapkey b0
 tapkey w0
-tapkey w4
 tapkey w8
+tapkey b1
+tapkey w4
 tapkey w12
+tapkey w12
+tapkey b3
+tapkey w0
+tapkey w2
+tapkey w4
+tapkey w6
+tapkey w8
+tapkey w10
+tapkey w12
+tapkey w14
+expect voice 3
+expect step1.13 2
+expect step0.1 1
+expect step0.2 0
 tap PLAY
+wait 600
+shot drum_home.png
+# EDIT: the voice's sound
+tapkey b1
+tap EDIT
+expect page 1
+expect voice 1
+wait 300
+shot drum_edit.png
+turn K2 4
+wait 40
+shot drum_edit_turn.png
+# SEQ: the beat; again: MUTE
+tap SEQ
+expect page 2
+wait 200
+shot drum_seq.png
+tap SEQ
+expect page 3
+tapkey b3
+expect muted3 1
+wait 200
+shot drum_mute.png
+tapkey b3
+expect muted3 0
+tap SEQ
+expect page 2
+# HOME: back; tapped again on the home view: the tempo
+tap HOME
+expect page 0
+# PRESETS: the 909, the beat moves over
+turn PRESET 1
+expect kit 0
+expect step1.13 2
+expect step3.3 1
 wait 400
 shot drum_909.png
-turn K1 3
-wait 40
-shot drum_readout.png
-wait 1500
-tap HOME
+turn PRESET -1
+expect kit 1
+expect step0.9 1
+# FX, again: the next slot
+tap FX
+expect page 8
+expect fx 0
+wait 100
+shot fx_filter.png
+tap FX
+expect fx 1
+shot fx_color.png
+tap FX
+expect fx 2
+shot fx_delay.png
+tap FX
+expect fx 3
+shot fx_space.png
+tap FX
+expect fx 4
+wait 100
+shot fx_pump.png
+# SELECT: SYNTH, with a wipe
+turn SELECT 1
 wait 60
 shot wipe_a.png
 wait 60
 shot wipe_b.png
 wait 300
-expect part 2
-shot synth_303a.png
-turn ALGO 1
-expect part 3
-turn ALGO 1
-expect part 3
-tap HOME
-wait 400
-expect part 0
-turn ALGO 2
-expect part 4
-shot drum_break.png
-turn ALGO -1
-expect part 1
-shot drum_808.png
-tap LFO
-expect view 4
-shot mix.png
-tap LFO
-expect view 0
-shot patterns.png
-tap LFO
-expect view 6
-tap SEL
+expect mode 1
+expect page 0
+key 7 down
+wait 300
+shot synth_play.png
+key 7 up
+tap OCT+
+expect oct 1
+tap ENV
+expect page 4
 wait 50
-shot list.png
-tap HOME
-tap HOME
-wait 400
-# SYNTH remembers its last part
-expect part 3
+shot synth_env.png
+tap SEL
+expect page 7
+shot synth_scale.png
+tap LFO
+expect page 5
+tap ARP
+expect page 6
+shot synth_arp.png
+# SEQ from SYNTH: the drums' steps
+tap SEQ
+wait 300
+expect mode 0
+expect page 2
+# ENV from DRUM: the synth's envelope
+tap ENV
+wait 300
+expect mode 1
+expect page 4
+# GLO: the settings, and back
+tap GLO
+expect page 9
+turn SELECT 3
+expect glosel 3
+wait 50
+shot glo.png
+tap GLO
+expect page 4
+tap PLAY
+expect playing 0
