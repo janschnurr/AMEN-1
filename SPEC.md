@@ -1,237 +1,256 @@
-# AMEN-1 – Produkt-Spezifikation
+# AMEN-1 – Product Specification
 
-> Custom-Firmware für den M-VAVE FM-1 (Pink/Lila-Edition).
-> Eine Pocket-Box zum **Drums programmieren** und **mit Synths und Bass spielen**, gemacht für **Drum & Bass und Hip-Hop**.
-> Die Ergebnisse werden gesampelt (SP-404 MKII, Ableton). AMEN-1 ist ein Instrument, keine DAW.
-> **Die Optik ist ein Kernfeature und kein Extra.**
+> Custom firmware for the M-VAVE FM-1 (pink/purple edition).
+> A pocket box for **programming drums** and **playing synths and bass**, made for **Liquid DnB, Boom Bap and Fred-again-style house**.
+> Ideas start on the device; finishing happens in Ableton. AMEN-1 is an instrument, not a DAW.
+> **Less is more:** every button does what its label says, no menu diving, no double mappings.
+> **The look is a core feature, not an extra.**
+
+Revision 2 (2026-12-08): reworked in a Q&A with the user. Where this file and older notes disagree, this file wins.
 
 ---
 
-## 1. Vision in einem Satz
+## 1. Vision in one sentence
 
-Ein OP-1-artiges Instrument im Taschenformat: Kit oder Sound wählen, mit vier farbcodierten Knöpfen formen, Effekte drauf, alles wunderschön animiert. Dazu Drum-Sounds, die sich wie die echten Maschinen (808, 909 …) anfühlen und tunen lassen.
+An OP-1-like instrument in pocket size: pick DRUM or SYNTH, pick an instrument and a flavor, shape it with four color-coded knobs, put effects on it, all beautifully animated. Warm and vintage, never sterile.
 
-## 2. Zielnutzer
+## 2. Target user
 
-- Hobby-Producer (Ableton Live 12, Push 2, SP-404 MKII mit DOOM OS), Genres DnB (Liquid) und Hip-Hop (Boom Bap, Lo-Fi).
-- Spielt Gitarre und Bass, aber kaum Klavier. Darum sind **Scale-Lock und Chord-Modus wichtig**.
-- Kein Firmware-Entwickler. Das ganze Projekt wird mit Claude Code gebaut.
+- Hobby producer (Ableton Live 12 Suite + Push 2, Serum, Keyscape, SP-404 MKII with DOOM OS).
+- Genres: Liquid DnB, Hip-Hop/Boom Bap, house in the style of Fred again... Wants **warm/vintage**, dislikes a "lab" sound.
+- Plays guitar and bass, barely piano, wants to learn. So: **subtle** piano help (note and chord names, key & scale like Push), **no generators**.
+- Needs concrete defaults and few A/B choices. Not a firmware developer; the project is built with Claude Code.
 
-## 3. Hardware (bitte im Upstream-Code verifizieren)
+## 3. Hardware (verified in the upstream code)
 
-- M-VAVE FM-1, **alter Flash-Chip (0x856014)**. Der neue Chip (0xB36014) soll trotzdem unterstützt oder zumindest sauber erkannt werden.
-- 240×240-Farbdisplay, 27 Tasten (weiß und schwarz, mit LEDs), 4 Drehregler, Tasten wie SELECT / ALGORITHM / PRESETS / OCT− / OCT+ usw.
-- Prozessor mit 2 Kernen, ca. 240 MHz, wenig RAM, Sample-RAM nur wenige KB/MB.
-- USB-C (MIDI, Audio), TRS-MIDI-In, Line/Kopfhörer-Out, interner Lautsprecher.
-- Die genaue Tasten- und Knopfbelegung kommt aus dem Upstream-Code (X0X/Felucca). Die Belegung unten ist die **Absicht** und darf an die echte Hardware angepasst werden.
+- M-VAVE FM-1, **old flash chip (0x856014, Puya P25Q80)**. The new chip (0xB36014, UC25HQ80) is detected and supported.
+- JieLi AC79 (WL82), 2 cores at 360 MHz; core 1 helps the audio interrupt, with a 1-core fallback. RAM is nearly full (.data+.bss ≈ 98 KB of 98 KB); new data goes into the pool or flash.
+- ST7789 display 240×240. Audio 44.1 kHz.
+- **27 note keys** F3–G5: **16 white** (= 16 steps) and **11 black** (= 11 drum pads).
+- **14 buttons:** FX, SEL, ENV, LFO, EDIT, GLO, HOME, SAVE, ARP, SEQ, PLAY, REC, OCT−, OCT+.
+- **7 encoders:** SELECT, ALGORITHM, PRESETS, KNOB 1–4.
+- USB-C (MIDI, audio), TRS MIDI in, line/headphone out, internal speaker.
+- The device currently runs **JIANT**, not the stock firmware (see §11).
 
-## 4. Basis
+## 4. Base
 
-- **Fork von X0X** (`github.com/charlesvestal/fm1-x0x`, GPL-3.0). Das ist ein Felucca-Fork mit 808-, 909- und 303-Engines, Breaks, Sequencer, Web-Installer, Safe Mode und Zwei-Kern-Erkennung.
-- Engines und Effekte dürfen aus **Felucca** (`github.com/hugelton/Felucca`, GPL-3.0) übernommen werden: ANALOG, FM6, PHASE, LOFI, DRUM, Reverb, Delay, Chorus, Distortion, Limiter, USB-Audio usw.
-- Andere GPL-Firmwares (SLOOP, Hortator, h1 …) dürfen als Code-Quelle dienen, wenn die Lizenz passt und Credits gesetzt werden.
-- **Nur als visuelle Inspiration, ohne Code- oder Asset-Übernahme:** Teenage Engineering OP-1 (Hauptreferenz), dazu OP-Z/OP-XY und Baud Girl FM-1+VA (Closed Source). Keine extrahierten TE-Grafiken, -Daten oder -Sounds.
+- **Fork of X0X** (`github.com/charlesvestal/fm1-x0x`, GPL-3.0), itself a Felucca fork: 808/909/303 engines, sequencer, web installer, Safe Mode, dual-core detection.
+- Engines and effects may come from **Felucca** (`github.com/hugelton/Felucca`, GPL-3.0) and other GPL firmwares (SLOOP, Hortator, h1 …) with credits.
+- **Visual inspiration only, no code or assets:** Teenage Engineering OP-1 (main reference), OP-Z/OP-XY, Baud Girl FM-1+VA (closed source). No TE graphics, data or sounds.
+- **Removed from X0X** (also frees RAM): second 303 (303B), TB-3PO, song mode, break player and user break slots, pattern banks, probability, ratchets, parameter locks, 32/64 steps.
 
-## 5. Bedienkonzept: zwei Hauptmodi
+## 5. Controls
 
-Umschalten per Moduswechsel-Taste, mit animiertem Übergang.
+### 5.1 The three layers (top-left encoders)
 
-### 5.1 DRUM-Modus
+| Encoder | Chooses | Values |
+|---|---|---|
+| **SELECT** | Mode | DRUM · SYNTH (animated transition) |
+| **PRESETS** | Instrument | DRUM: 808 · 909 · 707 · 606 · SP-12 — SYNTH: BASS · KEYS · PAD · LEAD |
+| **ALGORITHM** | Flavor | A ready start point of the instrument (lists below) |
 
-**Ansichten:**
+A flavor is a finished sound to start from. You turn through flavors until one fits, then tweak with the 4 knobs. No generators.
 
-1. **KIT**: Kit wählen, Pads anspielen (die Tasten sind die Pads), Sound-Parameter
-2. **SEQ**: 16-Step-Sequencer, die Tasten sind die Steps
-3. **MIX**: Level, Pan, Mute und Solo pro Voice
+### 5.2 Buttons
 
-**Kits** (synthetisiert, damit tunebar und RAM-schonend; Samples optional):
-| Kit | Charakter |
+| Button | DRUM | SYNTH |
+|---|---|---|
+| **HOME** | Back to the home view (all voices). Tapping HOME repeatedly on the home view = **tap tempo** | Back to the play view. Tapping repeatedly there = tap tempo |
+| **EDIT** | Sound of the selected voice | Second sound page of the flavor |
+| **SEQ** | Step sequencer; **press again = MUTE page** | Jumps to the DRUM step sequencer |
+| **ENV** | Jumps to SYNTH → envelope | Envelope (ADSR) |
+| **LFO** | Jumps to SYNTH → LFO | LFO |
+| **ARP** | Jumps to SYNTH → arp | Arpeggiator + chord mode |
+| **SEL** | Jumps to SYNTH → key & scale | Key & scale |
+| **FX** | FX chain; press again = next slot | same (one shared chain) |
+| **GLO** | Settings | same |
+| **SAVE** | Save the project now (autosave also runs) | same |
+| **PLAY** | Start/stop | same |
+| **REC** | Live-record pads into the beat (quantized) | — (until a synth track exists) |
+| **OCT− / OCT+** | — | Keyboard octave |
+
+**Keys:** DRUM: black keys = pads (play + select voice), white keys = the 16 steps. SYNTH: all 27 keys = keyboard.
+
+### 5.3 Knobs per page (4 knobs = 4 fixed colors)
+
+| Page | K1 pink | K2 lavender | K3 mint | K4 peach |
+|---|---|---|---|---|
+| DRUM home | LEVEL | PAN | SEND | TEMPO |
+| DRUM edit | TUNE | DECAY | TONE | CHARACTER (snappy / noise / drive, per voice) |
+| DRUM seq / mute | SWING (50–75 %) | ACCENT (strength) | — | TEMPO |
+| SYNTH play | Macro 1 | Macro 2 | Macro 3 | Macro 4 (per flavor, e.g. REESE: DETUNE · CUTOFF · RESO · GLIDE) |
+| SYNTH edit | 4 more sound parameters per engine (incl. SEND) | | | |
+| ENV | ATTACK | DECAY | SUSTAIN | RELEASE |
+| LFO | RATE | DEPTH | TARGET | SHAPE |
+| ARP | ARP (off · up · down · up/down · random) | RATE (tempo-synced) | CHORD (off · triad · 7th · 9th, in key) | HOLD |
+| SEL | KEY | SCALE | MODE (HINT = LEDs only · LOCK = only scale tones) | — |
+| FX slot | 4 parameters of the slot | | | |
+
+Knob 4 is TEMPO on every DRUM page, so tempo is always in the same place.
+
+## 6. DRUM mode
+
+**Instruments and flavors** (synthesized, so tunable and light on RAM; final list trimmed by ear in M2):
+
+| Instrument | Flavors |
 |---|---|
-| 808 | Langer Kick mit Tune und Decay, Snare, Clap, Hats, Cowbell, Toms, Rim |
-| 909 | Punchiger Kick, Snare mit Snappy-Anteil, Clap, Hats, Ride/Crash |
-| 707 | Knackig und trocken |
-| 606 | Leichte Hats, kleine Kicks |
-| BOOM BAP | Staubig, 12-Bit- bzw. SP-1200-Charakter, fette Snare, swingend |
-| DNB | Kurzer, tighter Kick, heller Crack-Snare, Rim, Shaker, Ride |
-| LOFI | Weich, gefiltert, Vinyl-Rauschen |
-| BREAKS | Loops aus User-Slots (X0X-Break-Tool BR1, BR2 …). **Keine** urheberrechtlich geschützten Breaks mitliefern, der Nutzer lädt eigene. |
+| 808 | CLASSIC · BOOM BAP · DNB · HOUSE · LOFI |
+| 909 | CLASSIC · HOUSE · DNB · GARAGE |
+| 707 | CLASSIC · HOUSE |
+| 606 | CLASSIC · LOFI |
+| SP-12 | BOOM BAP · DUSTY · LOFI (12-bit, gritty, punchy snare) |
 
-**Voices pro Kit:** mindestens Kick, Snare, Clap, Rim, Closed Hat, Open Hat, Ride/Cymbal, Perc/Tom. Gern 8–12.
+**Voices:** up to 11 (one per black key): kick, snare, clap, rim, closed hat, open hat, ride/cymbal, low/mid/high tom or perc, shaker/cowbell. Values should feel like the real machines (808 kick with long decay and pitch sweep, 909 snare with tone and snappy).
 
-**Parameter pro Voice** (4 Knöpfe = 4 Farben, siehe Designsystem):
+**Sequencer (one beat per project):**
 
-- Seite 1: **TUNE · DECAY · TONE · DRIVE**
-- Seite 2: **LEVEL · PAN · SNAP/NOISE (voice-spezifisch) · SEND (FX)**
-- Die Werte sollen sich anfühlen wie an der echten Maschine, z. B. die 808-Kick mit langem Decay und Pitch-Sweep, die 909-Snare mit Tone- und Snappy-Regler.
+- 16 steps, one pattern. No pattern switching, no song mode.
+- Step on a white key: off → on → **accent** → off.
+- Swing global, tempo 60–200 BPM, **tap tempo** via HOME.
+- **Live record:** REC + PLAY, play pads, quantized to 16ths.
+- **Mute** per voice on the MUTE page (SEQ again): black keys toggle mutes.
+- Clear the beat in GLO (with confirmation).
+- The beat keeps running in SYNTH mode, so you can jam bass over it.
 
-**Sequencer:**
+## 7. SYNTH mode
 
-- 16 Steps pro Pattern (Option 32/64), 16 Patterns pro Projekt
-- Pro Step: an/aus, **Velocity/Accent**, Ratchet/Flam, Probability, Nudge
-- **Swing** global (50–75 %), Tempo 60–200 BPM, **Tap Tempo**
-- Live-Record (über die Pads einspielen, quantisiert) und Step-Record
-- Pattern kopieren, einfügen, löschen; Pattern-Wechsel am Pattern-Ende
-- Metronom, Mute/Solo pro Voice
-- Parameter-Locks pro Step (Goodie, ab M5)
-- Vorlagen-Patterns: DnB 2-Step, Amen-artiger Groove (eigenes Pattern, kein Sample), Boom Bap, Halftime
+**Instruments and flavors** (on the X0X/Felucca engines):
 
-### 5.2 SYNTH-Modus
-
-**Ansichten:**
-
-1. **PLAY**: frei spielen, mit großer Animation
-2. **SOUND**: 4 Knöpfe formen den Klang, mehrere Seiten
-3. **ARP/CHORD**: Arpeggiator, Chord-Modus, Scale-Lock
-
-**Kuratierte Presets** (auf den Engines aus X0X/Felucca):
-| Kategorie | Presets |
+| Instrument | Flavors |
 |---|---|
-| BASS | SUB (Sinus), REESE (verstimmte Saws, für DnB), 808 BASS (Glide, Drive), ACID (303), FM BASS |
-| KEYS | RHODES (FM6, DX7-Stil-EP), WURLI, SOUL ORGAN |
-| PADS | WARM PAD, AIR PAD, STRINGS |
-| LEAD/BELL | GLASS BELL (FM), PLUCK, SOFT LEAD |
+| BASS | SUB · REESE · 808 BASS · ACID (303) · FM |
+| KEYS | RHODES · WURLI · ORGAN (incl. house organ stabs) · HOUSE PIANO |
+| PAD | WARM · AIR · STRINGS |
+| LEAD | BELL · PLUCK · SOFT LEAD |
 
-- Pro Preset 4 Haupt-Makros, z. B. bei REESE: DETUNE · CUTOFF · RESO · GLIDE.
-- Allgemein: Mono/Poly, Glide, Oktave, Velocity.
-- **Scale-Lock:** Tonart und Skala wählen (Moll, Dorisch, Dur, Pentatonik …), dann gibt es keine falschen Töne.
-- **Chord-Modus:** Eine Taste spielt einen ganzen Akkord. Chord-Sets in Moll mit m7, m9, maj7, maj9, 6/9 (Liquid-Vibe).
-- **Arpeggiator:** Up, Down, Up/Down, Random; Rate synchron zum Tempo; Hold.
-- Notennamen im **Ableton-Format** (`A#` statt `B♭`).
+- Mono/poly and glide per flavor; octave with OCT−/OCT+; key velocity.
+- **Piano help, subtle:** the screen shows the played note and chord name in Ableton format (`A#`, not `B♭`). Key & scale on SEL like Push; LEDs light the scale tones (HINT) or only scale tones play (LOCK).
+- **Chord mode** (ARP page): one key plays a chord built from the chosen key & scale. This is a playing aid, not a generator.
+- **Arpeggiator:** up, down, up/down, random; tempo-synced; hold.
 
-### 5.3 Drums im Hintergrund (ab M2)
+## 8. Effects
 
-Das zuletzt gespielte Drum-Pattern kann im SYNTH-Modus weiterlaufen, damit man Basslines zum Groove jammen kann. Wenn die CPU knapp wird, drosselt sich die Reverb-Qualität automatisch, der Audio-Thread darf aber nie aussetzen.
+**One shared master chain** for everything, plus a **SEND knob** per drum voice and for the synth (how much DELAY and SPACE it gets). FX steps through the slots:
 
-## 6. Effekte
+1. **FILTER**: LP/HP/BP, cutoff, resonance (sweep animation)
+2. **COLOR**: tape (saturation, wow/flutter), bitcrush/downsample, drive
+3. **DELAY**: tempo-synced (1/8, 1/8., 1/4 …), feedback, ping-pong, filter in the feedback
+4. **SPACE**: room/hall/spring, size, damp, mix
+5. **PUMP**: sidechain-style ducking from the kick
 
-Jeder Modus hat eine **FX-Kette mit 4 Slots**. Die Knöpfe steuern immer den gewählten Slot.
+Always on:
 
-1. **FILTER**: LP, HP, BP, Resonanz, Cutoff (mit Sweep-Animation)
-2. **COLOR**: Tape (Sättigung, Wow/Flutter), Bitcrush/Downsample (SP-1200/Lo-Fi), Drive
-3. **DELAY**: Tempo-synchron (1/8, 1/8., 1/4 …), Feedback, Ping-Pong, Filter im Feedback
-4. **SPACE**: Room, Hall, Spring, Size, Damp, Mix
+- **Warm master:** subtle tape/analog warmth by default, switchable off in GLO.
+- Master limiter.
 
-**Dazu:**
+**Performance FX** (stutter/repeat, filter throw, tape stop): how they are triggered is decided in M5 together with the user, without adding double mappings.
 
-- **PUMP**: Sidechain-artiges Ducken vom Kick (wichtig für DnB)
-- Master-Limiter (immer an)
-- Performance-FX (Goodie): Repeat/Stutter, Freeze, Filter-Throw, Tape-Stop
+## 9. Design system (focus!)
 
-## 7. Designsystem (Fokus!)
+**Goal:** like the OP-1: **professional but playful**. Artistic and happily a bit "out there", but always meaningful. Every graphic helps understanding and playing. You should want to show the device around.
 
-**Ziel:** Wie der OP-1: **professionell, aber verspielt**. Künstlerisch und gern ein bisschen „out there“, aber immer sinnig. Jede Grafik hilft beim Verstehen und Bedienen. Man soll das Gerät herumzeigen wollen.
+### 9.1 Principles
 
-### 7.0 Gestaltungsprinzipien
+1. **Art with function:** every scene is an artistic, surprising metaphor, but every knob changes it visibly and understandably.
+2. **Professional order:** strict grid, clear type, lots of space, few colors. Playfulness comes from shapes and motion, not chaos.
+3. **Two layers:** an art layer (the scene) and an info layer (values, tempo, mode) that always stays readable.
+4. **Courage for abstraction:** Bauhaus, Swiss design, OP-1. A filter as a landscape, a delay as stairs into nothing, as long as the meaning is clear.
+5. **No mascots, no creatures, no kitsch.** No generic gamer or neon look.
+6. **Consistency:** same motion language (easing, timing) and shape language everywhere.
 
-1. **Kunst mit Funktion:** Jede Szene ist eine künstlerische, überraschende Metapher, aber jeder Knopf verändert sie sichtbar und nachvollziehbar. Wer am Knopf dreht, versteht durchs Hinschauen, was mit dem Klang passiert.
-2. **Professionelle Grundordnung:** Strenges Raster, klare Typografie, viel Freiraum, wenige Farben. Die Verspieltheit kommt aus Formen und Bewegung, nicht aus Chaos.
-3. **Zwei Ebenen:** Eine **Kunst-Ebene** (die Szene) und darüber eine **Info-Ebene** (Parameterwerte, Tempo, Pattern, Modus), die immer lesbar bleibt.
-4. **Mut zur Abstraktion:** Inspiriert von Bauhaus, Swiss Design und dem OP-1. Geometrische Kompositionen und unerwartete Bilder sind erwünscht, z. B. ein Filter als Landschaft oder ein Delay als Treppe ins Nichts, solange die Bedeutung erkennbar bleibt.
-5. **Keine Maskottchen, keine Kreaturen, kein Kitsch.** Kein generischer Gamer- oder Neon-Look.
-6. **Konsistenz:** Gleiche Bewegungssprache (Easing, Timing) und gleiche Formensprache in allen Szenen.
+### 9.2 Colors
 
-### 7.1 Farben, passend zum Pink/Lila-FM-1
+- One palette: **AMEN** (pink/purple, matching the case). No palette switching.
+- Background: very dark aubergine, not pure black. Primary: pink/magenta. Secondary: lavender. Active: mint. Warning: peach/amber.
+- **Knob colors:** K1 pink · K2 lavender · K3 mint · K4 peach. Every parameter is shown in its knob's color everywhere.
 
-- Hintergrund: sehr dunkles Aubergine/Violett, kein reines Schwarz
-- Primär: Pink/Magenta (wie das Gehäuse)
-- Sekundär: Lavendel/Flieder
-- Akzente: ein kühler Kontrast (Mint oder Cyan) für aktive Zustände, Warm (Peach/Amber) für Warnungen
-- **Knopf-Farbcodes (OP-1-Prinzip):** Jeder der 4 Knöpfe hat eine feste Farbe, z. B. Pink · Lavendel · Mint · Peach. Jeder Parameter wird überall in der Farbe seines Knopfs angezeigt. So weiß man immer sofort, welcher Knopf was macht.
-- Weitere Paletten sind als Goodie erlaubt (z. B. eine helle „Paper“-Variante), in den Einstellungen umschaltbar. Pink/Lila bleibt der Standard.
+### 9.3 Style
 
-### 7.2 Stil
+- Flat vector shapes, clear geometry, crisp pixel fonts readable on 240×240.
+- **Every instrument, flavor family and effect has its own animated, audio-reactive scene.** Starting points:
+  - 808 kick: a speaker cone; decay = how long it swings
+  - 909: a row of running lights
+  - SP-12 / boom bap: a spinning record with dust
+  - REESE: two detuned waves wrapping around each other
+  - SUB: a breathing circle
+  - RHODES: swinging tines and hammers
+  - PAD: slowly drifting clouds
+  - BELL: a bell with ring waves
+  - DELAY: echo rings getting smaller; SPACE: a room that grows with size
+  - TAPE/COLOR: two reels (own design); FILTER: a curve that bends live
+- DRUM home: every voice as an abstract shape reacting to its triggers; size = level, position = pan.
+- Sequencer: steps as colored blocks, accent as brightness, a running light as playhead.
+- Boot animation with the AMEN-1 logo (own design). Transitions < 250 ms.
+- Key LEDs mirror state: steps, selected voice, mutes, scale tones.
 
-- Flache Vektor-Formen, klare Geometrie, knackige Pixel-Fonts mit guter Lesbarkeit auf 240×240
-- **Jeder Sound und jedes Kit hat eine eigene animierte Szene bzw. Metapher** (OP-1-Prinzip), die auf Audio (Hüllkurve, Pegel) und Knöpfe reagiert. Beispiele:
-  - 808 KICK: eine Lautsprechermembran, die bei jedem Schlag ausschlägt; Decay = wie lange sie nachschwingt
-  - 909: eine Reihe Lauflichter wie an der Originalmaschine
-  - BOOM BAP: eine sich drehende Schallplatte mit Staub
-  - REESE: zwei verstimmte Wellen, die sich umschlingen; Detune = wie weit sie auseinanderdriften
-  - SUB: ein atmender Kreis
-  - RHODES: schwingende Tines und Hämmer
-  - PAD: langsam treibende Wolken
-  - BELL: Glocke mit Ringwellen
-  - DELAY: Echo-Ringe, die kleiner werden
-  - SPACE: ein Raum, der mit Size größer wird
-  - TAPE: zwei Bandspulen (eigenes Design, keine TE-Kopie)
-  - FILTER: Filterkurve, die sich live verbiegt
-- MIX-View: jede Voice als abstrakte geometrische Form (Kreis, Balken, Dreieck …), die auf ihre Trigger reagiert. Größe = Level, Position = Pan.
-- Die Beispiele oben sind Startpunkte. Gern mutiger und künstlerischer interpretieren, solange Prinzip 1 (Kunst mit Funktion) erfüllt ist.
-- Sequencer: Steps als farbige Blöcke, Velocity als Helligkeit oder Höhe, ein Lauflicht als Playhead
-- **Boot-Animation** mit „AMEN-1“-Logo (eigenes Design)
-- Animierte Übergänge zwischen Modi und Ansichten (kurz, < 250 ms)
-- Die Tasten-LEDs spiegeln den Zustand (Steps, aktive Voice, Scale-Töne)
+### 9.4 Technical rules for graphics
 
-### 7.3 Technische Regeln für die Grafik
+- **Audio always wins.** At load the frame rate drops, never the audio.
+- Target 30 fps (at least 20) with dirty rectangles.
+- All graphics as code or small sprites; watch the RAM budget.
+- Scenes are developed and accepted in the browser simulator before they go to hardware.
 
-- **Audio hat immer Vorrang.** Grafik läuft mit niedrigerer Priorität bzw. auf dem Kern, der nicht das Audio rechnet. Bei Last wird die Framerate reduziert, nie das Audio.
-- Ziel: 30 fps (mindestens 20) mit Dirty-Rectangles und Double-Buffering, wo möglich
-- Alle Grafiken als Code bzw. Vektor oder kleine Sprites im eigenen Format; RAM-Budget im Blick
-- Szenen werden im Browser-Simulator entwickelt und abgenommen, bevor sie auf die Hardware kommen.
+## 10. Connectivity and system
 
-## 8. Goodies (was andere Firmwares auch haben)
+- **USB audio:** class-compliant, record the master out straight into Ableton (from Felucca).
+- **MIDI clock** in/out with start/stop (sync with Ableton); USB MIDI and TRS MIDI notes in/out.
+- **Browser simulator** (WebAssembly) and **web installer** including the way back to the official firmware.
+- **Safe Mode** on crash loops; 1-core fallback (from X0X).
+- **One project** on the device, autosaved; SAVE saves immediately. What you want to keep, you record in Ableton.
+- **GLO settings:** warm master on/off, clear beat, MIDI channel, clock source, key velocity, speaker on/off, brightness, CPU display (PERF), about.
 
-- **USB-Audio**: Class-Compliant Audio-Interface, Master-Out direkt in Ableton aufnehmen (aus Felucca übernehmen)
-- **USB-MIDI** In/Out, **TRS-MIDI-In**, **MIDI-Clock** In/Out (Sync mit Ableton/SP), Start/Stop
-- **MIDI-CC** für alle Knöpfe, MIDI-Learn, Program Change für Kits und Presets
-- **Web-Editor** (Chrome/Edge, WebMIDI): Patterns, Kits, Presets, Samples hoch- und runterladen, Backup/Restore; Pattern als MIDI-Datei exportieren
-- **Browser-Simulator** (WebAssembly) zum Ausprobieren ohne Gerät
-- **Web-Installer** inkl. „Zurück zur offiziellen Firmware“
-- **Safe Mode** bei Absturzschleifen; 1-Kern-Fallback (von X0X)
-- **Autosave**, mehrere Projekt-Slots, User-Sample-Slots
-- **Resampling** (Goodie): den Output in einen Sample-Slot aufnehmen und wieder als Sound nutzen
-- Einstellungen: Palette, Helligkeit, MIDI-Kanal, Clock-Quelle, Tastatur-Velocity, Lautsprecher an/aus
-- Performance-Anzeige (CPU), wie X0X' PERF TEST
+**Not planned** (ask the user before adding): MIDI CC / MIDI learn, program change, web editor, MIDI file export, stems, resampling, user samples, extra palettes, Launchkey support, the X0X backup page.
 
-## 9. Etappen (Milestones) mit Abnahmekriterien
+## 11. Open points
 
-Jede Etappe endet mit einem **getaggten Release (.fwsc)**, Changelog und einer **Testanleitung für den Nutzer**.
+- **Device runs JIANT:** before the first flash, check that the X0X installer and the way back to V15/V16 work from JIANT (WL80UBOOT mode as fallback). Hardware test of M0 is deferred until the user is ready.
+- Publishing (push to GitHub, GitHub Pages) only after the user's OK.
+- `.github/workflows/release.yml` is still X0X's: adapt or remove.
 
-**M0 – Fundament**
+## 12. Milestones and acceptance
 
-- Fork baut reproduzierbar, Simulator läuft, das unveränderte X0X ist auf dem echten Gerät geflasht und funktioniert.
-- Umbenennung auf AMEN-1 (Name, Firmware-Identität, Boot-Screen), Credits und Lizenzen vollständig
-- Release-Pipeline: ein Befehl baut die `.fwsc`; der Installer liegt auf GitHub Pages
-- Rückweg zur offiziellen Firmware getestet
-- ✅ Abnahme: Nutzer flasht AMEN-1, sieht den neuen Boot-Screen, alles läuft wie X0X, und er kann zurück auf V15/V16.
+Every milestone ends with a **tagged release (.fwsc)**, a changelog entry and a **short test guide**. Until the hardware test, the user tests in the browser simulator; device acceptance follows before 1.0.
 
-**M1 – Designsystem und UI-Framework**
+**M0 – Foundation** (code done locally)
 
-- Paletten (Pink/Lila als Standard), Fonts, Knopf-Farbsystem, Komponenten (Parameter-Anzeige, Listen, Step-Raster, Modus-Header)
-- Boot-Animation, Moduswechsel mit Übergang
-- Performance-Regel umgesetzt (Grafik drosselt, Audio nie)
-- ✅ Abnahme: Im Simulator und auf dem Gerät sieht alles einheitlich und „mega“ aus, ohne Audio-Aussetzer bei laufendem Pattern.
+- Fork builds reproducibly, simulator runs, renamed to AMEN-1 (name, firmware identity, boot screen), credits and licenses complete, one-command release.
+- ✅ Acceptance: user flashes AMEN-1, sees the new boot screen, everything runs like X0X, and the way back to V15/V16 works.
 
-**M2 – DRUM-Modus**
+**M1 – Design system, controls and slimming**
 
-- Alle Kits aus 5.1, Voice-Parameter, Sequencer mit Velocity, Swing, Tap Tempo, Live- und Step-Record, Patterns kopieren, Vorlagen-Patterns
-- Kit-Animationen in einer ersten Version
-- ✅ Abnahme: Nutzer baut einen DnB-2-Step- und einen Boom-Bap-Beat, tunt die Kick wie an einer 808 und nimmt ihn per Line-Out oder USB-Audio auf.
+- AMEN palette, fonts, knob color system, components (value display, lists, step grid, header).
+- Boot animation, DRUM/SYNTH transition, adaptive frame rate (graphics throttle, audio never).
+- New control layout from §5 as a skeleton (pages exist, buttons do what the label says).
+- Remove 303B, TB-3PO, song mode, break player, pattern banks and the other features listed in §4.
+- ✅ Acceptance: the simulator looks consistent and finished, every button matches its label, no audio dropouts with a running beat.
 
-**M3 – SYNTH-Modus**
+**M2 – DRUM mode**
 
-- Alle Presets aus 5.2, Makros, Scale-Lock, Chord-Modus, Arpeggiator, Glide
-- Drums laufen im Hintergrund weiter
-- Sound-Animationen in einer ersten Version
-- ✅ Abnahme: Nutzer spielt eine Reese-Bassline und Rhodes-Akkorde (z. B. D#m9 – F#maj9 – A#m11 – G#6) im Chord-Modus über den laufenden Drum-Loop.
+- Instruments and flavors from §6, voice parameters, sequencer (accent, swing, mute, live record, tap tempo), first scenes.
+- ✅ Acceptance: user builds a DnB 2-step, a boom bap and a house beat, tunes the kick like an 808 and records it.
+
+**M3 – SYNTH mode**
+
+- Instruments and flavors from §7, macros, ENV, LFO, arp + chord mode, key & scale with LED hints, note/chord names; drums keep running.
+- ✅ Acceptance: user plays a Reese bassline and Rhodes chords in D# minor (e.g. D#m9 – Bmaj9 – F#maj9 – A#m11) in chord mode over the running beat.
 
 **M4 – FX**
 
-- 4-Slot-Kette pro Modus, PUMP, Limiter, FX-Animationen
-- ✅ Abnahme: Filter-Sweep und Delay-Throw klingen sauber, die CPU bleibt im grünen Bereich.
+- Shared chain with sends, PUMP, warm master, limiter, FX scenes.
+- ✅ Acceptance: filter sweep and delay throw sound clean, the CPU stays in the green.
 
-**M5 – Visual Polish und Goodies**
+**M5 – Polish and Ableton**
 
-- Alle Szenen künstlerisch ausgearbeitet, einheitliche Bewegungssprache, zusätzliche Paletten, LED-Feedback
-- MIDI-Clock, CC-Map, Web-Editor-Anpassungen, Resampling, Performance-FX, Parameter-Locks
-- ✅ Abnahme: Alles aus Abschnitt 8 funktioniert; Nutzer würde das Gerät stolz herumzeigen.
+- All scenes artistically finished, consistent motion, LED feedback.
+- USB audio, MIDI clock in/out, performance FX.
+- ✅ Acceptance: everything in §10 works; the user would proudly show the device around. → 1.0.0
 
-**M6 (optional) – „Alles auf einem Gerät“**
+**M6 (optional) – synth track**
 
-- Zweite Sequencer-Spur für Bass/Melodie (im SYNTH-Modus aufnehmen, mit dem Drum-Pattern zusammen abspielen)
+- A second sequencer track for bass/melody. Only after asking the user.
 
-## 10. Nicht-Ziele
+## 13. Non-goals
 
-- Keine DAW: keine Timeline, kein Song-Modus mit Arrangement (höchstens Pattern-Chaining als Goodie)
-- Keine Bluetooth-Funktionen
-- Keine urheberrechtlich geschützten Samples oder Grafiken
+- No DAW: no timeline, no song mode, no pattern chaining.
+- No Bluetooth.
+- No copyrighted samples or graphics (no Amen break recording).
