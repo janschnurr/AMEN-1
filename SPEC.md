@@ -123,6 +123,8 @@ Knob 4 is TEMPO on every DRUM page, so tempo is always in the same place.
 | PAD | WARM · AIR · STRINGS |
 | LEAD | BELL · PLUCK · SOFT LEAD |
 
+**Engine plan (M3, decided 2026-12-09):** one poly synth part (6 voices) hosted on the second core in the slot of X0X's retired break player, its state in the pool (~60 KB free; the .data/.bss RAM is nearly full). It hosts Felucca's engines: ANALOG (MIT; SUB, REESE, 808 BASS, the pads, PLUCK, SOFT LEAD), FM6 (msfa port, Apache-2.0; RHODES, WURLI, HOUSE PIANO, BELL, FM bass) and WHEEL (MIT; ORGAN), with a voice allocator, ADSR, LFO and glide ported from Felucca's voice.c (GPL-3.0). ACID stays X0X's 303. Steps: (1) synth host + ANALOG, host test and CPU measurement; (2) FM6; (3) WHEEL; (4) SYNTH UI: instruments, flavors, macros, ENV/LFO/ARP/SEL pages, key & scale with LED hints, chord mode, arp, note/chord names; (5) scenes; (6) release 0.3.0.
+
 - Mono/poly and glide per flavor; octave with OCT−/OCT+; key velocity.
 - **Piano help, subtle:** the screen shows the played note and chord name in Ableton format (`A#`, not `B♭`). Key & scale on SEL like Push; LEDs light the scale tones (HINT) or only scale tones play (LOCK).
 - **Chord mode** (ARP page): one key plays a chord built from the chosen key & scale. This is a playing aid, not a generator.
