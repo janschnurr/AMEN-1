@@ -1,0 +1,44 @@
+# M2: every drum instrument has its own stage on HOME (screenshots for review; no crash at any)
+wait 300
+# a beat: kick on the quarters, snare on 2 and 4, closed hats on the 8ths, a clap, a tom
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+tapkey b1
+tapkey w4
+tapkey w12
+tapkey b3
+tapkey w0
+tapkey w2
+tapkey w4
+tapkey w6
+tapkey w8
+tapkey w10
+tapkey w12
+tapkey w14
+tapkey b2
+tapkey w12
+tapkey b6
+tapkey w14
+tapkey b0
+tap PLAY
+wait 1100
+shot s808.png
+turn PRESET 1
+wait 1130
+shot s909.png
+turn PRESET 1
+wait 1160
+shot s707.png
+turn PRESET 1
+wait 1190
+shot s606.png
+turn PRESET 1
+wait 1210
+shot ssp12.png
+turn ALGO 2
+wait 1060
+shot ssp12_lofi.png
+tap PLAY
+expect inst 4

@@ -1818,27 +1818,231 @@ static void step_lane(int32_t y, int role, uint16_t col)
 
 /* DRUM home: every voice stands over its black key, a stem as tall as its level, its shape on top,
  * leaning with its pan; a hit lights it and makes it jump */
+/* ------------------------------------------------------ the instruments' stages --- */
+/* Every drum instrument has its own stage over the black keys (SPEC.md 9.3): the same facts in each
+ * (a voice per key, size = level, lean = pan, a hit moves it, muted ones grey with a peach bar), told
+ * in the instrument's own picture. The band is y 0..64; the keys' edge is at 66. */
+#define STAGE_H 64
+static uint32_t hit_t[NKIT][NDRUM];          /* when each voice last fired (plat_ms), 0 never */
+static uint32_t hit_age(int role)
+{
+    uint32_t t = hit_t[kit()][veng(role)];
+    return t ? plat_ms() - t : 1000000u;
+}
+static float lvl(int role) { return pot01(kit_target(), veng(role), "Level"); }
+static float pan(int role) { return pot01(kit_target(), veng(role), "Pan") - 0.5f; }
+static float vx(int role) { return (float)black_x(role) + pan(role) * 8.0f + 0.5f; }
+static float decay_ms(int role)              /* how long a hit's picture lasts: the voice's DECAY */
+{
+    return 140.0f + pot01(kit_target(), veng(role), "Decay") * 700.0f;
+}
+static float fade(uint32_t age, float len)   /* 1 at the hit, falling to 0 at len ms (ease-out) */
+{
+    float u = 1.0f - (float)age / len;
+    return u > 0.0f ? u * u : 0.0f;
+}
+static uint16_t vcol(int role, float h)      /* a voice's colour: selected pink, others lilac, mint on a hit */
+{
+    if (muted(role))
+        return C_DIM;
+    return blend(role == ui.voice ? C_DRUM : C_AMB, C_ACT, (int)(h * 12.0f));
+}
+static void mute_bar(int role, int32_t y)
+{
+    if (muted(role))
+        cv_rect(black_x(role) - 5, y, 11, 2, C_WARN);
+}
+
+/* concentric anti-aliased rings, n of them from r0 every gap, in one pass over their box; nothing
+ * below ymax */
+static void rings(float cx, float cy, float r0, float gap, int n, uint16_t c, uint32_t a16, int32_t ymax)
+{
+    float rmax = r0 + gap * (float)(n - 1);
+    int32_t x0 = (int32_t)(cx - rmax - 2.0f), x1 = (int32_t)(cx + rmax + 2.0f);
+    int32_t y0 = (int32_t)(cy - rmax - 2.0f), y1 = (int32_t)(cy + rmax + 2.0f), x, y;
+    if (y1 > ymax)
+        y1 = ymax;
+    for (y = y0; y <= y1; y++)
+        for (x = x0; x <= x1; x++) {
+            float dx = (float)x + 0.5f - cx, dy = (float)y + 0.5f - cy, d = fm_sqrtf(dx * dx + dy * dy), k, a;
+            if (d < r0 - 1.5f || d > rmax + 1.5f)
+                continue;
+            k = fm_floorf((d - r0) / gap + 0.5f);
+            k = fm_clampf(k, 0.0f, (float)(n - 1));
+            a = 1.1f - fm_fabsf(d - (r0 + k * gap));
+            if (a > 0.0f)
+                px_blend(x, y, c, (uint32_t)(fm_minf(a, 1.0f) * (float)a16 + 0.5f));
+        }
+}
+
+/* 808: every voice a speaker cone, as wide as its level; a hit pushes the dust cap out and sends a
+ * ring off the cone that lasts as long as the voice's decay. The kick's cone is the big one */
+static void stage_808(void)
+{
+    int bl;
+    for (bl = 0; bl < NROLE; bl++) {
+        float cx = vx(bl), cy = bl == 0 ? 32.5f : 36.5f, lv = lvl(bl), len = decay_ms(bl);
+        uint32_t age = hit_age(bl);
+        float h = fade(age, 160.0f), ring = fade(age, len);
+        float R = (bl == 0 ? 6.0f + lv * 8.0f : 2.5f + lv * 5.0f) * (1.0f + h * 0.12f);
+        uint16_t c = vcol(bl, h);
+        cv_line(black_x(bl), 65, black_x(bl), (int32_t)(cy + R + 2.0f), bl == ui.voice ? dim(C_DRUM, 7) : C_LINE);
+        if (ring > 0.0f && !muted(bl))
+            circle(cx, cy, R + 2.0f + (1.0f - ring) * (bl == 0 ? 22.0f : 12.0f), dim(C_ACT, (int)(ring * 12.0f)));
+        circle(cx, cy, R, c);
+        if (R > 5.0f)
+            circle(cx, cy, R * 0.68f, dim(c, 8));
+        disc(cx, cy, R * (0.36f + h * 0.18f), c);
+        if (bl == ui.voice)
+            circle(cx, cy, R + 3.5f, C_INK);
+        mute_bar(bl, (int32_t)(cy + R + 4.0f));
+    }
+}
+
+/* 909: the panel's running lights along the top (the selected voice's steps glow), every voice an
+ * LED meter: its scale as tall as its level, lit by a hit */
+static void stage_909(void)
+{
+    const dpart_t *d = drums();
+    int bl, c, ph = seq.playing ? eng_step[TRK_DRUM + kit()] : -1;
+    for (c = 0; c < 16; c++) {
+        int32_t x = 6 + c * 14 + (c >> 2) * 2;
+        int on = sm_get(d->hit[veng(ui.voice)], c);
+        box(x + 2, 2, 8, 4, c == ph ? C_ACT : on ? dim(C_DRUM, 9) : (c & 3) ? C_LINE : dim(C_AMB, 5));
+        if (c == ph)
+            box(x, 1, 12, 6, dim(C_ACT, 5));
+    }
+    for (bl = 0; bl < NROLE; bl++) {
+        int32_t x = black_x(bl) + (int32_t)(pan(bl) * 6.0f) - 3, sg;
+        int n = 2 + (int)(lvl(bl) * 8.0f + 0.5f);
+        float h = fade(hit_age(bl), decay_ms(bl) * 0.7f);
+        int lit = muted(bl) ? 0 : (int)(h * (float)n + 0.99f);
+        for (sg = 0; sg < n; sg++) {
+            int32_t y = 61 - sg * 5;
+            uint16_t col = sg < lit ? (sg >= n - 2 ? C_INK : vcol(bl, 1.0f)) : dim(vcol(bl, 0.0f), bl == ui.voice ? 7 : 4);
+            cv_rect(x, y, 7, 3, col);
+        }
+        if (bl == ui.voice)
+            rframe(x - 2, 61 - (n - 1) * 5 - 2, 11, (n - 1) * 5 + 7, 2, C_INK);
+        mute_bar(bl, 64);
+    }
+}
+
+/* 707: its dot-matrix LCD. A pale panel of dots; every voice a column lit as high as its level, the
+ * whole column flashing on a hit; the step scans along the top row */
+static void stage_707(void)
+{
+    int bl, row, col, ph = seq.playing ? eng_step[TRK_DRUM + kit()] : -1;
+    uint16_t pane = dim(C_SYNTH, 2), off = dim(C_SYNTH, 4);
+    box(3, 1, 234, 62, pane);
+    rframe(3, 1, 234, 62, 4, dim(C_SYNTH, 6));
+    for (col = 0; col < 56; col++)
+        for (row = 0; row < 13; row++)
+            cv_rect(8 + col * 4, 6 + row * 4, 2, 2, off);
+    if (ph >= 0)                                       /* the scan: a lit bar of dots over the step */
+        for (col = ph * 56 / 16; col < (ph + 1) * 56 / 16; col++)
+            cv_rect(8 + col * 4, 6, 2, 2, C_ACT);
+    for (bl = 0; bl < NROLE; bl++) {
+        int cc = (black_x(bl) + (int32_t)(pan(bl) * 6.0f) - 8) / 4, n = 1 + (int)(lvl(bl) * 10.0f + 0.5f), k;
+        float h = fade(hit_age(bl), decay_ms(bl) * 0.6f);
+        uint16_t on = muted(bl) ? dim(C_SYNTH, 6) : blend(bl == ui.voice ? C_DRUM : C_SYNTH, C_INK, (int)(h * 14.0f));
+        for (k = 0; k < 2; k++)
+            for (row = 0; row < n; row++)
+                cv_rect(8 + (cc + k) * 4, 6 + (12 - row) * 4, 2, 2, on);
+        if (h > 0.3f && !muted(bl))                     /* a hit: the column reaches to the top */
+            for (k = 0; k < 2; k++)
+                for (row = n; row < 12; row++)
+                    cv_rect(8 + (cc + k) * 4, 6 + (12 - row) * 4, 2, 2, dim(C_INK, (int)(h * 10.0f)));
+        if (bl == ui.voice)
+            cv_rect(8 + cc * 4 - 1, 58, 10, 1, C_INK);
+        mute_bar(bl, 64);
+    }
+}
+
+/* 606: small, quick, bright. Every voice a ball on a wire, as big as its level; a hit throws it up
+ * (higher the louder) and it lands with a squash; its shadow stays on the wire */
+static void stage_606(void)
+{
+    int bl;
+    float kick = fade(hit_age(0), 220.0f);
+    cv_line(4, 56, 236, 56, C_GRAY);
+    for (bl = 0; bl < NROLE; bl++) {
+        float cx = vx(bl), lv = lvl(bl), r = 2.5f + lv * 3.5f, T = 300.0f;
+        float u = (float)hit_age(bl) / T, up = 0.0f, sq = 0.0f, cy;
+        uint16_t c;
+        if (!muted(bl) && u < 1.0f)
+            up = (10.0f + lv * 34.0f) * 4.0f * u * (1.0f - u);
+        else if (!muted(bl) && u < 1.25f)
+            sq = 1.0f - (u - 1.0f) * 4.0f;
+        cy = 55.5f - r - up + kick * 1.5f;
+        c = vcol(bl, up > 0.0f ? 1.0f - u : 0.0f);
+        cv_rect((int32_t)(cx - r * (1.0f - up / 50.0f)), 57, (int32_t)(2.0f * r * (1.0f - up / 50.0f)) + 1, 1, dim(C_INK, 4));
+        if (sq > 0.0f)
+            rbox((int32_t)(cx - r - sq * 2.0f), (int32_t)(55.5f - r * 2.0f + sq * 2.0f), (int32_t)(2.0f * r + sq * 4.0f),
+                 (int32_t)(2.0f * r - sq * 2.0f), (int32_t)r, c);
+        else
+            disc(cx, cy, r, c);
+        if (bl == ui.voice)
+            circle(cx, cy, r + 2.5f, C_INK);
+        mute_bar(bl, 60);
+    }
+}
+
+/* SP-12: a record turning at the tempo, its grooves catching the light, a kick thumps it; dust drifts
+ * through, as much as the kit is crushed (the kick's and the snare's DRIVE). The voices are its pads */
+static void stage_sp12(void)
+{
+    int bl, i;
+    uint32_t now = plat_ms();
+    float kick = fade(hit_age(0), 200.0f), R = 25.0f + kick * 1.5f, cx = 120.5f, cy = 25.5f;
+    float spin = seq.playing ? (float)(now % 60000u) * seq.bpm * (1.0f / 120.0f) * (0.555f / 1000.0f) : 0.0f;
+    float a = spin * 6.2831853f;
+    float dust = (pot01(kit_target(), veng(0), "Drive") + pot01(kit_target(), veng(1), "Drive")) * 0.5f;
+    disc(cx, cy, R, dim(C_LINE, 12));
+    rings(cx, cy, 10.0f, 2.5f, 6, dim(C_AMB, 6), 10u, STAGE_H);
+    circle(cx, cy, R, dim(C_AMB, 8));
+    disc(cx, cy, 7.5f, dim(C_DRUM, 11 + (int)(kick * 5.0f)));
+    disc(cx + fm_cosf(a) * 4.5f, cy + fm_sinf(a) * 4.5f, 1.2f, C_INK);
+    disc(cx, cy, 1.2f, C_BG);
+    cv_line((int32_t)(cx + fm_cosf(a + 2.2f) * 14.0f), (int32_t)(cy + fm_sinf(a + 2.2f) * 14.0f),
+            (int32_t)(cx + fm_cosf(a + 2.2f) * 22.0f), (int32_t)(cy + fm_sinf(a + 2.2f) * 22.0f), dim(C_INK, 6));
+    cv_line(166, 4, 150, 30, C_GRAY);                  /* the tone arm */
+    cv_line(150, 30, 143, 33, C_INK);
+    dot(166, 4, 2, C_GRAY);
+    for (i = 0; i < 6 + (int)(dust * 30.0f); i++) {   /* dust: a speck drifting up, each on its own path */
+        uint32_t hsh = (uint32_t)i * 2654435761u;
+        int32_t x = (int32_t)((hsh >> 8) % 236u) + 2, sp = 6 + (int32_t)(hsh >> 26);
+        int32_t y = STAGE_H - 4 - (int32_t)(((now / 40u) * (uint32_t)sp / 8u + (hsh >> 3)) % (STAGE_H - 6));
+        cv_rect(x, y, 1, 1, dim(C_INK, 4 + (int)(hsh >> 29)));
+    }
+    for (bl = 0; bl < NROLE; bl++) {
+        int32_t x = black_x(bl) + (int32_t)(pan(bl) * 6.0f), sz = 4 + (int32_t)(lvl(bl) * 6.0f);
+        float h = fade(hit_age(bl), 180.0f);
+        uint16_t c = vcol(bl, h);
+        if (x > 92 && x < 150)                         /* under the record: the pads sit lower */
+            sz = sz > 7 ? 7 : sz;
+        box(x - sz / 2, 62 - sz - (int32_t)(h * 3.0f), sz, sz, h > 0.05f ? c : dim(c, 10));
+        if (bl == ui.voice)
+            rframe(x - sz / 2 - 2, 60 - sz - (int32_t)(h * 3.0f), sz + 4, sz + 4, 2, C_INK);
+        mute_bar(bl, 64);
+    }
+}
+
 static void draw_drum_home(void)
 {
-    int bl, sel = ui.voice;
+    int sel = ui.voice;
     char t[24];
     cv_rect(0, 66, 240, 1, C_LINE);                    /* the keys' edge */
-    for (bl = 0; bl < NROLE; bl++) {
-        int32_t x = black_x(bl), top;
-        float lv = pot01(kit_target(), veng(bl), "Level"), pn = pot01(kit_target(), veng(bl), "Pan") - 0.5f;
-        float h = hit_of(bl), r = 4.0f + h * 2.5f, cx = (float)x + pn * 7.0f + 0.5f;
-        int mu = muted(bl);
-        uint16_t c = mu ? C_DIM : blend(bl == sel ? C_DRUM : C_AMB, C_ACT, (int)(h * 12.0f));
-        top = 58 - (int32_t)(lv * 36.0f) - (int32_t)(h * 4.0f);
-        cv_line(x, 65, (int32_t)cx, top + (int32_t)r, mu ? C_LINE : bl == sel ? dim(C_DRUM, 10) : C_DIM);
-        if (bl == sel)
-            circle(cx, (float)top + 0.5f, r + 3.0f, C_INK);
-        voice_shape(bl, cx, (float)top + 0.5f, r, c);
-        if (mu)
-            cv_rect(x - 5, top, 11, 1, C_WARN);
+    switch (ui.inst[M_DRUM]) {
+    case 1: stage_909(); break;
+    case 2: stage_707(); break;
+    case 3: stage_606(); break;
+    case 4: stage_sp12(); break;
+    default: stage_808(); break;
     }
     put_s(put_s(t, ui.rec ? "REC  " : ""), "TAP HOME: TEMPO");
-    text_r(234, 2, &FONT_XS, t, ui.rec ? C_REC : C_DIM);
+    if (ui.rec || ui.inst[M_DRUM] == 0 || ui.inst[M_DRUM] == 3)
+        text_r(234, 2, &FONT_XS, t, ui.rec ? C_REC : C_DIM);
     cv_text(6, vc(&FONT_M, 72, 26), &FONT_M, ROLE_N[kit()][sel], C_INK);
     text_r(234, vc(&FONT_XS, 74, 22), &FONT_XS, muted(sel) ? "MUTED" : ROLE_S[kit()][sel],
            muted(sel) ? C_WARN : C_GRAY);
@@ -2439,8 +2643,12 @@ void ui_frame(void)
     for (i = 0; i < NPARTS; i++)
         eng_peak[i] = (uint16_t)(eng_peak[i] - (eng_peak[i] >> 3));
     for (i = 0; i < NKIT * NDRUM; i++) {               /* the drum voices' hits fall away */
+        static uint8_t seen[NKIT * NDRUM];
         volatile uint8_t *h = &eng_hit[i / NDRUM][i % NDRUM];
+        if (*h > seen[i])                              /* a new hit: its time, for the stages */
+            hit_t[i / NDRUM][i % NDRUM] = plat_ms() | 1u;
         *h = (uint8_t)(*h - (*h >> 3) - (*h ? 1 : 0));
+        seen[i] = *h;
     }
     draw_header();
     draw_main();
