@@ -1,4 +1,11 @@
-# X0X licensing
+# AMEN-1 licensing
+
+AMEN-1 is a fork of X0X (github.com/charlesvestal/fm1-x0x) and keeps its licence, GPL-3.0-only.
+Everything below is X0X's licensing, which applies to AMEN-1 unchanged. AMEN-1's own additions
+(`firmware/src/app/amen_*`, `tools/release.sh`, the AMEN-1 branding of the web pages and docs) are
+GPL-3.0-only as well. [CREDITS.md](CREDITS.md) lists every origin by project.
+
+## X0X licensing
 
 X0X is free software under the GNU General Public License, version 3 only
 (`GPL-3.0-only`, full text in `LICENSE`). It is a fork of Felucca and keeps Felucca's

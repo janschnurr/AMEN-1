@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
-     X0X break loops: your loops on the FM-1 as one list, BR1, BR2 ... as LOOP A / LOOP B show them (Chrome or
-     Edge, Web MIDI). Connect reads the three sample slots back (X0X's SMP_READ, 16); add, replace and remove
+     AMEN-1 break loops: your loops on the FM-1 as one list, BR1, BR2 ... as LOOP A / LOOP B show them (Chrome or
+     Edge, Web MIDI). Connect reads the three sample slots back (AMEN-1's SMP_READ, 16); add, replace and remove
      loops; Send repacks the list in order into the slots and rewrites only the slots that changed, a loop read
      back kept as it is (no re-encoding). The slot images are tools/upload_breaks.py's (web/x0x_breaks.js), sent
      with Felucca's sample-slot protocol (web/EDITOR_PROTOCOL.md, 11-15). tools/make_pages.py inlines
@@ -10,7 +10,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Break loops · X0X</title>
+<title>Break loops · AMEN-1</title>
 <style>
   :root { --bg: #fff; --fg: #000; --dim: #6b6b6b; --rule: #ddd; --wave: #999; --accent: #a35a08; --bad: #c62828; color-scheme: light; }
   @media (prefers-color-scheme: dark) {
@@ -56,11 +56,11 @@
 </head>
 <body>
 <main>
-  <a class="home" href="../">X0X</a>
+  <a class="home" href="../">AMEN-1</a>
   <h1>Break loops</h1>
-  <p>Your own loops for X0X's BREAK part. They appear on the FM-1 as BR1, BR2 and so on, after X0X's own
+  <p>Your own loops for AMEN-1's BREAK part. They appear on the FM-1 as BR1, BR2 and so on, after AMEN-1's own
     loops, when you turn LOOP A or LOOP B (BREAK, then EDIT).</p>
-  <p class="small">Connect the FM-1 by USB with X0X running, and use Chrome or Edge.</p>
+  <p class="small">Connect the FM-1 by USB with AMEN-1 running, and use Chrome or Edge.</p>
 
   <div class="bar">
     <button id="connect">Connect</button>
@@ -88,9 +88,9 @@
   <p class="small" style="margin-top:32px">Loops follow the tempo by playing faster or slower, so their pitch
     follows it too; the break's PITCH knob shifts it. Removing a loop renumbers the ones after it, so patterns
     that used them play the next loop instead.
-    <a href="../manual/#s8" style="color:inherit">The manual's BREAK section</a> says how X0X plays a loop.</p>
-  <p class="small">X0X is GPL-3.0, built on Felucca by Hügelton Instruments; the break generator is BB Gen's.
-    <a href="https://github.com/charlesvestal/fm1-x0x" style="color:inherit">github.com/charlesvestal/fm1-x0x</a></p>
+    <a href="../manual/#s8" style="color:inherit">The manual's BREAK section</a> says how AMEN-1 plays a loop.</p>
+  <p class="small">AMEN-1 is GPL-3.0, built on Felucca by Hügelton Instruments; the break generator is BB Gen's.
+    <a href="https://github.com/janschnurr/AMEN-1" style="color:inherit">github.com/janschnurr/AMEN-1</a></p>
 </main>
 <script type="module">
 /*LIB*/
@@ -281,7 +281,7 @@ async function connect() {
     const l = new Link(input, output);
     try { await l.retry(1, [], 1000); return l; } catch (_) { /* not answering: the next */ }
   }
-  throw new Error("No FM-1 running X0X found. Connect it by USB, and close other apps that use its MIDI port.");
+  throw new Error("No FM-1 running AMEN-1 found. Connect it by USB, and close other apps that use its MIDI port.");
 }
 
 function unpack7(a) {
@@ -329,7 +329,7 @@ async function readAll() {
     }
   } catch (_) {
     bar.hidden = true;
-    throw new Error("This X0X can't send its loops back to the page. Update X0X, then connect again.");
+    throw new Error("This AMEN-1 can't send its loops back to the page. Update AMEN-1, then connect again.");
   }
   bar.hidden = true;
   readOk = true;

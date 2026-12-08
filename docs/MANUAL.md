@@ -1,4 +1,8 @@
-# X0X
+# AMEN-1
+
+> **AMEN-1 0.0.x is X0X with a new name and start screen.** Until AMEN-1's own DRUM and SYNTH
+> modes arrive, everything below is X0X's manual and applies unchanged: where it says X0X, read
+> AMEN-1. AMEN-1's own manual grows with each milestone.
 
 X0X turns your M-VAVE FM-1 into a groovebox. It has a 909, an 808, two 303s and a breakbeat
 player, all playing at once, in stereo. Each part can play its own pattern. You can arrange

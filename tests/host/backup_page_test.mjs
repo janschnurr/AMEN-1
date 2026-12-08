@@ -194,7 +194,7 @@ const err = async (p) => { try { await p; return null; } catch (e) { return e; }
   const e2 = await err(PB.restore((await connect(dev)).link, bad));
   check(e2 && dev.req === null && same(dev.image, other), "... nothing sent");
 }
-for (const [what, magic, ver, want] of [["another version (2)", PB.MAGIC, 2, /another version of X0X/],
+for (const [what, magic, ver, want] of [["another version (2)", PB.MAGIC, 2, /another version of AMEN-1/],
                                         ["Polly's backup", [0x50, 0x4C, 0x59, 0x42], 2, /Polly backup/]]) {
   const old = img.slice();                                     // its CRCs right
   old.set(magic, 0);
@@ -210,12 +210,12 @@ for (const [what, magic, ver, want] of [["another version (2)", PB.MAGIC, 2, /an
 check(PB.VERSION === 1 && (img[4] | img[5] << 8) === 1, "the device's backups: version 1");
 {
   let e = null; try { PB.parse(Uint8Array.from(Buffer.from("not a backup at all".repeat(20)))); } catch (x) { e = x; }
-  check(e && /not an X0X backup/.test(e.message), "another file: not an X0X backup");
+  check(e && /not an AMEN-1 backup/.test(e.message), "another file: not an X0X backup");
 }
 {
   const dev = new FakeX0X(other, { identity: "FM-1_3000401" });
   const e = await err(connect(dev));
-  check(e && e.code === "model" && /not X0X/.test(e.message), "not X0X (Polly's identity): refused");
+  check(e && e.code === "model" && /not AMEN-1/.test(e.message), "not X0X (Polly's identity): refused");
 }
 {
   const dev = new FakeX0X(img, { identity: "FM-1_9010200", newOta: true });

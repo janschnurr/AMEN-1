@@ -1,0 +1,4 @@
+# AMEN-1: the start screen (app/amen_boot.c), then the UI is back
+splash amen_boot.png
+wait 100
+shot after_splash.png

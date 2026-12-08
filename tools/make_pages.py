@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Make the X0X site for GitHub Pages (https://charlesvestal.github.io/fm1-x0x/):
+"""Make the AMEN-1 site for GitHub Pages (https://janschnurr.github.io/AMEN-1/), after X0X's:
 
   index.html                  what X0X is, and the three ways in: install, manual, source
   emu/                        X0X in the browser (web/emu: build/emu, from web/emu/build.sh), with the screen reader
@@ -31,72 +31,76 @@ SRC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SRC / "web"))
 from make_site import product_of, strip_module  # noqa: E402  (Felucca's: the package format)
 
-REPO = "https://github.com/charlesvestal/fm1-x0x"
+REPO = "https://github.com/janschnurr/AMEN-1"
 
 LANDING = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>X0X for the FM-1</title>
-<meta name="description" content="X0X is groovebox firmware for the M-VAVE FM-1, with a 909, an 808, two 303s and a breakbeat player.">
+<title>AMEN-1 for the FM-1</title>
+<meta name="description" content="AMEN-1 is custom firmware for the M-VAVE FM-1: drums and synths for drum & bass and hip-hop.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
 <style>
-:root { --ground: #f4f5f6; --ink: #1c1f23; --muted: #5b626a; --rule: #d9dde1; --accent: #a35a08; --card: #fff; color-scheme: light; }
+/* AMEN-1 palette (SPEC.md 7.1): aubergine, magenta, lavender, mint, peach */
+:root { --ground: #f6eef8; --ink: #2a1430; --muted: #7a5f86; --rule: #e2d2e8; --accent: #c4157a; --card: #fff;
+        --pink: #ff40a0; --lav: #ba9cff; --mint: #58e8be; --peach: #ffaa78; --hole: #f6eef8; color-scheme: light; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --ground: #131518; --ink: #e6e8eb; --muted: #9aa1a9; --rule: #2d3137; --accent: #f0a043; --card: #1a1d21; color-scheme: dark; }
+  :root:not([data-theme="light"]) { --ground: #1a0e20; --ink: #faecf6; --muted: #9a7ca4; --rule: #3a2444; --accent: #ff5aae;
+                                    --card: #241430; --hole: #1a0e20; color-scheme: dark; }
 }
-:root[data-theme="dark"] { --ground: #131518; --ink: #e6e8eb; --muted: #9aa1a9; --rule: #2d3137; --accent: #f0a043; --card: #1a1d21; color-scheme: dark; }
+:root[data-theme="dark"] { --ground: #1a0e20; --ink: #faecf6; --muted: #9a7ca4; --rule: #3a2444; --accent: #ff5aae;
+                           --card: #241430; --hole: #1a0e20; color-scheme: dark; }
 body { background: var(--ground); color: var(--ink); margin: 0; padding-inline: 16px; padding-block: 48px 64px;
        font: 400 17px/1.6 "Barlow", "Helvetica Neue", Arial, sans-serif; }
 main { max-width: 40rem; margin: 0 auto; }
-h1 { font: 700 2.6rem/1.1 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 .4rem; }
+.logo { display: flex; align-items: center; gap: 18px; margin: 0 0 .8rem; }
+.logo svg { width: 76px; height: 56px; flex: none; }
+h1 { font: 700 2.6rem/1.1 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0; letter-spacing: .02em; }
+.knobs { display: flex; gap: 6px; margin: 0 0 1.4rem; }
+.knobs i { width: 12px; height: 12px; display: block; }
 .lede { color: var(--muted); margin: 0 0 1.6rem; max-width: 34rem; }
-.status { border: 1px solid var(--rule); background: var(--card); border-radius: 8px; padding: 12px 16px; margin: 0 0 2rem; }
+.status { border: 1px solid var(--rule); border-left: 4px solid var(--peach); background: var(--card); border-radius: 8px;
+          padding: 12px 16px; margin: 0 0 2rem; }
 .ways { display: grid; gap: 12px; margin: 0 0 2rem; }
 .ways a { display: block; text-decoration: none; color: var(--ink); background: var(--card); border: 1px solid var(--rule);
           border-radius: 10px; padding: 14px 18px; }
 .ways a:hover { border-color: var(--accent); }
 .ways a:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
-.ways .card { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 18px; }
-.ways .card a { color: var(--accent); text-decoration: none; border: 0; padding: 0; background: none; display: inline; }
-.ways .card a:hover, .ways .card a:focus-visible { text-decoration: underline; }
-.ways .card a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ways .card a.new { font: 400 .95rem "Barlow", sans-serif; margin-left: .5rem; }
 .ways strong { font: 600 1.25rem "Barlow Semi Condensed", "Barlow", sans-serif; color: var(--accent); display: block; }
 .ways span { color: var(--muted); font-size: .95rem; }
+code { font-size: .9em; overflow-wrap: anywhere; }
 p.small { color: var(--muted); font-size: .9rem; }
-.video { position: relative; aspect-ratio: 16 / 9; max-width: 100%; margin: 1.5rem 0; border-radius: 6px; overflow: hidden; background: #000; }
-.video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 a { color: var(--accent); }
 a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body>
 <main>
-<h1>X0X</h1>
-<p class="lede">X0X is groovebox firmware for the M-VAVE FM-1. It plays a 909, an 808, two 303s and a
-breakbeat player, all at once, and TB-3PO writes 303 lines for you. Write patterns, arrange them into a song
-and record your knob moves.</p>
-<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/cZLYrZaLDUk" title="X0X running on the FM-1"
-  allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe></div>
-<div class="status">X0X installs and uninstalls the way Felucca does, and the installer can put M-VAVE's own firmware back. You
-install it at your own risk.</div>
-<nav class="ways" aria-label="Get X0X">
-  <a href="emu/"><strong>Try it in the browser</strong><span>Listen right here, and play it with a mouse, a touch screen or the keyboard. It runs the same code as the FM-1, so you don't need one.</span></a>
-  <div class="card"><strong><a href="install/">Install v__VERSION__</a> <a class="new" href="new/">What's new?</a></strong><span>Connect your FM-1 by USB and install from Chrome or Edge. There's nothing to install on your computer.</span></div>
-  <a href="manual/"><strong>Manual</strong><span>Get started in ten steps, then read about everything else.</span></a>
-  <a href="breaks/"><strong>Your own breaks</strong><span>Drop in your own loops and send them to the BREAK part from Chrome or Edge.</span></a>
-  <a href="backup/"><strong>Back up your project</strong><span>Save your project to a file and load it back later. You can keep as many as you like.</span></a>
-  <a href="https://charlesvestal.github.io/fm1-reader/"><strong>Screen reader</strong><span>Hear what the screen shows, in the page's own voice or through your own screen reader.</span></a>
+<div class="logo">
+  <svg viewBox="0 0 76 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="var(--pink)"/><circle cx="28" cy="28" r="10" fill="var(--hole)"/><rect x="63" y="0" width="13" height="56" fill="var(--lav)"/></svg>
+  <h1>AMEN-1</h1>
+</div>
+<div class="knobs" aria-hidden="true"><i style="background:var(--pink)"></i><i style="background:var(--lav)"></i><i style="background:var(--mint)"></i><i style="background:var(--peach)"></i></div>
+<p class="lede">AMEN-1 is custom firmware for the M-VAVE FM-1: a pocket box for drum &amp; bass and hip-hop.
+Program drums, jam with basses and synths, all in pink and lilac. Version __VERSION__ is still largely
+X0X by Charles Vestal; AMEN-1's own DRUM and SYNTH modes arrive step by step.</p>
+<div class="status">AMEN-1 installs and uninstalls the way X0X and Felucca do, and the installer can put M-VAVE's own
+firmware back. You install it at your own risk.</div>
+<nav class="ways" aria-label="AMEN-1">
+  <a href="emu/"><strong>Try it in the browser</strong><span>Listen right here, and play it with a mouse, a touch screen or the keyboard. It runs the same code as the FM-1.</span></a>
+  <a href="install/"><strong>Install v__VERSION__</strong><span>Connect your FM-1 by USB and install from Chrome or Edge. There is nothing to install on your computer.</span></a>
+  <a href="manual/"><strong>Manual</strong><span>Controls, keys and knobs (X0X's manual until AMEN-1's own modes arrive).</span></a>
+  <a href="breaks/"><strong>Your own breaks</strong><span>Load your own loops into the sample slots from Chrome or Edge.</span></a>
+  <a href="backup/"><strong>Back up your project</strong><span>Save your project to a file and load it back later.</span></a>
   <a href="firmware/__PKG__"><strong>Download __PKG__</strong><span>For the command-line installer: <code>python3 tools/fm1_install.py __PKG__</code></span></a>
-  <a href="__REPO__"><strong>Source</strong><span>On GitHub under GPL-3.0. Built on Felucca by Hügelton Instruments.</span></a>
+  <a href="__REPO__"><strong>Source</strong><span>On GitHub under GPL-3.0. A fork of X0X (Charles Vestal), built on Felucca (Hügelton Instruments).</span></a>
 </nav>
-<p class="small">To go back to the official firmware, use M-VAVE's own updater, M-UPGRADE, from
-<a href="https://www.m-vave.com/download">m-vave.com/download</a>. M-UPGRADE 3.11 finds v__VERSION__ but not older
-versions. For those, use "Back to the stock firmware" in the installer. M-VAVE and FM-1 are trademarks of their owners.</p>
+<p class="small">To go back to the official firmware, use "Back to the stock firmware" at the bottom of the installer, or
+M-VAVE's M-UPGRADE from <a href="https://www.m-vave.com/download">m-vave.com/download</a>. M-VAVE and FM-1 are trademarks
+of their owners. AMEN-1 is not affiliated with M-VAVE, Roland, Teenage Engineering or Hügelton Instruments.</p>
 </main>
 </body>
 </html>
@@ -111,7 +115,7 @@ def main(pkg, version, out):
         raise SystemExit(f"{pkg}: identity {product!r}: make a release build (./build.sh --release X.Y-beta)")
     if b"FELUCCA-LOADER-1" not in raw:
         raise SystemExit(f"{pkg}: no update loader in it")
-    name = f"x0x-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
+    name = f"amen1-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
     if out.exists():
         shutil.rmtree(out)
     for d in ("install", "manual", "firmware", "breaks", "backup", "new"):
@@ -158,7 +162,7 @@ def main(pkg, version, out):
     (out / "reader").mkdir()                     # (the screen reader's first test address: moved)
     (out / "reader" / "index.html").write_text(
         '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Screen reader · X0X</title>\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Screen reader · AMEN-1</title>\n'
         '<meta http-equiv="refresh" content="0; url=https://charlesvestal.github.io/fm1-reader/">\n</head>\n<body>\n<main>\n'
         '<h1>The screen reader has moved</h1>\n<p>It is now at <a href="https://charlesvestal.github.io/fm1-reader/">'
         'charlesvestal.github.io/fm1-reader</a>.</p>\n</main>\n</body>\n</html>\n', encoding="utf-8")

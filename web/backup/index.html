@@ -7,8 +7,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Back up · X0X</title>
-<meta name="description" content="Save the project on an FM-1 running X0X to a file, and load it back later. It works in Chrome or Edge.">
+<title>Back up · AMEN-1</title>
+<meta name="description" content="Save the project on an FM-1 running AMEN-1 to a file, and load it back later. It works in Chrome or Edge.">
 <style>
   :root { --bg: #fff; --fg: #000; --dim: #6b6b6b; --rule: #ddd; --accent: #a35a08; --bad: #d33; color-scheme: light; }
   @media (prefers-color-scheme: dark) {
@@ -48,26 +48,26 @@
 </head>
 <body>
 <main>
-  <a class="home" href="../">X0X</a>
+  <a class="home" href="../">AMEN-1</a>
   <h1>Back up your project</h1>
   <p>Save the project on your FM-1 to a file on this computer, and load it back later. Keep as many projects as you
     like this way, and keep your songs safe while you try other firmware.</p>
-  <p class="small">Connect the FM-1 by USB with X0X running, and use Chrome or Edge. There is nothing to install.</p>
+  <p class="small">Connect the FM-1 by USB with AMEN-1 running, and use Chrome or Edge. There is nothing to install.</p>
 
-  <div id="statusBox"><p id="status" role="status">Plug in the FM-1 running X0X.</p><p id="alert" role="alert"></p></div>
+  <div id="statusBox"><p id="status" role="status">Plug in the FM-1 running AMEN-1.</p><p id="alert" role="alert"></p></div>
   <progress id="bar" max="100" value="0" hidden aria-label="Progress"></progress>
 
   <section aria-labelledby="bh">
     <h2 id="bh">Back up</h2>
     <p>This saves the project to an <b>.x0b</b> file: the sounds, all 32 patterns, the song, the knob motion, the tempo
-      and the settings. X0X can keep playing. If you have changes that aren't saved yet, stop X0X first so they go in
+      and the settings. AMEN-1 can keep playing. If you have changes that aren't saved yet, stop AMEN-1 first so they go in
       the file too.</p>
     <div class="bar"><button id="backup" type="button">Back up</button></div>
   </section>
 
   <section aria-labelledby="rh">
     <h2 id="rh">Restore</h2>
-    <p>This puts a backup back on X0X, and it <b>replaces the project</b> there. Stop X0X first. X0X checks the whole
+    <p>This puts a backup back on AMEN-1, and it <b>replaces the project</b> there. Stop AMEN-1 first. AMEN-1 checks the whole
       file before anything changes. Then its screen asks <b>RESTORE FROM USB?</b> Press <kbd>SEL</kbd> on the FM-1 to
       restore, or <kbd>HOME</kbd> to keep what you have.</p>
     <div class="bar">
@@ -80,16 +80,16 @@
   <ul class="small">
     <li>A backup doesn't hold your break loops. Keep their WAV files, and load them again on the
       <a href="../breaks/">break loops page</a>.</li>
-    <li>A cut cable or a damaged file changes nothing. Even a power cut while X0X writes leaves either the old project
+    <li>A cut cable or a damaged file changes nothing. Even a power cut while AMEN-1 writes leaves either the old project
       or the new one, never a mix.</li>
-    <li>A backup made with an earlier version of X0X restores in a later one.</li>
+    <li>A backup made with an earlier version of AMEN-1 restores in a later one.</li>
     <li>The browser asks once for permission to use MIDI with SysEx. Allow it, and close other apps that use the
       FM-1's MIDI first.</li>
-    <li>You can also back up from a terminal. Run <code>python3 tools/x0x_backup.py</code> in X0X's repository. It does
+    <li>You can also back up from a terminal. Run <code>python3 tools/x0x_backup.py</code> in AMEN-1's repository. It does
       the same, and makes the same files.</li>
   </ul>
-  <p class="small" style="margin-top:32px">X0X is GPL-3.0, built on Felucca by Hügelton Instruments.
-    <a href="https://github.com/charlesvestal/fm1-x0x">github.com/charlesvestal/fm1-x0x</a></p>
+  <p class="small" style="margin-top:32px">AMEN-1 is GPL-3.0, built on Felucca by Hügelton Instruments.
+    <a href="https://github.com/janschnurr/AMEN-1">github.com/janschnurr/AMEN-1</a></p>
 </main>
 <script>
 "use strict";
@@ -103,14 +103,14 @@ const PB = (() => {
   const MAGIC = [0x58, 0x30, 0x58, 0x42], VERSION = 1, NOBJ = 6, HEAD = 16, REC = 8, PAYLOAD_MAX = 3840, MAXDATA = 512;   // "X0XB"
   const OBJ_IDS = [0, 1, 2, 3, 5, 6];       // OBJ_SET, OBJ_SOUND, OBJ_PAT0, OBJ_PAT1, OBJ_SONG, OBJ_MOTION (not OBJ_PANEL)
   const PLAYING = 10, DECLINED = 11;
-  const X0X = "FM-1_9";                                            // X0X's package identity
+  const X0X = "FM-1_9";                                            // X0X/AMEN-1 package identity
   const DELAY = { poll: 500, idle: 10000, ask: 75000, first: 3000, hs: 1000, hsFull: 600 };   // ms, as x0x_backup.py
   const ERRORS = {
     1: "the file's size", 2: "the transfer (a piece of the file did not arrive)", 3: "the file's head",
     4: "a part's header", 5: "a part's check (a byte changed on the way)", 6: "the whole file's check",
     7: "erasing the FM-1's memory", 8: "writing the FM-1's memory", 9: "reading back what was written",
-    10: "X0X is playing", 11: "HOME was pressed on the FM-1",
-    12: "writing the last step (X0X finishes it when it's switched on again)",
+    10: "AMEN-1 is playing", 11: "HOME was pressed on the FM-1",
+    12: "writing the last step (AMEN-1 finishes it when it's switched on again)",
   };
 
   function fail(code, msg) { const e = new Error(msg); e.code = code; return e; }
@@ -188,13 +188,13 @@ const PB = (() => {
   // a backup file checked whole -> {flags, objs: [{obj, data}]}; throws (code "file") with what is wrong in plain words
   function parse(image) {
     const bad = (m) => fail("file", m);
-    if (image.length >= 4 && [0x50, 0x4C, 0x59, 0x42].every((b, i) => image[i] === b)) throw bad("This is a Polly backup, not an X0X one.");
-    if (image.length < HEAD + NOBJ * REC + 4) throw bad("This file is too short to be an X0X backup.");
-    if (MAGIC.some((b, i) => image[i] !== b)) throw bad("This file is not an X0X backup.");
+    if (image.length >= 4 && [0x50, 0x4C, 0x59, 0x42].every((b, i) => image[i] === b)) throw bad("This is a Polly backup, not an AMEN-1 one.");
+    if (image.length < HEAD + NOBJ * REC + 4) throw bad("This file is too short to be an AMEN-1 backup.");
+    if (MAGIC.some((b, i) => image[i] !== b)) throw bad("This file is not an AMEN-1 backup.");
     const ver = u16(image, 4), n = u16(image, 6), flags = u32(image, 8);
     if (ver !== VERSION || n !== NOBJ) {
-      throw bad(`This is a backup from another version of X0X (version ${ver}). This X0X can't restore it.` +
-                (ver > VERSION ? " Update X0X first." : ""));
+      throw bad(`This is a backup from another version of AMEN-1 (version ${ver}). This AMEN-1 can't restore it.` +
+                (ver > VERSION ? " Update AMEN-1 first." : ""));
     }
     if (u32(image, 12) !== crc32(image, 0, 12)) throw bad("This backup is damaged (its head).");
     const objs = []; let pos = HEAD;
@@ -264,8 +264,8 @@ const PB = (() => {
       if (id) other = other || id;
       link.close();
     }
-    if (other) throw fail("model", `The FM-1 runs other firmware (${other}), not X0X. Install X0X first.`);
-    throw fail("notfound", "X0X not found. Plug the FM-1 in with a USB data cable, close other apps that use its MIDI, and try again.");
+    if (other) throw fail("model", `The FM-1 runs other firmware (${other}), not AMEN-1. Install AMEN-1 first.`);
+    throw fail("notfound", "AMEN-1 not found. Plug the FM-1 in with a USB data cable, close other apps that use its MIDI, and try again.");
   }
 
   // the device's backup frames until its end frame -> {image, flags} (checked)
@@ -278,8 +278,8 @@ const PB = (() => {
       if (!pkt) {
         if (link.lost) throw fail("lost", "The FM-1 was disconnected. Plug it in and press Back up again.");
         if (Date.now() - last > (first ? DELAY.first : DELAY.idle)) {
-          throw fail("stopped", first ? "X0X didn't answer. If it's an older X0X without backup, update it on the Install page."
-                                      : "X0X stopped sending. Press Back up again.");
+          throw fail("stopped", first ? "AMEN-1 didn't answer. If it's an older AMEN-1 without backup, update it on the Install page."
+                                      : "AMEN-1 stopped sending. Press Back up again.");
         }
         continue;
       }
@@ -293,7 +293,7 @@ const PB = (() => {
         onProgress(got.length);
       } else if (f.cmd === BU_END && f.body.length >= 10) {
         const n = u32(f.body, 0), crc = u32(f.body, 4), status = f.body[8], flags = f.body[9];
-        if (status) throw fail("flash", `X0X could not read its memory (status ${status}). Try again.`);
+        if (status) throw fail("flash", `AMEN-1 could not read its memory (status ${status}). Try again.`);
         const image = Uint8Array.from(got);
         if (n !== image.length || crc !== crc32(image)) throw fail("lost", "The backup arrived damaged. Press Back up again.");
         try { parse(image); } catch (e) { throw fail("lost", `The backup arrived damaged (${e.message}). Press Back up again.`); }
@@ -311,10 +311,10 @@ const PB = (() => {
     for (;;) {
       const pkt = await link.read(DELAY.poll);
       if (!pkt) {
-        if (link.lost) throw fail("lost", "The FM-1 was disconnected. Nothing changed, unless X0X said RESTORED FROM USB.");
+        if (link.lost) throw fail("lost", "The FM-1 was disconnected. Nothing changed, unless AMEN-1 said RESTORED FROM USB.");
         if (Date.now() - last > idle) {
-          throw fail("stopped", asked ? "X0X stopped asking for the file. Nothing changed."
-                                      : "X0X didn't answer. If it's an older X0X without restore, update it on the Install page.");
+          throw fail("stopped", asked ? "AMEN-1 stopped asking for the file. Nothing changed."
+                                      : "AMEN-1 didn't answer. If it's an older AMEN-1 without restore, update it on the Install page.");
         }
         continue;
       }
@@ -327,7 +327,7 @@ const PB = (() => {
         if (r.addr === ASK_ADDR) { idle = DELAY.ask; onEvent("ask"); continue; }
         return r.addr === OK_ADDR ? 0 : (r.addr & 0xFFFF) || 99;
       }
-      if (r.len > MAXDATA || r.addr >= image.length) throw fail("badreq", `X0X asked for a part outside the file (${r.addr.toString(16)}+${r.len}). Nothing changed.`);
+      if (r.len > MAXDATA || r.addr >= image.length) throw fail("badreq", `AMEN-1 asked for a part outside the file (${r.addr.toString(16)}+${r.len}). Nothing changed.`);
       const data = Array.from(image.subarray(r.addr, r.addr + r.len));
       while (data.length < r.len) data.push(0);
       if (!link.send(response(r.addr, data, r.fl))) throw fail("lost", "The FM-1 was disconnected. Nothing changed.");
@@ -398,7 +398,7 @@ async function connect() {
     try { access = await navigator.requestMIDIAccess({ sysex: true }); }
     catch (_) { throw Object.assign(new Error("MIDI with SysEx was not allowed. Allow MIDI in the site settings (the address bar), then try again."), { code: "denied" }); }
   }
-  say("Looking for X0X&hellip;");
+  say("Looking for AMEN-1&hellip;");
   return PB.find(access, (i, o) => new Link(i, o));
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -409,7 +409,7 @@ $("backup").addEventListener("click", async () => {
   let dev = null;
   try {
     dev = await connect();
-    say("Receiving the backup from X0X&hellip;");
+    say("Receiving the backup from AMEN-1&hellip;");
     progress(0);
     const { image, flags } = await PB.backup(dev.link, (n) => { sayPct("recv", `Receiving the backup: ${n.toLocaleString("en")} bytes`, 0); bar.removeAttribute("value"); });
     const d = new Date(), pad = (v) => String(v).padStart(2, "0");
@@ -421,7 +421,7 @@ $("backup").addEventListener("click", async () => {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     progress(null);
     say(`Done. <b>${esc(name)}</b> is in your downloads. It holds ${esc(PB.summary(PB.parse(image).objs))}.` +
-        (flags & 1 ? "<br>X0X was playing, so changes it hadn't saved yet aren't in it. To include them, stop X0X and back up again." : ""));
+        (flags & 1 ? "<br>AMEN-1 was playing, so changes it hadn't saved yet aren't in it. To include them, stop AMEN-1 and back up again." : ""));
   } catch (e) {
     progress(null);
     say(esc(e.message), "err");
@@ -441,9 +441,9 @@ $("file").addEventListener("change", async (e) => {
       const image = new Uint8Array(await f.arrayBuffer());
       const { flags, objs } = PB.parse(image);
       picked = { image, name: f.name };
-      info.innerHTML = `<b>${esc(f.name)}</b>: ${esc(PB.summary(objs))}${flags & 1 ? ", taken while X0X was playing" : ""}.`;
+      info.innerHTML = `<b>${esc(f.name)}</b>: ${esc(PB.summary(objs))}${flags & 1 ? ", taken while AMEN-1 was playing" : ""}.`;
       info.hidden = false;
-      say("Ready to restore. Stop X0X first, then press Restore.");
+      say("Ready to restore. Stop AMEN-1 first, then press Restore.");
     } catch (err) {
       say(`${esc(f.name)}: ${esc(err.message)}`, "err");
     }
@@ -453,23 +453,23 @@ $("file").addEventListener("change", async (e) => {
 
 $("restore").addEventListener("click", async () => {
   if (busy || !picked) return;
-  if (!confirm(`Replace the project on X0X with ${picked.name}?\n\nX0X asks too, on its screen.`)) return;
+  if (!confirm(`Replace the project on AMEN-1 with ${picked.name}?\n\nAMEN-1 asks too, on its screen.`)) return;
   setBusy(true);
   let dev = null;
   try {
     dev = await connect();
-    say("Sending the backup to X0X&hellip;");
+    say("Sending the backup to AMEN-1&hellip;");
     progress(0);
     const code = await PB.restore(dev.link, picked.image, (what, pct) => {
       if (what === "progress") { sayPct("send", `Sending the backup: ${Math.floor(pct)} percent`, pct); progress(pct); }
       if (what === "ask") {
         progress(100);
-        say("Sent and checked. X0X now asks <b>RESTORE FROM USB?</b> on the FM-1. Press <kbd>SEL</kbd> to restore, or <kbd>HOME</kbd> to keep what you have.", "ask");
+        say("Sent and checked. AMEN-1 now asks <b>RESTORE FROM USB?</b> on the FM-1. Press <kbd>SEL</kbd> to restore, or <kbd>HOME</kbd> to keep what you have.", "ask");
       }
     });
     progress(null);
-    if (code === 0) say("Done. X0X restored the backup and loaded the project.");
-    else if (code === PB.PLAYING) say("<b>STOP FIRST.</b> X0X is playing. Press <kbd>PLAY</kbd> on the FM-1 to stop it, then press Restore again. Nothing changed.", "err");
+    if (code === 0) say("Done. AMEN-1 restored the backup and loaded the project.");
+    else if (code === PB.PLAYING) say("<b>STOP FIRST.</b> AMEN-1 is playing. Press <kbd>PLAY</kbd> on the FM-1 to stop it, then press Restore again. Nothing changed.", "err");
     else if (code === PB.DECLINED) say("Not restored. Someone pressed <kbd>HOME</kbd> on the FM-1, or nobody answered within a minute. Nothing changed.", "err");
     else say(`Not restored. There was a problem with ${esc(PB.ERRORS[code] || "code " + code)}.` + (code === 12 ? "" : " Nothing changed. Try again."), "err");
   } catch (e) {

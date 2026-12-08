@@ -22,6 +22,7 @@
  *   load N                       the overload guard sees every block cost N% (-1: as measured)
  *   peakreset                    restart the output peak (expect peak_db_min / peak_db_max)
  *   shot FILE.png                save the screen
+ *   splash FILE.png              AMEN-1: draw the start screen, save it, and redraw the UI
  *   leds                         print the lit buttons and keys
  *   expect WHAT VALUE            check state (playing, pattern, cue, view-part, ...): exit 1 on mismatch;
  *                                VALUE "<N" / ">N" is a bound
@@ -374,6 +375,7 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)
 }
 #include "../firmware/src/app/project.c"
 #include "../firmware/src/app/ui.c"
+#include "../firmware/src/app/amen_boot.c"            /* AMEN-1: the start screen */
 
 /* ---------------------------------------------------------- outputs --- */
 static void png_write(const char *path)
@@ -524,6 +526,8 @@ static double now_ns(void)
     return (double)t.tv_sec * 1e9 + (double)t.tv_nsec;
 }
 
+static uint32_t splash_until;                       /* AMEN-1 (web): the start screen shows until then */
+static int boot_splash;                             /* AMEN-1 (web): boot() shows the start screen first */
 static void boot(void)
 {
     engine_init(proj.pat, &proj.arr.song, proj.arr.lane, &proj.sound);
@@ -534,6 +538,11 @@ static void boot(void)
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();                             /* clock and notes out, the MIDI channels, the output */
     engine_brk_loops();
+    if (boot_splash) {                              /* AMEN-1: the start screen a moment, as on the FM-1 */
+        amen_boot_screen();
+        splash_until = now_ms + 1500u;
+        return;
+    }
     lcd_fill(0, 0, 240, 240, C_BLACK);
     ui_init();
 }
@@ -608,6 +617,13 @@ static void run_ms(uint32_t ms)
         if (sim_listen && now_ms % 2000u == 0) {        /* the reader's HELLO, as web/reader sends it */
             static const uint8_t HELLO[] = {ANN_H0, ANN_H1, ANN_H2, ANN_HELLO, ANN_VER};
             ann_frame(HELLO, sizeof HELLO, now_ms);
+        }
+        if (splash_until) {                         /* AMEN-1: the start screen, then the UI */
+            if (now_ms < splash_until)
+                continue;
+            splash_until = 0;
+            lcd_fill(0, 0, 240, 240, C_BLACK);
+            ui_init();
         }
         if (now_ms >= ui_due) {
             ui_due = now_ms + 16;
@@ -1206,6 +1222,12 @@ int main(int argc, char **argv)
         else if (!strcmp(cmd, "shot")) {
             snprintf(out, sizeof out, "%s/%s", dir, a);
             png_write(out);
+        } else if (!strcmp(cmd, "splash")) {         /* AMEN-1: the start screen to a PNG, then the UI again */
+            amen_boot_screen();
+            snprintf(out, sizeof out, "%s/%s", dir, a);
+            png_write(out);
+            lcd_fill(0, 0, 240, 240, C_BLACK);
+            ui_redraw();
         } else if (!strcmp(cmd, "leds")) {
             int i;
             printf("  leds: buttons");

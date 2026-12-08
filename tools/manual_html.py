@@ -194,10 +194,10 @@ def convert(md):
             continue
         if ln.startswith("# "):                         # the title; X0X's own a way home (the site's root)
             t = ln[2:].strip()
-            if t == "X0X":
-                out.append('<h1><a class="home" href="../">X0X</a></h1>')
+            if t == "AMEN-1":
+                out.append('<h1><a class="home" href="../">AMEN-1</a></h1>')
             else:
-                out.append(f'<a class="home" href="../">X0X</a>\n<h1>{inline(t)}</h1>')
+                out.append(f'<a class="home" href="../">AMEN-1</a>\n<h1>{inline(t)}</h1>')
         elif ln.startswith("## "):
             t = ln[3:].strip()
             m = re.match(r"(\d+)\. (.+)", t)
@@ -266,7 +266,7 @@ def main():
     dst = Path(args[1]) if len(args) > 1 else SRC / "docs" / "manual.html"
     md = src.read_text()
     h1 = re.search(r"^# (.+)$", md, re.M)
-    title, what = ("Manual · X0X", "The manual") if not h1 or h1.group(1) == "X0X" else (f"{h1.group(1)} · X0X", h1.group(1))
+    title, what = ("Manual · AMEN-1", "The manual") if not h1 or h1.group(1) == "AMEN-1" else (f"{h1.group(1)} · AMEN-1", h1.group(1))
     body = convert(md)
     page = (f"<title>{html.escape(title)}</title>\n"
             f'<meta name="description" content="{html.escape(what)} for X0X, groovebox firmware for the M-VAVE FM-1.">\n'

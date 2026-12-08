@@ -45,7 +45,7 @@ class X0X extends AudioWorkletProcessor {
       }
       this.sentWrites = this.ex.web_store_writes();
       this.ex.web_master(m.master ?? 2800);
-      this.ex.web_boot();
+      (this.ex.web_boot_splash || this.ex.web_boot)();   // AMEN-1: with the start screen
       this.port.postMessage({ type: "ready" });
     } else if (!this.ex) {
       return;

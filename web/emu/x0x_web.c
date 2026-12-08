@@ -47,6 +47,12 @@ __attribute__((used, visibility("default"))) void web_render(uint32_t n)
 }
 
 __attribute__((used, visibility("default"))) void web_boot(void) { boot(); }
+/* AMEN-1: the page's boot, with the start screen first (web_boot stays X0X's: the tests compare it with the host) */
+__attribute__((used, visibility("default"))) void web_boot_splash(void)
+{
+    boot_splash = 1;
+    boot();
+}
 
 /* the screen reader (announce.c): the page hands the device a reader's SysEx (between F0 and F7) and takes
  * what it says back, whole F0..F7 frames, from web_said_buf (web_said_len bytes; web_said_clear when read) */
