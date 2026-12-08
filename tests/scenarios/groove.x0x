@@ -38,7 +38,7 @@ tapkey b6
 tapkey w12
 shot 03_808_grid.png
 # 303 A: TB-3PO page, generate a line
-turn ALGO 1
+tap HOME
 expect part 2
 tap ARP
 expect view 2
@@ -53,6 +53,7 @@ turn K1 20
 turn K2 30
 shot 05_303b_sound.png
 # BREAK: all 16 steps on
+tap HOME
 turn ALGO 1
 expect part 4
 tapkey w0
@@ -83,7 +84,8 @@ tap PLAY
 expect playing 1
 wait 7500
 shot 07_playing_break.png
-tap HOME
+tap LFO
+tap LFO
 wait 200
 shot 08_home.png
 tap FX

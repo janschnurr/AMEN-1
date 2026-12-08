@@ -22,9 +22,21 @@ static const int8_t KEY_BLACK[NKEYS] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -
 static uint8_t WHITE_KEY[16], BLACK_KEY[11];
 
 enum { V_HOME, V_PART, V_GEN, V_FX, V_MIX, V_GLO, V_SONG, V_PERF, V_SEQ, NVIEWS };
-static const char *const VIEW_N[NVIEWS] = {"HOME", "", "TB-3PO", "FX", "MIX", "GLOBAL", "SONG", "PERF", "SEQ"};
-static const uint16_t PART_COL[NPARTS] = {RGB(255, 150, 40), RGB(255, 72, 64), RGB(130, 240, 90), RGB(70, 205, 255),
-                                          RGB(214, 120, 255)};
+static const char *const VIEW_N[NVIEWS] = {"PATTERNS", "", "TB-3PO", "FX", "MIX", "GLOBAL", "SONG", "PERF", "SEQ"};
+/* AMEN-1: a part's colour comes from the theme: the DRUM parts in the drum colour's family (909 the
+ * colour itself, 808 towards peach, BREAK towards ink), the SYNTH parts in the synth colour's (303A
+ * the colour, 303B towards mint) */
+static uint16_t blend(uint16_t a, uint16_t b, int t);
+static uint16_t part_color(int p)
+{
+    switch (p) {
+    case PART_909: return C_DRUM;
+    case PART_808: return blend(C_DRUM, C_WARN, 9);
+    case PART_303A: return C_SYNTH;
+    case PART_303B: return blend(C_SYNTH, C_ACT, 7);
+    default: return blend(C_DRUM, C_INK, 7);
+    }
+}
 static const char *const PART_N[NPARTS] = {"909", "808", "303A", "303B", "BREAK"};
 static const char *const PART_S[NPARTS] = {"909", "808", "303A", "303B", "BRK"};   /* 4 chars: lane labels */
 
@@ -77,6 +89,8 @@ typedef struct {
     uint8_t outline[232];              /* the break loop's outline */
     uint8_t outline_ok, outline_slot;
     uint8_t song_sel;                  /* the SONG screen's bar */
+    uint8_t mpart[2];                  /* AMEN-1: the part each mode was last on (DRUM, SYNTH) */
+    uint32_t trans_t;                  /* AMEN-1: when the last mode change began (its wipe), 0 none */
 } ui_t;
 static ui_t ui;
 static uint8_t any_button;             /* a button has been pressed since power-on (the footer's first line) */
@@ -118,6 +132,16 @@ static struct {
 static pattern_t *pat_of(int part) { return &proj.pat[seq.ppat[part]]; }
 static pattern_t *cur_pat(void) { return pat_of(ui.part); }    /* the pattern the part on screen plays */
 static int part_view(void) { return ui.view == V_PART || ui.view == V_SEQ || ui.view == V_GEN; }
+
+/* AMEN-1's two modes (SPEC.md 5): DRUM holds the 909, the 808 and the break, SYNTH the 303s (and,
+ * later, the synth presets). HOME switches between them; ALGORITHM picks a part within the mode. */
+enum { M_DRUM, M_SYNTH };
+static const char *const MODE_N[2] = {"DRUM", "SYNTH"};
+static const uint8_t MODE_PARTS[2][3] = {{PART_909, PART_808, PART_BRK}, {PART_303A, PART_303B, PART_303B}};
+static const uint8_t MODE_NPARTS[2] = {3, 2};
+static int mode_of(int part) { return part == PART_303A || part == PART_303B ? M_SYNTH : M_DRUM; }
+static int ui_mode(void) { return mode_of(ui.part); }
+#define TRANS_MS 220u                  /* the mode change's wipe (SPEC.md 7.2: under 250 ms) */
 static int steps_view(void) { return ui.view == V_PART || ui.view == V_SEQ; }   /* the keys are the part's steps */
 static song_t *song(void) { return &proj.arr.song; }
 static int is_303(void) { return ui.part == PART_303A || ui.part == PART_303B; }
@@ -198,7 +222,7 @@ static const char *const RATE_N[] = {"1/16", "1/16T", "1/32", "1/8T"};
 static const char *const DIR_N[] = {"FWD", "REV", "PING", "RND"};
 static const char *const ONOFF_N[] = {"OFF", "ON"};
 static const char *const ROOT_N[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-static const char *const THEME_N[] = {"GREEN", "AMBER", "CYAN", "RED", "MONO"};
+static const char *const THEME_N[] = {"AMEN", "PAPER", "NIGHT", "MONO"};   /* AMEN-1: gfx.c PALETTES */
 enum { G_DENS, G_ACC, G_SLIDE, G_OCTS, G_ROOT, G_SCALE, G_BASE, G_MUT, NGEN };
 static const x0x_param_t GEN_P[NGEN] = {
     {"DENS", 100, 70, 0}, {"ACCENT", 100, 40, 0}, {"SLIDE", 100, 25, 0}, {"OCTS", 2, 1, 0},
@@ -212,7 +236,7 @@ static const char *const LIGHTS_N[] = {"OFF", "ON", "KEYS"};   /* ON: the keys, 
 static const x0x_param_t SEQ_P[NSQ] = {
     {"SWING", 100, 0, 0}, {"LENGTH", NSTEPS - 1, 15, 0}, {"RATE", 3, 0, RATE_N}, {"LENGTH", NSTEPS - 1, 15, 0},
     {"RATE", 3, 0, RATE_N}, {"DIR", 3, 0, DIR_N}, {"TRANSP", 48, 24, 0}, {"TEMPO", 255, 105, 0},
-    {"ACCENT", 127, 88, 0}, {"CLOCK OUT", 1, 1, ONOFF_N}, {"NOTES OUT", 1, 0, ONOFF_N}, {"THEME", 4, 1, THEME_N},
+    {"ACCENT", 127, 88, 0}, {"CLOCK OUT", 1, 1, ONOFF_N}, {"NOTES OUT", 1, 0, ONOFF_N}, {"THEME", 3, 0, THEME_N},
     {"LIGHTS", 2, 1, LIGHTS_N}, {"KEY SOUND", 1, 0, KEYSOUND_N},
     {"AUTOSAVE", 1, 1, ONOFF_N},
 };
@@ -961,6 +985,23 @@ static void hdr_name(int g, char *t)
 
 static int list_skip(int i) { return i < ui.list_n && list_rows[i].kind == R_HDR; }
 
+/* AMEN-1: the knob (0..3) a ref sits on in the screen's pages, -1 none: a value is drawn in its
+ * knob's colour wherever it shows (lists, the readout), as on the knob strip */
+static int knob_of(pref_t r)
+{
+    int p, k;
+    for (p = 0; p < pg.n; p++)
+        for (k = 0; k < 4; k++)
+            if (pg.r[p][k].kind == r.kind && pg.r[p][k].a == r.a && pg.r[p][k].b == r.b && pg.r[p][k].c == r.c)
+                return k;
+    return -1;
+}
+static uint16_t ref_color(pref_t r)
+{
+    int k = knob_of(r);
+    return k >= 0 ? C_KNOB(k) : C_HI;
+}
+
 static void open_list_of_pages(void)
 {
     int p, k, last = -1, groups = 0;
@@ -1172,7 +1213,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         L("HOLD + KNOB: ITS DEFAULT");
         break;
     case B_LFO:
-        L("THE MIXER AND THE MASTER"); L("AGAIN: THE NEXT PAGE");
+        L("THE MIXER AND THE MASTER"); L("AGAIN: PATTERNS, AGAIN: SONG");
         if (ui.view == V_MIX) L("HOME + BLACK KEY: MUTE");
         if (is_303()) { L("HOLD + KEY: A SLIDE"); if (kbd) L("HOLD + OCT: A TIE"); }
         break;
@@ -1180,7 +1221,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
         L("HOLD A STEP + SELECT: ITS CHANCE"); break;
     case B_GLO: L("SETTINGS, SAVE, CLEAR,"); L("FACTORY RESET, PERFORMANCE"); L("AGAIN: CLOSE"); break;
     case B_HOME:
-        L("THE PATTERN: ALL FIVE PARTS"); L("AGAIN: THE SONG   + SELECT: TEMPO"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
+        L("DRUM <-> SYNTH   + SELECT: TEMPO"); L("+ WHITE KEY: PATTERN   + SEQ: TAP");
         if (is_drum() && part_view()) L("+ BLACK KEY: MUTE THE TRACK");
         L("+ REC: UNDO   + PLAY: REDO"); L("LIST: BACK   QUESTION: NO");
         break;
@@ -2482,6 +2523,23 @@ static void close_overlay(void)
     ui.overlay = O_NONE;
 }
 
+/* AMEN-1: HOME switches the mode: to the part that mode was last on, on its own screen (the steps
+ * stay the steps); a wipe in the new mode's colour (draw_main) shows the change */
+static void mode_switch(void)
+{
+    int m = ui_mode(), n = !m;
+    ui.mpart[m] = ui.part;
+    ui.part = ui.mpart[n];
+    if (mode_of(ui.part) != n)
+        ui.part = MODE_PARTS[n][0];
+    if (!part_view() || (ui.view == V_GEN && !is_303()))
+        set_view(V_PART);
+    ui.outline_ok = 0;
+    ui.trans_t = plat_ms() | 1u;
+    build_pages();
+    ann_say(MODE_N[n], 0, ANN_NOW);                /* to a screen reader only: the wipe and the tab show it */
+}
+
 static void button_tap(int b)
 {
     if (perf_testing()) {                             /* the test owns the transport: HOME or PLAY stop it */
@@ -2534,11 +2592,11 @@ static void button_tap(int b)
             ui.wpos[bidx()] = 0;
         say(ui.rec ? "RECORD ON: KEYS + KNOBS" : "RECORD OFF", 0);
         break;
-    case B_HOME:                                      /* the pattern; again: the song (a list: back) */
+    case B_HOME:                                      /* AMEN-1: DRUM <-> SYNTH (a list: back) */
         if (ui.overlay != O_NONE || ui.view == V_GLO)
             close_overlay();
         else
-            set_view(ui.view == V_HOME ? V_SONG : V_HOME);
+            mode_switch();
         break;
     case B_SEL:
         if (ui.overlay == O_LIST)
@@ -2568,11 +2626,10 @@ static void button_tap(int b)
         else
             set_view(V_FX);
         break;
-    case B_LFO:
-        if (ui.view == V_MIX && ui.overlay == O_NONE)
-            *page_of(V_MIX) = (uint8_t)((cur_page() + 1) % pg.n);
-        else
-            set_view(V_MIX);
+    case B_LFO:                                       /* AMEN-1: MIX, again PATTERNS, again SONG (SELECT: MIX's pages) */
+        if (ui.overlay != O_NONE)
+            close_overlay();
+        set_view(ui.view == V_MIX ? V_HOME : ui.view == V_HOME ? V_SONG : V_MIX);
         break;
     case B_GLO:
         if (ui.view == V_GLO)
@@ -2753,8 +2810,13 @@ static void input(void)
         if (ui.overlay == O_LIST) {
             turn_ref(list_rows[ui.list_sel], e, EN_ALGO);
         } else {
-            int p = ui.part + (e > 0 ? 1 : -1);
-            ui.part = (uint8_t)(p < 0 ? 0 : p >= NPARTS ? NPARTS - 1 : p);
+            int m = ui_mode(), i, n = MODE_NPARTS[m], at = 0;
+            for (i = 0; i < n; i++)                   /* AMEN-1: the parts of this mode only */
+                if (MODE_PARTS[m][i] == ui.part)
+                    at = i;
+            at += e > 0 ? 1 : -1;
+            ui.part = MODE_PARTS[m][at < 0 ? 0 : at >= n ? n - 1 : at];
+            ui.mpart[m] = ui.part;
             if (ui.view == V_GEN && !is_303())         /* TB-3PO is a 303's */
                 set_view(V_PART);
             ui.outline_ok = 0;
@@ -2919,8 +2981,8 @@ static uint16_t blend(uint16_t a, uint16_t b, int t)  /* a..b, t of 16 */
         bl = ((a & 31) * (16 - t) + (b & 31) * t) >> 4;
     return (uint16_t)((r << 11) | (g << 5) | bl);
 }
-static uint16_t part_col(void) { return PART_COL[ui.part]; }
-static uint16_t dim(uint16_t c, int t) { return blend(C_BLACK, c, t); }
+static uint16_t part_col(void) { return part_color(ui.part); }
+static uint16_t dim(uint16_t c, int t) { return blend(C_BG, c, t); }
 
 static int32_t tw(const felucca_font_t *f, const char *s) { return text_w(f, s); }
 
@@ -3154,8 +3216,8 @@ static void arc(int32_t cx, int32_t cy, int32_t r, float v, uint16_t track, uint
         disc(fx + fm_cosf(e1) * rm - 0.5f, fy + fm_sinf(e1) * rm - 0.5f, th * 0.5f, hi >= 1.0f ? fill : track);
         if (hi > lo)
             disc(fx + fm_cosf(el) * rm - 0.5f, fy + fm_sinf(el) * rm - 0.5f, th * 0.5f, fill);
-        disc(fx + fm_cosf(ev) * rm - 0.5f, fy + fm_sinf(ev) * rm - 0.5f, th * 0.5f + 1.3f, C_BLACK);
-        disc(fx + fm_cosf(ev) * rm - 0.5f, fy + fm_sinf(ev) * rm - 0.5f, th * 0.5f + 0.6f, C_WHITE);
+        disc(fx + fm_cosf(ev) * rm - 0.5f, fy + fm_sinf(ev) * rm - 0.5f, th * 0.5f + 1.3f, C_BG);
+        disc(fx + fm_cosf(ev) * rm - 0.5f, fy + fm_sinf(ev) * rm - 0.5f, th * 0.5f + 0.6f, C_INK);
     }
 }
 
@@ -3182,52 +3244,60 @@ static int steps_len(void)
 }
 
 /* -------------------------------------------------------------- header --- */
+/* AMEN-1's header (the info layer, always readable): the mode as a tab in its colour, the part in
+ * its colour, where we are; then the pattern, the tempo, play (mint) and record */
+static int32_t mode_tab(int m)
+{
+    int32_t w = tw(&FONT_T, MODE_N[m]) + 8;
+    box(0, 2, w, 15, m == M_SYNTH ? C_SYNTH : C_DRUM);
+    cv_text(4, vc(&FONT_T, 2, 15), &FONT_T, MODE_N[m], C_ONFILL);
+    return w + 5;
+}
 static void draw_header(void)
 {
     char b[24];
     int32_t x;
-    cv_begin(240, HDR_H, C_BLACK);
+    cv_begin(240, HDR_H, C_BG);
     cv_rect(0, HDR_H - 1, 240, 1, C_LINE);
     if (ui.msg_until && (int32_t)(ui.msg_until - plat_ms()) > 0) {   /* what a button just did */
         box(0, 0, 240, HDR_H - 1, part_col());
-        text_c(120, vc(&FONT_B, 0, HDR_H - 1), &FONT_B, ui.msg, C_BLACK);
+        text_c(120, vc(&FONT_B, 0, HDR_H - 1), &FONT_B, ui.msg, C_ONFILL);
         cv_commit(0, 0, 0);
         return;
     }
     ui.msg_until = 0;
-    if (part_view()) {                                /* the part chip, then where we are */
-        int32_t w = tw(&FONT_B, PART_N[ui.part]) + 12;
-        box(0, 1, w, 17, part_col());
-        cv_text(6, vc(&FONT_B, 1, 17), &FONT_B, PART_N[ui.part], C_BLACK);
-        x = w + 6;
+    x = mode_tab(ui_mode());
+    if (part_view()) {                                /* the part, then where we are */
+        x = cv_text(x, vc(&FONT_B, 1, 17), &FONT_B, PART_N[ui.part], part_col()) + 5;
         if (ui.view == V_GEN)
-            x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, "TB-3PO", C_HI) + 6;
+            x = cv_text(x, vc(&FONT_XS, 1, 17), &FONT_XS, "TB-3PO", C_GRAY) + 6;
         else if (ui.view == V_SEQ)
-            x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, !kbd_on() ? "SEQ" : ui.rec ? "SEQ KEYS" : "FREE PLAY",
-                        kbd_on() ? C_AMB : C_HI) + 6;
+            x = cv_text(x, vc(&FONT_XS, 1, 17), &FONT_XS, !kbd_on() ? "SEQ" : ui.rec ? "SEQ KEYS" : "FREE PLAY",
+                        kbd_on() ? C_AMB : C_GRAY) + 6;
         else if (kbd_on())                            /* REC: KEYS (written); FREE PLAY: said so */
-            x = cv_text(x, vc(&FONT_S, 1, 17), &FONT_S, ui.rec ? "KEYS" : "FREE PLAY", C_AMB) + 6;
+            x = cv_text(x, vc(&FONT_XS, 1, 17), &FONT_XS, ui.rec ? "KEYS" : "FREE PLAY", C_AMB) + 6;
     } else {
-        x = cv_text(4, vc(&FONT_B, 1, 17), &FONT_B, VIEW_N[ui.view], C_HI) + 6;
+        x = cv_text(x, vc(&FONT_B, 1, 17), &FONT_B, VIEW_N[ui.view], C_INK) + 6;
         if (drum_mix_page() >= 0)                     /* MIX: 909 / MIX: 808 (whose tracks these are) */
-            x = cv_text(x - 6, vc(&FONT_B, 1, 17), &FONT_B, drum_mix_page() ? ": 808" : ": 909",
-                        PART_COL[drum_mix_page()]) + 6;
+            x = cv_text(x - 4, vc(&FONT_B, 1, 17), &FONT_B, drum_mix_page() ? "808" : "909",
+                        part_color(drum_mix_page())) + 6;
     }
+    (void)x;
     {   /* the pattern of the part on screen (else the 909's), its cue; in SONG mode the bar */
         int part = part_view() ? ui.part : PART_909, cue = seq_cue_of(&seq, part);
         if (seq.song_on) {
             b[0] = 'S';
             put_i(b + 1, (seq.playing ? seq.song_pos : ui.song_sel) + 1);
-            x = cv_text(132, vc(&FONT_B, 1, 17), &FONT_B, b, seq.song_rec ? RGB(255, 90, 80) : C_AMB);
+            x = cv_text(142, vc(&FONT_B, 1, 17), &FONT_B, b, seq.song_rec ? C_REC : C_AMB);
         } else {
             b[0] = 'P';
             put_i(b + 1, seq.ppat[part] + 1);
-            x = cv_text(132, vc(&FONT_B, 1, 17), &FONT_B, b, C_WHITE);
+            x = cv_text(142, vc(&FONT_B, 1, 17), &FONT_B, b, C_INK);
         }
         if (cue >= 0 && cue != seq.ppat[part] && !seq.song_on) {
             b[0] = '>';
             put_i(b + 1, cue + 1);
-            cv_text(x + 2, vc(&FONT_S, 1, 17), &FONT_S, b, (ui.frame & 16u) ? C_WHITE : C_GRAY);
+            cv_text(x + 2, vc(&FONT_S, 1, 17), &FONT_S, b, (ui.frame & 16u) ? C_INK : C_GRAY);
         } else if (seq.chain_a != seq.chain_b && !seq.song_on) {
             cv_text(x + 3, vc(&FONT_XS, 1, 17), &FONT_XS, "CHN", C_AMB);
         } else if (steps_view() && steps_len() > 16) {   /* the 16 steps the keys show */
@@ -3247,11 +3317,11 @@ static void draw_header(void)
             shown = (int)(avg + 0.5f);
         put_i(b, shown);
     }
-    text_r(212, vc(&FONT_S, 1, 17), &FONT_S, b, seq.ext ? C_AMB : C_HI);
-    if (seq.playing)
-        play_icon(217, 4, (eng_step[TRK_DRUM] & 3) == 0 ? C_WHITE : C_HI);
+    text_r(212, vc(&FONT_S, 1, 17), &FONT_S, b, seq.ext ? C_AMB : C_GRAY);
+    if (seq.playing)                                  /* AMEN-1: play is mint, brighter on the beat */
+        play_icon(217, 4, (eng_step[TRK_DRUM] & 3) == 0 ? C_ACT : dim(C_ACT, 9));
     if (ui.rec)
-        dot(231, 9, 4, RGB(255, 50, 50));
+        dot(231, 9, 4, C_REC);
     else if (ui.dirty)
         dot(233, 9, 1, C_GRAY);
     cv_commit(0, 0, 0);
@@ -3280,7 +3350,7 @@ static void draw_drum(int band)
             continue;
         if (sel)
             box(0, y - 1, 24, DROW, col);
-        cv_text(5, vc(&FONT_XS, y - 1, DROW - 1), &FONT_XS, nm, sel ? C_BLACK : muted ? C_LINE : v < NDRUM ? C_GRAY : C_WHITE);
+        cv_text(5, vc(&FONT_XS, y - 1, DROW - 1), &FONT_XS, nm, sel ? C_ONFILL : muted ? C_LINE : v < NDRUM ? C_GRAY : C_INK);
         for (c = 0; c < 16; c++) {
             int s = step_of(c), x = col_x(c), hit = s < NSTEPS && sm_get(bits, s);
             if (s >= len) {
@@ -3289,16 +3359,16 @@ static void draw_drum(int band)
             }
             if (v == NDRUM) {                          /* the accent row: white marks */
                 if (hit)
-                    box(x + 2, y + 1, 8, 6, C_WHITE);
+                    box(x + 2, y + 1, 8, 6, C_INK);
                 else
                     rbox(x + 2, y + 3, 8, 2, 1, C_LINE);
                 continue;
             }
-            box(x, y, 12, DROW - 2, hit ? (muted ? C_DIM : sel ? col : on_dim) : (s == ph ? C_DIM : C_LINE));
-            if (hit && s == ph)
-                box(x + 2, y + 2, 8, DROW - 6, C_WHITE);
+            box(x, y, 12, DROW - 2, hit ? (muted ? C_DIM : sel ? col : on_dim) : (s == ph ? dim(C_ACT, 4) : C_LINE));
+            if (hit && s == ph)                        /* AMEN-1: the playhead is mint (active) */
+                box(x + 2, y + 2, 8, DROW - 6, C_ACT);
             if (hit && sel && ((lmarks >> c) & 1u))      /* the step's own values (p-locks): a notch */
-                cv_rect(x + 8, y + 1, 3, 3, C_BLACK);
+                cv_rect(x + 8, y + 1, 3, 3, C_ONFILL);
         }
     }
 }
@@ -3354,21 +3424,21 @@ static void draw_303(int band, int gen)
         }
         g = bstep_gate(st);
         if (s == ph)
-            cv_rect(x, ROLL_TOP - 4 - o, 12, ROLL_BOT - ROLL_TOP + 10, dim(col, 2));
+            cv_rect(x, ROLL_TOP - 4 - o, 12, ROLL_BOT - ROLL_TOP + 10, dim(C_ACT, 2));
         if (g != G_REST) {
             int hn = held_note_of(bp, s), y = note_y(hn, lo, hi) - o;
-            uint16_t fc = s == ui.held_step ? C_WHITE : (st->flags & BS_ACCENT) ? col : dim(col, 9);
+            uint16_t fc = s == ui.held_step ? C_INK : (st->flags & BS_ACCENT) ? col : dim(col, 9);
             box(x, y, 12, 5, fc);
             if ((lmarks >> c) & 1u)                  /* the step's own values (p-locks): a notch */
-                cv_rect(x + 5, y - 3, 2, 2, C_WHITE);
+                cv_rect(x + 5, y - 3, 2, 2, C_INK);
             if (g == G_TIE && c > 0)                 /* a tie: one brick with the note it holds */
                 cv_rect(col_x(c - 1) + 6, y, x - col_x(c - 1), 5, fc);
             if ((st->flags & BS_SLIDE) && c < 15) {
                 int nx = s + 1 < bp->len ? s + 1 : 0, ny = note_y(bp->step[nx].note, lo, hi) - o;
-                cv_line(x + 11, y + 2, x + 14, ny + 2, C_WHITE);
+                cv_line(x + 11, y + 2, x + 14, ny + 2, C_INK);
             }
         }
-        rbox(x + 1, 101 - o, 10, 4, 2, g && (st->flags & BS_ACCENT) ? C_WHITE : C_LINE);   /* its accent, its slide */
+        rbox(x + 1, 101 - o, 10, 4, 2, g && (st->flags & BS_ACCENT) ? C_INK : C_LINE);   /* its accent, its slide */
         rbox(x + 1, 113 - o, 10, 4, 2, g && (st->flags & BS_SLIDE) ? col : C_LINE);
     }
     cv_text(3, vc(&FONT_XS, 99, 8) - o, &FONT_XS, "AC", C_GRAY);
@@ -3388,7 +3458,7 @@ static void draw_303(int band, int gen)
             q = put_s(q, " ACC");
         if (st->flags & BS_SLIDE)
             put_s(q, " SLIDE");
-        cv_text(4, vc(&FONT_B, 122, 16) - o, &FONT_B, t, C_WHITE);
+        cv_text(4, vc(&FONT_B, 122, 16) - o, &FONT_B, t, C_INK);
     } else {                                           /* else the line's scale and seed */
         char t2[16];
         q = put_s(q, ROOT_N[bp->gen.root % 12]);
@@ -3417,12 +3487,12 @@ static void draw_break(int band)
             char t[2] = {(char)('1' + c), 0};
             if (running && c == slice && bank == 0)
                 box(x0, 1, 28, 56, dim(col, 5));
-            text_c(x0 + 14, 59, &FONT_XS, t, running && c == slice && bank == 0 ? C_WHITE : C_DIM);
+            text_c(x0 + 14, 59, &FONT_XS, t, running && c == slice && bank == 0 ? C_INK : C_DIM);
         }
         for (x = 0; x < 232 && ui.outline_ok; x++) {
             int h = ui.outline[x] * 26 / 255, sl = x / 29;
             if (h)
-                cv_rect(4 + x, 29 - h, 1, 2 * h, running && sl == slice && bank == 0 ? C_WHITE : col);
+                cv_rect(4 + x, 29 - h, 1, 2 * h, running && sl == slice && bank == 0 ? C_INK : col);
         }
         for (c = 1; c < 8; c++)
             cv_rect(4 + c * 29, 1, 1, 56, C_LINE);
@@ -3432,12 +3502,12 @@ static void draw_break(int band)
         char t[40], *q = t;
         for (c = 0; c < 16; c++) {
             int x = col_x(c), on = (bp->steps >> c) & 1u;
-            box(x, 2, 12, 10, on ? (c == ph ? C_WHITE : col) : (c == ph ? C_DIM : C_LINE));
+            box(x, 2, 12, 10, on ? (c == ph ? C_ACT : col) : (c == ph ? dim(C_ACT, 4) : C_LINE));
             if (on && ((lmarks >> c) & 1u))            /* the step's own values (p-locks): a notch */
-                cv_rect(x + 8, 3, 3, 3, C_BLACK);
+                cv_rect(x + 8, 3, 3, 3, C_ONFILL);
             if (bp->slice[c]) {                        /* the step's own slice */
                 char d[2] = {(char)('0' + bp->slice[c]), 0};
-                text_c(x + 6, vc(&FONT_XS, 2, 10), &FONT_XS, d, on ? C_BLACK : C_GRAY);
+                text_c(x + 6, vc(&FONT_XS, 2, 10), &FONT_XS, d, on ? C_ONFILL : C_GRAY);
             }
         }
         cv_text(3, 1, &FONT_XS, "ON", C_GRAY);
@@ -3461,12 +3531,12 @@ static void draw_break(int band)
 static void lane(int y, int p, uint32_t bits, int ph, int len, int base)
 {
     int c, muted = part_muted(p);
-    cv_text(3, y, &FONT_XS, PART_S[p], muted ? C_DIM : PART_COL[p]);
+    cv_text(3, y, &FONT_XS, PART_S[p], muted ? C_DIM : part_color(p));
     for (c = 0; c < 16 && base + c < len; c++) {
-        uint16_t fc = (bits >> c & 1u) ? (muted ? C_DIM : PART_COL[p]) : C_LINE;
+        uint16_t fc = (bits >> c & 1u) ? (muted ? C_DIM : part_color(p)) : C_LINE;
         box(col_x(c), y + 2, 12, 9, fc);
         if (seq.playing && (ph & 15) == c)
-            rbox(col_x(c) + 2, y + 12, 8, 2, 1, C_WHITE);
+            rbox(col_x(c) + 2, y + 12, 8, 2, 1, C_INK);
     }
 }
 
@@ -3484,11 +3554,11 @@ static void draw_home(int band)
             for (p = 0; p < NPARTS; p++) {               /* a line per part with notes here: bright where it */
                 int used = part_used(&proj.pat[c], p);   /* plays now; a part playing it empty, a faint one */
                 if (used || seq.ppat[p] == c)
-                    rbox(x + 2, 5 + p * 3, 8, 2, 1, seq.ppat[p] == c ? (used ? PART_COL[p] : dim(PART_COL[p], 4))
-                                                                     : dim(PART_COL[p], 7));
+                    rbox(x + 2, 5 + p * 3, 8, 2, 1, seq.ppat[p] == c ? (used ? part_color(p) : dim(part_color(p), 4))
+                                                                     : dim(part_color(p), 7));
             }
             if (c == cue && c != seq.ppat[PART_909] && (ui.frame & 16u))
-                frame(x - 1, 2, 14, 20, C_WHITE);
+                frame(x - 1, 2, 14, 20, C_INK);
             if (in_chain)
                 cv_rect(x, 30, 12, 2, C_AMB);
             if ((c & 3) == 0) {                         /* every fourth: its number (and so the bank) */
@@ -3534,7 +3604,7 @@ static void draw_song(int band)
         if (row == 0) {                                /* the heading */
             cv_text(4, vc(&FONT_XS, y, 11), &FONT_XS, "BAR", C_GRAY);
             for (p = 0; p < NPARTS; p++)
-                text_c(58 + p * 36, vc(&FONT_XS, y, 11), &FONT_XS, PART_S[p], PART_COL[p]);
+                text_c(58 + p * 36, vc(&FONT_XS, y, 11), &FONT_XS, PART_S[p], part_color(p));
             continue;
         }
         if (k > sg->len || k >= NSONG)
@@ -3542,9 +3612,9 @@ static void draw_song(int band)
         if (k == ui.song_sel)
             box(0, y, 236, 11, C_LINE);
         put_i(t, k + 1);
-        cv_text(4, vc(&FONT_XS, y, 11), &FONT_XS, t, k == ui.song_sel ? C_WHITE : C_GRAY);
+        cv_text(4, vc(&FONT_XS, y, 11), &FONT_XS, t, k == ui.song_sel ? C_INK : C_GRAY);
         if (seq.song_on && seq.playing && k == seq.song_pos)
-            play_icon(26, y + 1, seq.song_rec ? RGB(255, 80, 70) : C_WHITE);
+            play_icon(26, y + 1, seq.song_rec ? C_REC : C_INK);
         if (k == sg->len) {                            /* one past the end: where the song grows */
             cv_text(50, vc(&FONT_XS, y, 11), &FONT_XS, k ? "END" : "EMPTY: WHITE KEYS ADD BARS", C_DIM);
             continue;
@@ -3553,12 +3623,12 @@ static void draw_song(int band)
             int muted = sg->bar[k].mute >> p & 1u;
             t[0] = 'P';
             put_i(t + 1, sg->bar[k].pat[p] + 1);
-            text_c(58 + p * 36, vc(&FONT_XS, y, 11), &FONT_XS, muted ? "-" : t, muted ? C_DIM : PART_COL[p]);
+            text_c(58 + p * 36, vc(&FONT_XS, y, 11), &FONT_XS, muted ? "-" : t, muted ? C_DIM : part_color(p));
         }
         if (SONG_REP(&sg->bar[k]) > 1) {               /* a bar played more than once: x2 .. x8 */
             t[0] = 'x';
             put_i(t + 1, SONG_REP(&sg->bar[k]));
-            text_r(238, vc(&FONT_XS, y, 11), &FONT_XS, t, C_WHITE);
+            text_r(238, vc(&FONT_XS, y, 11), &FONT_XS, t, C_INK);
         }
     }
 }
@@ -3571,13 +3641,13 @@ static void draw_fx(int band)
         cv_text(148, 0, &FONT_XS, "DELAY", C_GRAY);
         for (p = 0; p < NPARTS; p++) {
             int y = 14 + p * 11, rv = proj.sound.v[T_MIX][p][1], dl = proj.sound.v[T_MIX][p][2];
-            cv_text(3, y - 2, &FONT_XS, PART_S[p], PART_COL[p]);
+            cv_text(3, y - 2, &FONT_XS, PART_S[p], part_color(p));
             rbox(52, y + 2, 88, 6, 3, C_LINE);
             if (rv)
-                rbox(52, y + 2, 6 + rv * 82 / 127, 6, 3, PART_COL[p]);
+                rbox(52, y + 2, 6 + rv * 82 / 127, 6, 3, part_color(p));
             rbox(148, y + 2, 88, 6, 3, C_LINE);
             if (dl)
-                rbox(148, y + 2, 6 + dl * 82 / 127, 6, 3, PART_COL[p]);
+                rbox(148, y + 2, 6 + dl * 82 / 127, 6, 3, part_color(p));
         }
     } else {
         char a[16], u[8], t[40], *q;
@@ -3600,7 +3670,7 @@ static void draw_fx(int band)
 static void draw_drum_mix(int band, int k)
 {
     int t = k ? T_808 : T_909, v, o = band * BAND_H;
-    uint16_t col = PART_COL[k];
+    uint16_t col = part_color(k);
     for (v = 0; v < NDRUM; v++) {
         int x = 4 + v * 21, sel = v == ui.sel[k];
         pref_t lv = find_ref(t, v, "Level"), pn = find_ref(t, v, "Pan");
@@ -3614,11 +3684,11 @@ static void draw_drum_mix(int band, int k)
         {
             int hf = f * eng_hit[k][v] / 255;
             if (hf > 1 && !muted)
-                rbox(x + 7, 4 + fh - hf - o, 5, hf, 2, sel ? C_WHITE : col);
+                rbox(x + 7, 4 + fh - hf - o, 5, hf, 2, sel ? C_INK : col);
         }
-        text_c(x + 10, vc(&FONT_XS, 104, 12) - o, &FONT_XS, engine_voice_name(t, v), sel ? C_WHITE : muted ? C_LINE : C_GRAY);
+        text_c(x + 10, vc(&FONT_XS, 104, 12) - o, &FONT_XS, engine_voice_name(t, v), sel ? C_INK : muted ? C_LINE : C_GRAY);
         rbox(x + 3, 123 - o, 13, 3, 1, C_LINE);          /* the pan, a mark from the middle */
-        rbox(x + 3 + (pa * 10) / 127, 121 - o, 3, 7, 1, sel ? C_WHITE : C_GRAY);
+        rbox(x + 3 + (pa * 10) / 127, 121 - o, 3, 7, 1, sel ? C_INK : C_GRAY);
     }
 }
 
@@ -3645,11 +3715,11 @@ static void draw_mix(int band)
         for (p = 0; p < NPARTS; p++) {
             int x = 6 + p * 38, lvl = proj.sound.v[T_MIX][p][0], pk = eng_peak[p] * 64 / 32768;
             if (cur_page() == 0 && p == ui.mixsel)       /* PARTS: the part the knobs set */
-                box(x - 2, 0, 30, BAND_H, dim(PART_COL[p], 3));
+                box(x - 2, 0, 30, BAND_H, dim(part_color(p), 3));
             rbox(x + 10, 4, 6, 64, 3, C_LINE);
             if (pk > 1)
-                rbox(x + 10, 68 - pk, 6, pk, 3, part_muted(p) ? C_DIM : PART_COL[p]);
-            rbox(x + 4, 67 - lvl * 64 / 127, 18, 3, 1, C_WHITE);
+                rbox(x + 10, 68 - pk, 6, pk, 3, part_muted(p) ? C_DIM : part_color(p));
+            rbox(x + 4, 67 - lvl * 64 / 127, 18, 3, 1, C_INK);
         }
     }
     if (band == 0) {                                   /* the master's gain reduction */
@@ -3658,25 +3728,25 @@ static void draw_mix(int band)
             gr = gr > 64 ? 64 : gr;
             rbox(206, 4, 8, 64, 4, C_LINE);
             if (gr > 1)
-                rbox(206, 4, 8, gr, 4, RGB(255, 80, 60));
+                rbox(206, 4, 8, gr, 4, C_WARN);
             cv_text(218, 2, &FONT_XS, "GR", C_GRAY);
         }
     } else {
         char t[24], a[12], u[8], *q;
         for (p = 0; p < NPARTS && cur_page() != pg.n - 1; p++)   /* the strips' names (not on MASTER) */
-            text_c(6 + p * 38 + 13, 0, &FONT_XS, PART_N[p], part_muted(p) ? C_LINE : PART_COL[p]);
+            text_c(6 + p * 38 + 13, 0, &FONT_XS, PART_N[p], part_muted(p) ? C_LINE : part_color(p));
         if ((int)(engine_gr_db() + 0.5f))
             put_s(put_i(put_s(t, "COMP -"), (int)(engine_gr_db() + 0.5f)), "dB");
         else
             put_s(t, "COMP 0dB");
-        cv_text(4, 20, &FONT_B, t, engine_gr_db() > 0.5f ? RGB(255, 110, 90) : C_GRAY);
+        cv_text(4, 20, &FONT_B, t, engine_gr_db() > 0.5f ? C_WARN : C_GRAY);
         pref_value(PR(R_ENG, T_MST, 0, MST_PUMP), a, u);
         q = put_s(put_s(t, "PUMP "), a);
         put_s(q, u);
         cv_text(124, 20, &FONT_B, t, proj.sound.v[T_MST][0][MST_PUMP] ? C_HI : C_GRAY);
         put_s(put_i(a, (int)plat_cpu_pct()), "%");
         cv_text(4, 50, &FONT_XS, "AUDIO LOAD", C_DIM);
-        cv_text(70, 50, &FONT_XS, a, plat_cpu_pct() > 85u ? RGB(255, 60, 60) : C_GRAY);
+        cv_text(70, 50, &FONT_XS, a, plat_cpu_pct() > 85u ? C_WARN : C_GRAY);
         if (engine_guard_active())                    /* the overload guard is saving the CPU */
             cv_text(100, 50, &FONT_XS, "GUARD", C_AMB);
     }
@@ -3702,7 +3772,7 @@ static void draw_perf(int band)
             put_s(q, " MHz");
         } else
             put_s(q, plat_cycles_cpu() ? "..." : "? (NO CYCLE COUNTER)");
-        cv_text(4, 2, &FONT_B, t, C_WHITE);
+        cv_text(4, 2, &FONT_B, t, C_INK);
         q = put_i(t, plat_sysvdd_mv() / 1000);        /* SYSVDD / VDC14 as X0X set them (fm1_sys.h), under the cores */
         *q++ = '.';
         q = put_i(q, plat_sysvdd_mv() / 10 % 100);
@@ -3723,7 +3793,7 @@ static void draw_perf(int band)
                 put_s(q, " TILL POWER-OFF");
             else if (proj.set.one_core)
                 put_s(q, " (GLO)");
-            text_r(236, 4, &FONT_XS, t, plat_cpu2_gave_up() ? RGB(255, 80, 60) : C_GRAY);
+            text_r(236, 4, &FONT_XS, t, plat_cpu2_gave_up() ? C_WARN : C_GRAY);
         }
         if (perf.test >= 0) {
             int done = perf.phase == 4;
@@ -3762,7 +3832,7 @@ static void draw_perf(int band)
             q = put_i(q, (int)plat_irq_stack_used());
             q = put_s(q, " / ");
             put_s(put_i(q, (int)plat_irq_stack_size()), " B");
-            text_r(236, 46, &FONT_XS, t, plat_irq_stack_used() * 4u > plat_irq_stack_size() * 3u ? RGB(255, 80, 60) : C_GRAY);
+            text_r(236, 46, &FONT_XS, t, plat_irq_stack_used() * 4u > plat_irq_stack_size() * 3u ? C_WARN : C_GRAY);
         }
         return;
     }
@@ -3776,7 +3846,7 @@ static void draw_perf(int band)
             q = put_s(q, " (");
             q = put_i(q, perf.res_peak[k]);
             put_s(q, "%)");
-            cv_text(112, y, &FONT_S, t, C_WHITE);
+            cv_text(112, y, &FONT_S, t, C_INK);
             if (perf.res_cps[k]) {
                 put_i(t, perf.res_cps[k]);
                 text_r(236, y, &FONT_S, t, C_HI);
@@ -3789,7 +3859,7 @@ static void draw_perf(int band)
             q = put_i(q, (int)plat_irq_stack_used());
             q = put_s(q, " / ");
             put_s(put_i(q, (int)plat_irq_stack_size()), " B");
-            text_r(236, 50, &FONT_XS, t, plat_irq_stack_used() * 4u > plat_irq_stack_size() * 3u ? RGB(255, 80, 60) : C_GRAY);
+            text_r(236, 50, &FONT_XS, t, plat_irq_stack_used() * 4u > plat_irq_stack_size() * 3u ? C_WARN : C_GRAY);
         }
         return;
     }
@@ -3797,17 +3867,17 @@ static void draw_perf(int band)
         int x = (k & 1) * 118 + 4, y = (k >> 1) * 12;
         cv_text(x, y, &FONT_XS, SN[k], C_GRAY);
         put_pct10(t, perf.stage[k]);
-        text_r(x + 108, y, &FONT_XS, t, C_WHITE);
+        text_r(x + 108, y, &FONT_XS, t, C_INK);
     }
     {
         uint32_t c[5];
         if (plat_last_crash(c)) {                     /* a crash since power-on: its red screen's numbers, to photograph */
             q = put_hex(put_s(t, "CRASH  PC "), c[1], 8);
             put_hex(put_s(q, "  RA "), c[4], 8);
-            cv_text(4, 46, &FONT_XS, t, RGB(255, 80, 60));
+            cv_text(4, 46, &FONT_XS, t, C_WARN);
             q = put_hex(put_s(t, "EMU "), c[2], 8);
             put_hex(put_s(q, "  DBG "), c[3], 8);
-            cv_text(4, 56, &FONT_XS, t, RGB(255, 80, 60));
+            cv_text(4, 56, &FONT_XS, t, C_WARN);
         } else {
             if (perf.cps) {
                 q = put_s(t, "RENDER ");
@@ -3864,12 +3934,14 @@ static void draw_readout(void)
             if ((uint8_t)*q > '9')
                 vf = &FONT_M;
         ly = vc(vf, by, bh);
-        box(bx, by, bw, bh, C_BLACK);
-        frame(bx, by, bw, bh, part_col());
-        cv_text(bx + 12, vc(&FONT_B, by, bh), &FONT_B, nm, C_GRAY);
+        uint16_t kc = ui.touched >= 0 && ui.touched < 4 ? C_KNOB(ui.touched) : C_HI;   /* AMEN-1: the knob's colour */
+        box(bx, by, bw, bh, C_BG);
+        frame(bx, by, bw, bh, kc);
+        box(bx, by + 8, 4, bh - 16, kc);              /* the knob's colour tab */
+        cv_text(bx + 14, vc(&FONT_B, by, bh), &FONT_B, nm, C_GRAY);
         w = tw(vf, num);
         x = bx + bw - 12 - uw - w;
-        cv_text(x, ly, vf, num, C_WHITE);
+        cv_text(x, ly, vf, num, kc);
         if (unit[0])
             cv_text(bx + bw - 12 - uw + 3, base_y(vf, ly, &FONT_S), &FONT_S, unit, C_GRAY);
     }
@@ -3896,10 +3968,10 @@ static void draw_list(int band)
         }
         d = pref_desc(r);
         if (sel)
-            box(0, y + 1, 232, 21, dim(part_col(), 6));
-        cv_text(8, vc(sel ? &FONT_B : &FONT_S, y + 1, 18), sel ? &FONT_B : &FONT_S, caps_of(pref_name(r)), sel ? C_WHITE : C_GRAY);
+            box(0, y + 1, 232, 21, dim(ref_color(r), 5));
+        cv_text(8, vc(sel ? &FONT_B : &FONT_S, y + 1, 18), sel ? &FONT_B : &FONT_S, caps_of(pref_name(r)), sel ? C_INK : C_GRAY);
         if (r.kind == R_ACT) {                         /* an action: the return arrow */
-            uint16_t ac = sel ? C_WHITE : C_DIM;
+            uint16_t ac = sel ? C_INK : C_DIM;
             cv_rect(212, y + 12, 12, 2, ac);
             cv_rect(222, y + 6, 2, 7, ac);
             cv_line(212, y + 13, 216, y + 9, ac);
@@ -3911,13 +3983,13 @@ static void draw_list(int band)
             const felucca_font_t *nf = sel ? &FONT_B : &FONT_S;
             int32_t ny = vc(nf, y + 1, 18), ux = 226 - tw(&FONT_XS, unit);
             cv_text(ux, base_y(nf, ny, &FONT_XS), &FONT_XS, unit, C_GRAY);
-            text_r(unit[0] ? ux - 2 : 226, ny, nf, num, sel ? C_WHITE : C_HI);
+            text_r(unit[0] ? ux - 2 : 226, ny, nf, num, sel ? C_INK : ref_color(r));
         }
         if (d && !d->names && d->max >= 24) {          /* a continuous value: its bar */
             int v = pref_get(r);
             rbox(108, y + 18, 70, 3, 1, C_LINE);
             if (v)
-                rbox(108, y + 18, 3 + v * 67 / d->max, 3, 1, sel ? part_col() : C_DIM);
+                rbox(108, y + 18, 3 + v * 67 / d->max, 3, 1, sel ? ref_color(r) : C_DIM);
         }
     }
     if (ui.list_n > 6) {                               /* the scrollbar */
@@ -3929,18 +4001,18 @@ static void draw_list(int band)
 
 static void draw_ask(int band)
 {
-    uint16_t red = RGB(255, 80, 60);
+    uint16_t red = C_WARN;
     if (band == 0) {
         frame(6, 10, 228, 62, red);
-        cv_rect(7, 71, 226, 1, C_BLACK);
-        text_c(120, 24, &FONT_B, ui.ask_q[0], C_WHITE);
+        cv_rect(7, 71, 226, 1, C_BG);
+        text_c(120, 24, &FONT_B, ui.ask_q[0], C_INK);
         text_c(120, 46, &FONT_S, ui.ask_q[1], C_GRAY);
     } else {
         cv_rect(6, 0, 1, 44, red);
         cv_rect(233, 0, 1, 44, red);
         cv_rect(7, 44, 226, 1, red);
         box(22, 10, 92, 24, red);
-        text_c(68, vc(&FONT_B, 10, 24), &FONT_B, "SEL  YES", C_BLACK);
+        text_c(68, vc(&FONT_B, 10, 24), &FONT_B, "SEL  YES", C_ONFILL);
         frame(126, 10, 92, 24, C_GRAY);
         text_c(172, vc(&FONT_B, 10, 24), &FONT_B, "HOME  NO", C_GRAY);
     }
@@ -3953,12 +4025,12 @@ static void draw_help(int band)
     uint16_t c = part_col();
     if (band == 0) {
         box(6, 4, 228, 24, c);
-        text_c(120, vc(&FONT_B, 4, 24), &FONT_B, BTN_LABEL[ui.help - 1], C_BLACK);
+        text_c(120, vc(&FONT_B, 4, 24), &FONT_B, BTN_LABEL[ui.help - 1], C_ONFILL);
     }
     for (k = 0; k < n; k++) {                            /* evenly spaced; a line across the bands in both */
         int32_t y = 34 + k * 18 - band * BAND_H;
         if (y > -18 && y < BAND_H)
-            text_c(120, y, &FONT_XS, l[k], C_WHITE);
+            text_c(120, y, &FONT_XS, l[k], C_INK);
     }
 }
 
@@ -4044,7 +4116,7 @@ static uint16_t footer_text(const char **a, const char **b, const char **c)
     } else if (ui.view == V_GEN) {
         *a = ui.gen_stale[bidx()] ? "OCT+: NEW LINE *" : "OCT+: NEW LINE";
         *b = "OCT-: MUTATE";
-        return ui.gen_stale[bidx()] ? C_WHITE : C_AMB;
+        return ui.gen_stale[bidx()] ? C_INK : C_AMB;
     } else if (is_drum()) {
         *a = "BLACK: TRACK";
         *b = "WHITE: STEP";
@@ -4075,12 +4147,37 @@ static void draw_footer(void)
     segs(4, vc(&FONT_T, FOOT_Y, 9), &FONT_T, col, FOOT_GAP, a, b, c, 0);
 }
 
+/* AMEN-1: the mode change's wipe over the main area: a field in the new mode's colour sweeps in
+ * from the left and out to the right (ease-out both ways), the mode's name on it as it passes the
+ * middle. Under 250 ms, so it never stands between a press and the next one. */
+static int32_t ease_out(int32_t t, int32_t n)        /* 0..n -> 0..n, cubic ease-out */
+{
+    int32_t u = n - t;
+    return n - (int32_t)((int64_t)u * u * u / ((int64_t)n * n));
+}
+static void draw_wipe(uint32_t el)
+{
+    int32_t h = 2 * BAND_H, t2 = (int32_t)(el * 2u), n = (int32_t)TRANS_MS;
+    int32_t x1 = 240 * ease_out(t2 < n ? t2 : n, n) / n;
+    int32_t x0 = 240 * ease_out(t2 > n ? t2 - n : 0, n) / n;
+    int m = ui_mode();
+    uint16_t c = m == M_SYNTH ? C_SYNTH : C_DRUM;
+    if (x1 <= x0)
+        return;
+    cv_rect(x0, 0, x1 - x0, h, c);
+    if (x1 - 12 > x0)
+        cv_rect(x1 - 6, 0, 6, h, blend(c, C_INK, 6));   /* the leading edge, lit */
+    if (x0 < 50 && x1 > 190)
+        text_c(120, vc(&FONT_M, 0, h), &FONT_M, MODE_N[m], C_ONFILL);
+}
+int ui_animating(void) { return ui.trans_t != 0; }
+
 static void draw_main(void)
 {
     int band, readout = ui.touched >= 0 && (int32_t)(ui.touch_until - plat_ms()) > 0 && ui.overlay == O_NONE;
     if (!readout)
         ui.touched = -1;
-    cv_begin(240, 2 * BAND_H, C_BLACK);           /* both bands, then one transfer: no tear between them */
+    cv_begin(240, 2 * BAND_H, C_BG);           /* both bands, then one transfer: no tear between them */
     for (band = 0; band < 2; band++) {
         cv_band(band * BAND_H, BAND_H);
         if (ui.help)
@@ -4109,6 +4206,13 @@ static void draw_main(void)
             draw_readout();
     }
     cv_band(0, 2 * BAND_H);
+    if (ui.trans_t) {                                 /* AMEN-1: the mode change's wipe */
+        uint32_t el = plat_ms() - ui.trans_t;
+        if (el >= TRANS_MS)
+            ui.trans_t = 0;
+        else
+            draw_wipe(el);
+    }
     cv_commit_rect(1, 0, MAIN_Y);
 }
 
@@ -4211,7 +4315,7 @@ static void draw_knobs(void)
     if (sig == last_sig && blit_hash[3])
         return;
     last_sig = sig;
-    cv_begin(240, KNOB_H, C_BLACK);
+    cv_begin(240, KNOB_H, C_BG);
     {   /* the rule; at its right end, where you are: the tag, then the page dots */
         char t[28];
         int dots = pg.n > 1 && ui.view != V_GLO;
@@ -4248,7 +4352,7 @@ static void draw_knobs(void)
             else
                 put_s(v, (st->flags & (i == 2 ? BS_ACCENT : BS_SLIDE)) ? "ON" : "OFF");
             text_c(cx, vc(&FONT_XS, 13, 10), &FONT_XS, SN[i], C_GRAY);
-            text_c(cx, vc(&FONT_M, 30, 34), &FONT_M, v, C_WHITE);
+            text_c(cx, vc(&FONT_M, 30, 34), &FONT_M, v, C_INK);
         }
         cv_commit(3, 0, KNOB_Y);
         return;
@@ -4258,14 +4362,14 @@ static void draw_knobs(void)
         const x0x_param_t *d = pref_desc(r);
         char num[16], unit[8];
         int cx = i * 60 + 30, val, touched = ui.touched == i;
-        uint16_t col = drum_mix_page() >= 0 ? PART_COL[drum_mix_page()] : part_col();   /* MIX: 909 in the 909's */
+        uint16_t col = C_KNOB(i);                     /* AMEN-1: each knob its own colour, everywhere */
         if (i)
             cv_rect(i * 60, 14, 1, 50, C_LINE);
         if (!d)
             continue;
         if (touched)
-            box(i * 60 + 2, 11, 56, 56, dim(col, 4));
-        text_c(cx, vc(&FONT_XS, 13, 10), &FONT_XS, caps_of(pref_name(r)), touched ? C_WHITE : C_GRAY);
+            box(i * 60 + 2, 11, 56, 56, dim(col, 3));
+        text_c(cx, vc(&FONT_XS, 13, 10), &FONT_XS, caps_of(pref_name(r)), touched ? C_INK : C_GRAY);
         val = pref_get(r);
         if (lock_step() >= 0) {                        /* a held step: its own value (amber mark: locked) */
             int lv = lock_of(r, lock_step());
@@ -4275,7 +4379,7 @@ static void draw_knobs(void)
                 dot(i * 60 + 52, 17, 2, lv >= 0 ? C_AMB : C_LINE);
         } else if (has_motion(r)) {                    /* recorded motion: a mark, and what it plays now */
             int mv = motion_now(r);
-            dot(i * 60 + 52, 17, 2, mv >= 0 ? C_WHITE : C_DIM);
+            dot(i * 60 + 52, 17, 2, mv >= 0 ? C_INK : C_DIM);
             if (mv >= 0)
                 val = mv;
         }
@@ -4288,7 +4392,7 @@ static void draw_knobs(void)
                 r.kind == R_BTRANS || is_pan(r) || (r.kind == R_ENG && r.a == T_MST && r.c == MST_DJF));   /* from the middle */
         }
         pref_value_of(r, val, num, unit);
-        cell_value(cx, vc(&FONT_B, 53, 13), num, unit, touched ? C_WHITE : C_HI);
+        cell_value(cx, vc(&FONT_B, 53, 13), num, unit, touched ? C_INK : col);
     }
     cv_commit(3, 0, KNOB_Y);
 }
@@ -4831,6 +4935,8 @@ void ui_init(void)
     ui.view = V_PART;
     ui.prev_view = V_PART;
     ui.part = PART_909;
+    ui.mpart[M_DRUM] = PART_909;
+    ui.mpart[M_SYNTH] = PART_303A;
     ui.held_step = -1;
     ui.brk_held = -1;
     ui.hold_step = -1;
@@ -4904,6 +5010,22 @@ void ui_frame(void)
 }
 
 void ui_input_only(void) { input(); }
+
+/* AMEN-1's performance rule (SPEC.md 7.3): the audio always comes first. It renders in interrupts,
+ * so drawing can never hold it up, but the screen still yields: the busier the audio, the fewer
+ * frames (up to 60 a second when it is idle, down to 15 when it is near its limit or the overload
+ * guard is in). Animations ask for the fast rate while they run. Returns ms between frames. */
+uint32_t ui_frame_ms(void)
+{
+    uint32_t load = plat_cpu_pct();
+    if (engine_guard_active() || load >= 85u)
+        return 66u;
+    if (load >= 70u)
+        return 50u;
+    if (ui.trans_t || load < 50u)
+        return 16u;
+    return 33u;
+}
 int ui_dirty(void) { return ui.dirty != 0; }
 void ui_say(const char *a, const char *b) { say(a, b); }
 void ui_warn(const char *a, const char *b) { warn(a, b); }
@@ -4922,7 +5044,7 @@ void ui_hold_saves(int on) { save_hold = (uint8_t)(on != 0); }
 void ui_redraw(void)
 {
     int i;
-    lcd_fill(0, 0, 240, 240, C_BLACK);
+    lcd_fill(0, 0, 240, 240, C_BG);
     for (i = 0; i < 4; i++)
         blit_hash[i] = 0;
 }

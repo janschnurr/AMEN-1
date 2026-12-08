@@ -1,0 +1,52 @@
+# AMEN-1: the two modes. HOME switches DRUM <-> SYNTH (with a wipe), ALGORITHM picks within the mode,
+# LFO goes MIX -> PATTERNS -> SONG; the knob strip in the four knob colours.
+expect part 0
+tapkey b0
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+tap PLAY
+wait 400
+shot drum_909.png
+turn K1 3
+wait 40
+shot drum_readout.png
+wait 1500
+tap HOME
+wait 60
+shot wipe_a.png
+wait 60
+shot wipe_b.png
+wait 300
+expect part 2
+shot synth_303a.png
+turn ALGO 1
+expect part 3
+turn ALGO 1
+expect part 3
+tap HOME
+wait 400
+expect part 0
+turn ALGO 2
+expect part 4
+shot drum_break.png
+turn ALGO -1
+expect part 1
+shot drum_808.png
+tap LFO
+expect view 4
+shot mix.png
+tap LFO
+expect view 0
+shot patterns.png
+tap LFO
+expect view 6
+tap SEL
+wait 50
+shot list.png
+tap HOME
+tap HOME
+wait 400
+# SYNTH remembers its last part
+expect part 3

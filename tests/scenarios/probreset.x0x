@@ -15,7 +15,8 @@ tap GLO
 turn SELECT 1
 turn ALGO 1
 tap HOME
-tap HOME
+tap LFO
+tap LFO
 expect view 0
 tap PLAY
 wait 10000

@@ -31,7 +31,7 @@ tapkey b5
 tapkey w6
 tapkey w13
 # ---- 303 A: a TB-3PO line; filter, envelope, drive, delay send
-turn ALGO 1
+tap HOME
 tap ARP
 tap OCT+
 # ---- 303 B: a second, sparser line
@@ -41,6 +41,7 @@ turn K1 -20
 tap OCT+
 tap EDIT
 # ---- BREAK: on every step, a little more complexity and roll, some reverb
+tap HOME
 turn ALGO 1
 tapkey w0
 tapkey w1
@@ -63,10 +64,10 @@ turn K3 10
 # ---- the sound is the factory mix (big beat: the master squeezing and pumping, tape delay on the
 # ---- 303s, the clap in the room); only the master filter is switched on (LP) for the sweep
 tap LFO
-tap LFO
-tap LFO
-tap LFO
-tap LFO
+turn SELECT 1
+turn SELECT 1
+turn SELECT 1
+turn SELECT 1
 turn K1 1
 # ---- tempo 128
 press HOME
@@ -77,18 +78,19 @@ expect tempo 128
 wav showcase.wav
 tap PLAY
 wait 3000
-tap HOME
+tap LFO
 wait 300
 shot s01_home.png
 wait 4200
 # MIX remembers its page (FILTER): one tap
+tap LFO
 tap LFO
 shot s02_mix_comp.png
 expect sound6.0.1 4
 turn K2 -55
 shot s03_filter_sweep.png
 turn K2 55
-tap HOME
+tap LFO
 tapkey b2
 tapkey b4
 tapkey b0
@@ -98,12 +100,14 @@ tapkey b0
 tapkey b2
 tapkey b4
 wait 2000
-turn ALGO -4
+turn ALGO -2
 wait 800
 shot s05_909.png
-turn ALGO 2
+tap HOME
+turn ALGO -1
 wait 800
 shot s06_303a.png
+tap HOME
 turn ALGO 2
 wait 800
 shot s07_break.png

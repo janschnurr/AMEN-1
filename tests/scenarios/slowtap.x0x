@@ -13,7 +13,7 @@ wait 600
 key w2 up
 expect hit0.0.2 1
 # a 303 step
-turn ALGO 2
+tap HOME
 expect part 2
 tap SEQ
 tapkey w0

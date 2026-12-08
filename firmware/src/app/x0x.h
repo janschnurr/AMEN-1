@@ -74,6 +74,8 @@ void project_flash_changed(void);        /* a restore wrote the flash: the next 
 void ui_init(void);
 void ui_frame(void);
 void ui_input_only(void);
+uint32_t ui_frame_ms(void);             /* AMEN-1: ms between frames, by the audio's load (SPEC.md 7.3) */
+int ui_animating(void);
 int ui_dirty(void);
 void ui_say(const char *a, const char *b);
 void ui_warn(const char *a, const char *b);   /* ui_say for what did not happen: a screen reader says it whole */

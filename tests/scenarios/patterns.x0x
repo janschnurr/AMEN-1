@@ -8,7 +8,8 @@ press SAVE
 tapkey w1
 release SAVE
 # pattern 2 is empty (the factory patterns are): the copy needs no question
-tap HOME
+tap LFO
+tap LFO
 tapkey w1
 expect pattern 2
 tap EDIT
@@ -22,7 +23,8 @@ release HOME
 expect tempo 120
 tap PLAY
 wait 1000
-tap HOME
+tap LFO
+tap LFO
 tapkey w0
 expect cue 1
 expect pattern 2
@@ -45,7 +47,7 @@ tap PLAY
 # a 303 step edit: hold a step and turn its note knob
 tap EDIT
 tapkey w2
-turn ALGO 2
+tap HOME
 expect part 2
 key w0 down
 turn K1 3
@@ -60,6 +62,7 @@ wait 300
 expect pattern 1
 expect hit0.0.0 1
 expect hit0.0.8 1
-tap HOME
+tap LFO
+tap LFO
 tapkey w1
 expect hit0.1.4 1

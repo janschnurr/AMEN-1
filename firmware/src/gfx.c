@@ -23,35 +23,61 @@ static int32_t cv_y0, cv_y1;     /* X0X: the rows drawing may touch (cv_band) */
 #define RGB(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
 #define C_BLACK 0x0000u
 #define C_WHITE 0xFFFFu              /* accent only: what is being touched / where we are */
-/* The screen's five steps, darkest to brightest, plus white; picked as THEME in GLOBAL. */
+/* AMEN-1 themes (SPEC.md 7.1), picked as THEME in GLOBAL. X0X's five steps stay (structure:
+ * C_LINE, C_DIM, C_GRAY; secondary text C_AMB; values C_HI), and each theme adds its background
+ * (never pure black), its ink, the colour text takes on a filled chip, the four knobs' fixed
+ * colours (OP-1 principle: a parameter is always drawn in its knob's colour), the active-state
+ * accent (mint), the warning colour (peach), recording, and the two modes' colours. */
 typedef struct {
     const char *name;
-    uint16_t c[5];
+    uint16_t c[5];               /* line, dim, gray, secondary, values / highlight */
+    uint16_t bg, ink, onfill;
+    uint16_t knob[4];
+    uint16_t act, warn, rec;
+    uint16_t drum, synth;
 } palette_t;
-/* X0X: the first three steps are neutral greys in every theme (structure: rules, empty cells,
- * labels); only the two brightest carry the theme's hue (values, highlights). Colour on the
- * screen then means something: a part, a value, an alarm. */
-#define NEUTRALS RGB(34, 34, 40), RGB(74, 74, 82), RGB(150, 150, 158)
 static const palette_t PALETTES[] = {
-    {"GREEN", {NEUTRALS, RGB(80, 220, 120), RGB(150, 255, 175)}},
-    {"AMBER", {NEUTRALS, RGB(232, 136, 30), RGB(255, 184, 70)}},
-    {"CYAN", {NEUTRALS, RGB(60, 180, 235), RGB(150, 225, 255)}},
-    {"RED", {NEUTRALS, RGB(232, 76, 60), RGB(255, 132, 112)}},
-    {"MONO", {NEUTRALS, RGB(196, 196, 202), RGB(236, 236, 240)}},
+    {"AMEN", {RGB(48, 30, 58), RGB(86, 62, 100), RGB(156, 128, 170), RGB(196, 170, 255), RGB(255, 90, 174)},
+     RGB(26, 14, 32), RGB(250, 236, 246), RGB(26, 14, 32),
+     {RGB(255, 79, 168), RGB(185, 156, 255), RGB(88, 232, 190), RGB(255, 170, 120)},
+     RGB(88, 232, 190), RGB(255, 170, 120), RGB(255, 84, 104), RGB(255, 79, 168), RGB(185, 156, 255)},
+    {"PAPER", {RGB(222, 206, 226), RGB(190, 166, 198), RGB(120, 96, 130), RGB(112, 64, 190), RGB(208, 22, 127)},
+     RGB(246, 238, 246), RGB(42, 20, 48), RGB(255, 250, 253),
+     {RGB(208, 22, 127), RGB(122, 80, 214), RGB(14, 150, 112), RGB(214, 100, 30)},
+     RGB(14, 150, 112), RGB(214, 100, 30), RGB(220, 40, 70), RGB(208, 22, 127), RGB(122, 80, 214)},
+    {"NIGHT", {RGB(30, 34, 58), RGB(60, 66, 100), RGB(130, 136, 176), RGB(150, 200, 255), RGB(88, 232, 190)},
+     RGB(14, 14, 28), RGB(232, 238, 255), RGB(14, 14, 28),
+     {RGB(255, 79, 168), RGB(150, 170, 255), RGB(88, 232, 190), RGB(255, 190, 110)},
+     RGB(88, 232, 190), RGB(255, 190, 110), RGB(255, 84, 104), RGB(255, 79, 168), RGB(150, 170, 255)},
+    {"MONO", {RGB(40, 40, 44), RGB(80, 80, 86), RGB(150, 150, 156), RGB(200, 200, 206), RGB(240, 240, 244)},
+     RGB(16, 16, 18), RGB(250, 250, 252), RGB(16, 16, 18),
+     {RGB(255, 255, 255), RGB(205, 205, 210), RGB(160, 160, 166), RGB(120, 120, 126)},
+     RGB(255, 255, 255), RGB(200, 200, 206), RGB(255, 84, 104), RGB(240, 240, 244), RGB(190, 190, 196)},
 };
 #define NPALETTES (sizeof(PALETTES) / sizeof(PALETTES[0]))
 static uint16_t pal[5];
+static const palette_t *theme = &PALETTES[0];
 #define C_LINE pal[0]                /* 1 rules, separators */
 #define C_DIM pal[1]                 /* 2 inactive, empty steps, units */
 #define C_GRAY pal[2]                /* 3 labels */
 #define C_AMB pal[3]                 /* 4 secondary text */
-#define C_HI pal[4]                  /* 5 values, curves */
+#define C_HI pal[4]                  /* 5 values, curves, highlights */
+#define C_BG (theme->bg)             /* the background */
+#define C_INK (theme->ink)           /* text and marks at full strength */
+#define C_ONFILL (theme->onfill)     /* text on a filled chip */
+#define C_KNOB(i) (theme->knob[(i) & 3])
+#define C_ACT (theme->act)           /* active: playing, the playhead */
+#define C_WARN (theme->warn)
+#define C_REC (theme->rec)
+#define C_DRUM (theme->drum)
+#define C_SYNTH (theme->synth)
 
 static void palette_set(uint32_t i)
 {
     uint32_t k;
+    theme = &PALETTES[i % NPALETTES];
     for (k = 0; k < 5u; k++)
-        pal[k] = PALETTES[i % NPALETTES].c[k];
+        pal[k] = theme->c[k];
 }
 
 static inline uint16_t swap16(uint32_t c) { return (uint16_t)(((c >> 8) & 0xFFu) | ((c & 0xFFu) << 8)); }

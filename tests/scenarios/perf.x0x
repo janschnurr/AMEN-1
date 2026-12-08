@@ -8,7 +8,8 @@ press HOME
 turn SELECT -5
 release HOME
 expect tempo 120
-tap HOME
+tap LFO
+tap LFO
 tapkey b2
 expect mute 4194304
 # GLO > PERFORMANCE (the nineteenth row)

@@ -22,7 +22,8 @@
  *   load N                       the overload guard sees every block cost N% (-1: as measured)
  *   peakreset                    restart the output peak (expect peak_db_min / peak_db_max)
  *   shot FILE.png                save the screen
- *   splash FILE.png              AMEN-1: draw the start screen, save it, and redraw the UI
+ *   splash FILE.png [MS]         AMEN-1: draw the start screen (MS: that moment of its animation), save it,
+ *                                and redraw the UI
  *   leds                         print the lit buttons and keys
  *   expect WHAT VALUE            check state (playing, pattern, cue, view-part, ...): exit 1 on mismatch;
  *                                VALUE "<N" / ">N" is a bound
@@ -528,6 +529,7 @@ static double now_ns(void)
 
 static uint32_t splash_until;                       /* AMEN-1 (web): the start screen shows until then */
 static int boot_splash;                             /* AMEN-1 (web): boot() shows the start screen first */
+static uint32_t splash_t0, splash_drawn;
 static void boot(void)
 {
     engine_init(proj.pat, &proj.arr.song, proj.arr.lane, &proj.sound);
@@ -538,13 +540,21 @@ static void boot(void)
     seq.accent_q7 = proj.set.accent_q7;
     project_apply_io();                             /* clock and notes out, the MIDI channels, the output */
     engine_brk_loops();
-    if (boot_splash) {                              /* AMEN-1: the start screen a moment, as on the FM-1 */
-        amen_boot_screen();
-        splash_until = now_ms + 1500u;
+    if (boot_splash) {                              /* AMEN-1: the start animation, as on the FM-1 */
+        splash_t0 = splash_drawn = now_ms;
+        amen_boot_frame(0);
+        splash_until = now_ms + AMEN_BOOT_MS + 250u;
         return;
     }
     lcd_fill(0, 0, 240, 240, C_BLACK);
     ui_init();
+#ifndef X0X_WEB
+    if (getenv("AMEN_THEME")) {                     /* AMEN-1: look at a theme without the settings list */
+        proj.set.palette = (uint8_t)atoi(getenv("AMEN_THEME"));
+        palette_set(proj.set.palette);
+        ui_redraw();
+    }
+#endif
 }
 
 static uint8_t last_pat = 0xFF;
@@ -618,15 +628,20 @@ static void run_ms(uint32_t ms)
             static const uint8_t HELLO[] = {ANN_H0, ANN_H1, ANN_H2, ANN_HELLO, ANN_VER};
             ann_frame(HELLO, sizeof HELLO, now_ms);
         }
-        if (splash_until) {                         /* AMEN-1: the start screen, then the UI */
-            if (now_ms < splash_until)
+        if (splash_until) {                         /* AMEN-1: the start animation, then the UI */
+            if (now_ms < splash_until) {
+                if (now_ms - splash_drawn >= 33u) {     /* ~30 frames a second */
+                    splash_drawn = now_ms;
+                    amen_boot_frame(now_ms - splash_t0);
+                }
                 continue;
+            }
             splash_until = 0;
             lcd_fill(0, 0, 240, 240, C_BLACK);
             ui_init();
         }
         if (now_ms >= ui_due) {
-            ui_due = now_ms + 16;
+            ui_due = now_ms + ui_frame_ms();
             ui_frame();
         } else {
             ui_input_only();
@@ -1223,7 +1238,7 @@ int main(int argc, char **argv)
             snprintf(out, sizeof out, "%s/%s", dir, a);
             png_write(out);
         } else if (!strcmp(cmd, "splash")) {         /* AMEN-1: the start screen to a PNG, then the UI again */
-            amen_boot_screen();
+            amen_boot_frame(b[0] ? (uint32_t)atoi(b) : AMEN_BOOT_MS);
             snprintf(out, sizeof out, "%s/%s", dir, a);
             png_write(out);
             lcd_fill(0, 0, 240, 240, C_BLACK);

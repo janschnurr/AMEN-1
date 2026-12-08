@@ -1,4 +1,19 @@
-# AMEN-1: the start screen (app/amen_boot.c), then the UI is back
+# AMEN-1: the start animation, frame by frame, then the still and the UI
+splash boot_0000.png 0
+splash boot_0060.png 60
+splash boot_0120.png 120
+splash boot_0180.png 180
+splash boot_0260.png 260
+splash boot_0340.png 340
+splash boot_0420.png 420
+splash boot_0520.png 520
+splash boot_0620.png 620
+splash boot_0720.png 720
+splash boot_0820.png 820
+splash boot_0920.png 920
+splash boot_1020.png 1020
+splash boot_1120.png 1120
+splash boot_1300.png 1300
 splash amen_boot.png
 wait 100
 shot after_splash.png
