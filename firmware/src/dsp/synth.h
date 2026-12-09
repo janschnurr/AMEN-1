@@ -12,7 +12,7 @@
 #pragma once
 #include <stdint.h>
 
-enum { SYN_ANALOG, SYN_WHEEL, SYN_NENG };
+enum { SYN_ANALOG, SYN_WHEEL, SYN_FM, SYN_NENG };
 
 /* the part's parameters (synth_set): the engine's eight (E0..E7, each 0..127 or its own range), then
  * the host's */

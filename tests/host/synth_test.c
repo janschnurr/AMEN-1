@@ -65,6 +65,17 @@ int main(void)
         synth_all_off();
         run(44100 * 2);
     }
+    synth_engine(SYN_FM);                              /* RHODES: a chord, held, let go; it rings out by itself */
+    synth_set(SP_E0, 0); synth_set(SP_E1, 64); synth_set(SP_E2, 64); synth_set(SP_E4, 30);
+    synth_set(SP_ATK, 0); synth_set(SP_SUS, 127); synth_set(SP_REL, 110); synth_set(SP_LDEPTH, 0);
+    synth_note_on(51, 90); synth_note_on(55, 90); synth_note_on(58, 90); synth_note_on(62, 90);
+    run(44100);
+    synth_all_off();
+    { int i; for (i = 44100; i < 44100 * 3; i += 128) synth_render(buf + i, 128); }
+    printf("fm rhodes peak %.3f\n", peak(0, 44100));
+    CHECK(peak(0, 44100) > 0.05f && peak(0, 44100) < 2.0f, "rhodes level %.3f", peak(0, 44100));
+    CHECK(synth_voices() == 0, "fm voices end by themselves, %d left", synth_voices());
+    wav("build/host/synth_fm_rhodes.wav", buf, 44100 * 3);
     synth_engine(SYN_WHEEL);
     synth_note_on(48, 100); synth_note_on(55, 100); synth_note_on(60, 100); synth_note_on(64, 100);
     run(44100 * 2);
@@ -75,6 +86,11 @@ int main(void)
     { int i; clock_t c0; for (i = 0; i < 6; i++) synth_note_on(48 + i * 3, 100);
       c0 = clock(); for (i = 0; i < 20; i++) run(44100);
       printf("six ANALOG voices: %.1f ns a sample (host)\n", (double)(clock() - c0) / CLOCKS_PER_SEC * 1e9 / (20.0 * 44100)); }
+    synth_all_off(); run(44100 * 3);
+    synth_engine(SYN_FM);
+    { int i; clock_t c0; for (i = 0; i < 6; i++) synth_note_on(48 + i * 3, 100);
+      c0 = clock(); for (i = 0; i < 10; i++) run(44100);
+      printf("six FM voices: %.1f ns a sample (host)\n", (double)(clock() - c0) / CLOCKS_PER_SEC * 1e9 / (10.0 * 44100)); }
     printf(fails ? "synth: FAILED\n" : "synth: ok\n");
     return fails != 0;
 }

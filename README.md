@@ -45,7 +45,8 @@ tools/release.sh 0.2.0     # release package, tests and the GitHub Pages site in
 
 AMEN-1 is free software under the GNU General Public License, version 3 only (`LICENSE`). It is a
 fork of **X0X** by Charles Vestal, itself a fork of **Felucca** by Leo Kuroshita (Hügelton
-Instruments). Everything AMEN-1 takes from other projects, and under which licence, is listed in
+Instruments). The SYNTH part plays Felucca's engines ANALOG and WHEEL (Felucca-Engines, MIT) and an FM
+engine on msfa (Dexed's core by Google Inc. and Pascal Gauthier, Apache-2.0). Everything AMEN-1 takes from other projects, and under which licence, is listed in
 [CREDITS.md](CREDITS.md) and [LICENSING.md](LICENSING.md).
 
 M-VAVE and FM-1 are trademarks of their owners. TR-808, TR-909, TR-707, TR-606 and TB-303 are

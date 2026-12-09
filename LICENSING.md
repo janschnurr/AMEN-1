@@ -50,6 +50,8 @@ permission concerns those assets only, so it is not needed here.
 | Barlow Semi Condensed (The Barlow Project Authors), the default UI face | SIL OFL 1.1 | `assets/fonts/BarlowSemiCondensed-*.ttf`, `assets/fonts/Barlow-OFL.txt` |
 | Terminus (Dimitar Toshkov Zhekov), the `terminus` font set | SIL OFL 1.1 | `assets/fonts/ter-u*.bdf`, `assets/fonts/Terminus-LICENSE.txt` |
 | Fukiai icon font (Hügelton Instruments), web pages only | MIT | `web/fukiai.ttf`, `web/FUKIAI-LICENSE.txt` |
+| Felucca-Engines (Leo Kuroshita, Hügelton Instruments): the SYNTH engines ANALOG and WHEEL | MIT | `firmware/src/felucca/`, `firmware/src/felucca/LICENSE` |
+| msfa by Google Inc. and Pascal Gauthier, from Dexed, as ported to C in Felucca: the FM engine's core (only msfa is used, not Dexed) | Apache-2.0 | `firmware/src/felucca/fm6_core.c`, `firmware/src/felucca/LICENSE-Apache-2.0-msfa.txt` |
 | JieLi AC79 SDK: `uboot.boot`, `cfg_tool.bin`, `eq_cfg_hw.bin` are read from your SDK checkout at build time and placed in the package; no SDK files are in this tree | Apache-2.0 | <https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK> |
 
 ## Trademarks

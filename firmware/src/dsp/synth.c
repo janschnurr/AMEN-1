@@ -40,8 +40,98 @@ static track_t trk[NPART] FE_POOL;
 #include "../felucca/dsp.c"
 #include "../felucca/eng_analog.c"
 #include "../felucca/eng_wheel.c"
+#include "../felucca/fm6_patches.h"        /* tools/gen_amen_fm6.py: the patches and the core's tables */
+#include "../felucca/fm6_core.c"           /* msfa ported (Apache-2.0): the 6-operator FM core */
 
-static const engine_t *const SYN_ENG[SYN_NENG] = {&ENG_ANALOG, &ENG_WHEEL};
+/* FM: AMEN-1's engine around the FM core (Felucca's eng_fm6.c is the model, cut down): the flavor's
+ * patch, its operator envelopes the voice's amplitude (they end it: ownenv). E0 the patch, E1 the
+ * feedback (+-), E2 the brightness (the modulators' level, 64 = the patch's), E3 the carriers'
+ * detune (cents apart), E4 the patch's own LFO (vibrato / tremolo depth, 0 off) */
+static fm6_note_t fm_note[NVOICE] FE_POOL;
+static uint8_t fm_p[FP_SIZE] FE_POOL;       /* the patch playing */
+static int16_t fm_patch_now = -1;
+static fm6_lfo_t fm_lfo FE_POOL;
+static void fm_patch(void)
+{
+    int k = clamp(trk[0].p[SP_E0], 0, FM_NPATCH - 1);
+    if (k == fm_patch_now)
+        return;
+    {
+        uint32_t i;
+        for (i = 0; i < FP_SIZE; i++)
+            fm_p[i] = FM_PATCH[k][i];
+    }
+    fm6_lfo_reset(&fm_lfo, fm_p);
+    fm_patch_now = (int16_t)k;
+}
+static fm6_note_t *fm_note_of(track_t *t, voice_t *v) { (void)t; return &fm_note[v - trk[0].v]; }
+static void fm_note_on(track_t *t, voice_t *v)
+{
+    fm6_note_t *n = fm_note_of(t, v);
+    fm_patch();
+    fm6_note_init(n, fm_p, v->note + (fm_p[FP_TRNSP] - 24), v->vel, !n->live || !v->active || v->stage == 0);
+    fm6_lfo_key(&fm_lfo);
+}
+static int fm_done(track_t *t, voice_t *v)
+{
+    fm6_note_t *n = fm_note_of(t, v);
+    if (!n->live)
+        return 1;
+    if (fm6_note_done(n, fm_p, fm_p[FP_ALG] & 31u)) {
+        n->live = 0;
+        return 1;
+    }
+    return 0;
+}
+static int32_t fm_lfo_v, fm_lfo_d;
+static void fm_block(track_t *t)
+{
+    (void)t;
+    fm_patch();
+    fm_lfo_v = fm6_lfo_sample(&fm_lfo);
+    fm_lfo_d = mulq15(fm6_lfo_delay(&fm_lfo) >> 9, trk[0].p[SP_E4] * 258) << 9;
+}
+static void fm_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const vmod_t *m)
+{
+    fm6_note_t *n = fm_note_of(t, v);
+    const int16_t *p = t->p;
+    int32_t bus[FM6_N], dt[6], lf, fb, lvl, a, da, k;
+    uint32_t i, car, alg;
+    if (!n->live || len != FM6_N)
+        return;
+    if (!v->gate && n->down)
+        fm6_note_key(n, fm_p, 0);
+    alg = fm_p[FP_ALG] & 31u;
+    car = fm6_carriers(alg);
+    for (i = 0, k = 0; i < 6u; i++) {                  /* E3: the carriers spread apart */
+        dt[i] = 0;
+        if ((car >> i) & 1u)
+            dt[i] = ((k++ & 1) ? 1 : -1) * p[SP_E3] * 1100;
+    }
+    lf = fm6_note_logfreq(m->pitch16 + (fm_p[FP_TRNSP] - 24) * 16, m->fine);
+    fb = clamp(fm_p[FP_FB] + (p[SP_E1] - 64) / 16 + ((m->shape - (64 << 8)) >> 11), 0, 7);
+    lvl = clamp(p[SP_E2] - 64, -64, 63) * 24 + clamp(m->cutoff >> 8, -150, 150) * 16;
+    if (!fm6_note_compute(n, fm_p, bus, fm_lfo_v, fm_lfo_d, lf, alg, fb, dt, lvl << 16))
+        return;
+    a = mulq15(m->amp0, VOICE_FS);
+    da = (mulq15(m->amp1, VOICE_FS) - a) >> FM6_LG_N;
+    for (i = 0; i < FM6_N; i++) {
+        int32_t x = bus[i] - n->dc;
+        n->dc += x >> 10;                              /* ~7 Hz high-pass: FM leaves sidebands at 0 Hz */
+        a += da;
+        out[i] += (int32_t)(((int64_t)x * a) >> 26);
+    }
+}
+static const engine_t ENG_FMX = {
+    .name = "FM",
+    .note_on = fm_note_on,
+    .render = fm_render,
+    .block = fm_block,
+    .ownenv = 1,
+    .done = fm_done,
+};
+
+static const engine_t *const SYN_ENG[SYN_NENG] = {&ENG_ANALOG, &ENG_WHEEL, &ENG_FMX};
 
 static struct {
     uint8_t eng;
@@ -285,9 +375,23 @@ static int block(void)
         int32_t env, pitch;
         if (!v->active)
             continue;
-        env = env_tick(v, atk_step, dec_k, rel_k);
-        m.envq15 = env;
-        m.amp1 = mulq15(env, v->vel * 258);
+        if (e->ownenv) {                               /* FM: the operators' envelopes shape the note (velocity
+                                                        * too); the ADSR on top only shortens it (SUS 127, REL
+                                                        * long: the patch as it is) */
+            if (e->done(T, v)) {
+                v->active = v->gate = 0;
+                v->stage = 0;
+                v->env = v->env_out = 0;
+                continue;
+            }
+            env = env_tick(v, atk_step, dec_k, rel_k);
+            m.envq15 = 0;
+            m.amp1 = env;
+        } else {
+            env = env_tick(v, atk_step, dec_k, rel_k);
+            m.envq15 = env;
+            m.amp1 = mulq15(env, v->vel * 258);
+        }
         if (p[SP_LDEST] == 2)
             m.amp1 = mulq15(m.amp1, 32767 - ((lfo + p[SP_LDEPTH] * 258) >> 1));
         m.amp0 = v->env_out;

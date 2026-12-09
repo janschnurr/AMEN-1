@@ -12,6 +12,8 @@ maps the same origins to files.
 | [Felucca](https://github.com/hugelton/Felucca) | Leo Kuroshita (@kurogedelic), Hügelton Instruments | GPL-3.0-only | Through X0X: the hardware layer, USB (MIDI, audio), update loader, flash storage, web installer, package tools |
 | [Felucca-Engines](https://github.com/hugelton/Felucca-Engines) (commit 9a304aa) | Leo Kuroshita (@kurogedelic), Hügelton Instruments | MIT | AMEN-1's SYNTH engines ANALOG and WHEEL, their DSP helpers and table generator (`firmware/src/felucca/`, licence in `firmware/src/felucca/LICENSE`; WHEEL's state marked for the pool) |
 | [Felucca](https://github.com/hugelton/Felucca) `voice.c` (commit a099e11) | Leo Kuroshita (@kurogedelic), Hügelton Instruments | GPL-3.0-only | The SYNTH part's voice handling, envelope and per-block modulation, cut down (`firmware/src/dsp/synth.c`) |
+| msfa by Google Inc. and Pascal Gauthier, from [Dexed](https://github.com/asb2m10/dexed), as ported to integer C in [Felucca](https://github.com/hugelton/Felucca) `fm6_core.c` | Google Inc., Pascal Gauthier; port by Leo Kuroshita (@kurogedelic), Hügelton Instruments | Apache-2.0 | The SYNTH part's FM engine core (`firmware/src/felucca/fm6_core.c`, licence in `firmware/src/felucca/LICENSE-Apache-2.0-msfa.txt`; its bus marked for the pool) |
+| [Felucca](https://github.com/hugelton/Felucca) `tools/gen_fm6_patches.py`, `tools/gen_tables.py` | Leo Kuroshita (@kurogedelic), Hügelton Instruments | GPL-3.0-only | The FM core's precomputed tables and the patches TINE EP (RHODES), GLASS BELL (BELL) and ROUND BASS (FM), in `tools/gen_amen_fm6.py`; WURLI and HOUSE PIANO are AMEN-1's own |
 
 ## Sound engines and DSP (through X0X)
 

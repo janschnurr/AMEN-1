@@ -29,7 +29,7 @@ key 16 up
 key 19 up
 wait 2500
 expect synv 0
-# KEYS ORGAN (WHEEL)
+# KEYS RHODES (FM)
 turn PRESET -1
 expect sinst 1
 key 12 down
@@ -54,3 +54,61 @@ wavstop
 # ACID: the 303 again
 turn ALGO 2
 expect sflav 3
+# FM: RHODES, WURLI, ORGAN (WHEEL), HOUSE PIANO, then BELL on LEAD; they ring out by themselves
+turn PRESET 1
+expect sinst 1
+expect sflav 0
+wav synth_keys.wav
+key 12 down
+key 16 down
+key 19 down
+key 23 down
+wait 900
+expect synv 4
+key 12 up
+key 16 up
+key 19 up
+key 23 up
+wait 900
+turn ALGO 1
+expect sflav 1
+key 12 down
+key 16 down
+key 19 down
+wait 700
+key 12 up
+key 16 up
+key 19 up
+wait 900
+turn ALGO 1
+key 12 down
+key 16 down
+key 19 down
+wait 700
+key 12 up
+key 16 up
+key 19 up
+wait 400
+turn ALGO 2
+expect sflav 4
+key 12 down
+key 16 down
+key 19 down
+wait 400
+key 12 up
+key 16 up
+key 19 up
+wait 900
+turn PRESET 2
+expect sinst 3
+expect sflav 0
+key 19 down
+wait 200
+key 19 up
+key 23 down
+wait 200
+key 23 up
+wait 2500
+wavstop
+wait 5000
+expect synv 0
