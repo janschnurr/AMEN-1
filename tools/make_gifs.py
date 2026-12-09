@@ -48,21 +48,23 @@ GIFS = {
     # turning a voice's sound: its picture follows the knobs
     "edit": BEAT + ["tap PLAY", "tap EDIT", rec(400), knob("K2", 40, 22), rec(300), knob("K1", -24, 16), rec(300),
                     knob("K4", 30, 16), rec(500)],
-    # PRESETS: the kits, then the synths, a page turn each time it rests
-    "presets": BEAT + ["tap PLAY", rec(300)] + sum(([ "turn PRESET 1 1", rec(560)] for _ in range(8)), []),
+    # PRESETS: the kits, then synths from each group, a page turn each time it rests; then ALGORITHM through
+    # RHODES' presets to an empty USER place
+    "presets": BEAT + ["tap PLAY", rec(300)] + sum(([f"turn PRESET {d} 1", rec(560)] for d in (1, 1, 1, 1, 1, 1, 4)), [])
+               + sum(([ "turn ALGO 1 1", rec(700)] for _ in range(3)), []),
     # MUTE: the voices as LED meters, one muted
     "mute": BEAT + ["tap PLAY", "tap SEQ", "tap SEQ", rec(700), "tapkey b1", rec(1000), "tapkey b1", rec(500)],
     # a synth played: KEYS, the scene answers every key
-    "synth": ["wait 300", "turn PRESET 6 1", "wait 400",
+    "synth": ["wait 300", "turn PRESET 10 1", "wait 400",
               "key 5 down", "key 9 down", "key 12 down", rec(800), "key 5 up", "key 9 up", "key 12 up",
               "key 3 down", "key 7 down", "key 10 down", rec(800), "key 3 up", "key 7 up", "key 10 up",
               "key 0 down", "key 4 down", "key 7 down", "key 11 down", rec(1100), "key 0 up", "key 4 up", "key 7 up",
               "key 11 up", rec(500)],
     # ENV: the envelope as a hill, a light riding it, the knobs reshaping it
-    "env": ["wait 300", "turn PRESET 7 1", "wait 400", "tap ENV", rec(300), "key 12 down", rec(900),
+    "env": ["wait 300", "turn PRESET 15 1", "wait 400", "tap ENV", rec(300), "key 12 down", rec(900),
             knob("K1", -30, 14), "key 12 up", rec(1200), "key 14 down", rec(700), "key 14 up", rec(900)],
     # ARP: the held notes as steps, the playing one lit
-    "arp": ["wait 300", "turn PRESET 6 1", "wait 400", "tap ARP", rec(200), knob("K1", 1, 4),
+    "arp": ["wait 300", "turn PRESET 10 1", "wait 400", "tap ARP", rec(200), knob("K1", 1, 4),
             "key 7 down", "key 11 down", "key 14 down", "key 19 down", rec(2200), "key 7 up", "key 11 up",
             "key 14 up", "key 19 up", rec(300)],
     # SEL: the ring of notes turning to the key

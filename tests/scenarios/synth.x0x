@@ -1,4 +1,5 @@
-# M3: SYNTH plays the SYNTH part (Felucca's engines): PRESETS the instrument, ALGORITHM the flavor,
+# M3: SYNTH plays the SYNTH part (Felucca's engines): PRESETS the instrument (every synth in one row),
+# ALGORITHM its preset,
 # every key its own voice; ACID is still X0X's 303. A WAV of each to listen to.
 wait 300
 turn PRESET 5
@@ -17,9 +18,9 @@ key 9 up
 key 5 up
 wait 600
 # PAD WARM: a chord, three voices
-turn PRESET 2
+turn PRESET 10
 wait 350
-expect sinst 2
+expect sinst 10
 key 12 down
 key 16 down
 key 19 down
@@ -32,9 +33,9 @@ key 19 up
 wait 2500
 expect synv 0
 # KEYS RHODES (FM)
-turn PRESET -1
+turn PRESET -5
 wait 350
-expect sinst 1
+expect sinst 5
 key 12 down
 key 16 down
 key 19 down
@@ -43,9 +44,10 @@ key 12 up
 key 16 up
 key 19 up
 wait 600
-# BASS REESE, its macros on the knobs
-turn PRESET -1
+# BASS REESE WIDE, its macros on the knobs
+turn PRESET -4
 wait 350
+expect sinst 1
 turn ALGO 1
 expect sflav 1
 key 5 down
@@ -56,12 +58,14 @@ key 5 up
 wait 600
 wavstop
 # ACID: the 303 again
-turn ALGO 2
-expect sflav 3
-# FM: RHODES, WURLI, ORGAN (WHEEL), HOUSE PIANO, then BELL on LEAD; they ring out by themselves
-turn PRESET 1
+turn PRESET 2
 wait 350
-expect sinst 1
+expect sinst 3
+expect sflav 0
+# FM: RHODES, WURLI, ORGAN (WHEEL), HOUSE PIANO, then BELL on LEAD; they ring out by themselves
+turn PRESET 2
+wait 350
+expect sinst 5
 expect sflav 0
 wav synth_keys.wav
 key 12 down
@@ -75,8 +79,9 @@ key 16 up
 key 19 up
 key 23 up
 wait 900
-turn ALGO 1
-expect sflav 1
+turn PRESET 1
+wait 350
+expect sinst 6
 key 12 down
 key 16 down
 key 19 down
@@ -85,7 +90,8 @@ key 12 up
 key 16 up
 key 19 up
 wait 900
-turn ALGO 1
+turn PRESET 1
+wait 350
 key 12 down
 key 16 down
 key 19 down
@@ -94,19 +100,20 @@ key 12 up
 key 16 up
 key 19 up
 wait 400
-turn ALGO 2
-expect sflav 4
-key 12 down
-key 16 down
-key 19 down
-wait 400
-key 12 up
-key 16 up
-key 19 up
-wait 900
 turn PRESET 2
 wait 350
-expect sinst 3
+expect sinst 9
+key 12 down
+key 16 down
+key 19 down
+wait 400
+key 12 up
+key 16 up
+key 19 up
+wait 900
+turn PRESET 5
+wait 350
+expect sinst 14
 expect sflav 0
 key 19 down
 wait 200

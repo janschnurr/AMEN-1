@@ -3,8 +3,9 @@
 wait 300
 turn PRESET 5
 wait 350
-turn PRESET 1
+turn PRESET 5
 wait 350
+expect sinst 5
 expect sflav 0
 # SEL: D# MINOR, LOCK
 tap SEL

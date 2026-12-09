@@ -15,7 +15,7 @@ same code in your browser, with sound.
 ## Contents
 
 1. Install and go back
-2. The idea: instruments and flavors
+2. The idea: instruments and presets
 3. Controls
 4. Drums
 5. Synths
@@ -32,8 +32,8 @@ same code in your browser, with sound.
 1. Press **black key 1** (kick), then **white keys 1, 7 and 11**.
 2. Press **black key 2** (snare), then **white keys 5 and 13**.
 3. Press **black key 4** (closed hat), then **white keys 3, 9 and 15**.
-4. Press **PLAY**. Turn **ALGORITHM** to hear the kit's flavors, **PRESETS** for another kit.
-5. Turn **PRESETS** past the kits to **KEYS** and play the keys over your beat.
+4. Press **PLAY**. Turn **ALGORITHM** to hear the kit's presets, **PRESETS** for another kit.
+5. Turn **PRESETS** past the kits and the basses to **RHODES** and play the keys over your beat.
 
 ---
 
@@ -53,24 +53,32 @@ the way back is in [FIRST-FLASH.md](https://github.com/janschnurr/AMEN-1/blob/ma
 
 ---
 
-## 2. The idea: instruments and flavors
+## 2. The idea: instruments and presets
 
 The three encoders at the top left:
 
 | Encoder | Does |
 |---|---|
-| **PRESETS** | the instrument, in one row: the kits **808 · 909 · 707 · 606 · SP-12**, then the synths **BASS · KEYS · PAD · LEAD**. While you turn, the top line points (a row of dots); the instrument changes when the knob rests, so turning past the kits to a synth leaves the beat's kit alone. |
-| **ALGORITHM** | the instrument's flavor (lists in sections 4 and 5) |
+| **PRESETS** | the instrument, in one row: the kits **808 · 909 · 707 · 606 · SP-12**, then every synth, group by group: **BASS** (SUB, REESE …), **KEYS** (RHODES, WURLI …), **PAD**, **LEAD**. An instrument is anything with its own moving picture. While you turn, the top line shows the group, the instrument and a dot for each in its group; the instrument changes when the knob rests, so turning past the kits to a synth leaves the beat's kit alone. |
+| **ALGORITHM** | the instrument's preset: its factory presets (lists in sections 4 and 5), then **USER 1–4**, your own |
 | **SELECT** | picks what the page holds: the drum voice (without playing it), the FX slot, the GLO row |
 
 There is no mode switch: a kit makes the keys pads and steps (DRUM), a synth makes them a keyboard
-(SYNTH). The beat keeps playing with the last kit whatever you pick. A flavor is a finished sound to
-start from. Turn through the flavors until one fits, then shape it with the four knobs.
+(SYNTH). The beat keeps playing with the last kit whatever you pick. A preset is a finished sound to
+start from. Turn through the presets until one fits, then shape it with the four knobs.
+
+**Your own presets (USER 1–4).** After its factory presets, every instrument has four places of your
+own. Turn ALGORITHM onto one: an empty place shows dimmed (USER 1: EMPTY) and leaves the sound as it is.
+Turn the knobs until you like it and press **SAVE**: the sound goes into that place (the cassette is
+labelled with it, say 808 USER 1) and the project is saved too. Next time you turn onto USER 1, the
+sound comes back. Factory presets never change; your places stay through a new project and FACTORY
+RESET. For a kit a place holds every voice's sound (but not the pans and sends), for a synth every
+knob of every page. Like every save, it waits until the beat is stopped.
 
 ![Turning PRESETS through the instruments: a row of dots points while you turn, and the page turns when the knob rests.](img/amen-presets.gif "PRESETS")
 
 The top line of the screen always shows where you are: a coloured tab (pink DRUM for a kit,
-lilac SYNTH for a synth), the instrument and its flavor, the tempo, a mint play sign while it plays and a red
+lilac BASS, KEYS, PAD or LEAD for a synth), the instrument and its preset (a USER one in the tab's colour), the tempo, a mint play sign while it plays and a red
 dot while it records. A small gray dot means there are unsaved changes.
 
 The four knobs always have the same colours: **KNOB 1 pink, KNOB 2 lilac, KNOB 3 mint, KNOB 4
@@ -115,12 +123,12 @@ Each black key is one voice, grouped the way your hand finds them:
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Voice | Kick | Snare | Clap | Closed hat | Open hat | Low tom | Mid tom | High tom | Rim | Cymbal (808, 606) / Crash (909, 707, SP-12) | Cowbell (808, 606) / Ride (909, 707, SP-12) |
 
-### Instruments and flavors
+### Instruments and presets
 
-Turn **PRESETS** for the instrument and **ALGORITHM** for its flavor. A flavor is a finished kit
-sound to start from; the knobs shape it from there.
+Turn **PRESETS** for the instrument and **ALGORITHM** for its preset. A preset is a finished kit
+sound to start from; the knobs shape it from there. After the factory presets come USER 1–4.
 
-| Instrument | Flavors | Character |
+| Instrument | Factory presets | Character |
 |---|---|---|
 | **808** | CLASSIC · BOOM BAP · DNB · HOUSE · LOFI | the long boom, hand claps, cowbell |
 | **909** | CLASSIC · HOUSE · DNB · GARAGE | punch, a snappy snare, bright sampled hats |
@@ -129,9 +137,10 @@ sound to start from; the knobs shape it from there.
 | **SP-12** | BOOM BAP · DUSTY · LOFI | 12-bit grit on every voice, a fat snare |
 
 All five are synthesized: the 808 and 606 on the 808 engine, the 909, 707 and SP-12 on the 909
-engine. The SP-12's grit is each voice's CRUSH stage. A new flavor sets every sound knob of the
-kit, but keeps your pans and sends. Your own tweaks are saved with the project, until you choose
-another flavor.
+engine. The SP-12's grit is each voice's drive set to **SP12**: a 12-bit converter at 26 kHz with a
+soft clip, the sound of the late-80s samplers (its LOFI preset uses the coarser CRUSH). A new preset
+sets every sound knob of the kit, but keeps your pans and sends. Your own tweaks are saved with the
+project, until you choose another preset; to keep them for good, save them to a USER place.
 
 The kits are modelled on the machines, not sampled from them (only the 909's hats and cymbals
 are samples, from the open-source ER-99).
@@ -194,7 +203,7 @@ are the voices that play. Press SEQ to go back to the steps.
 ### Changing the kit
 
 Turn PRESETS to change the drum instrument. The beat moves over voice by voice, with its mutes,
-so your groove keeps playing on the new kit. Instrument and flavor are saved with the project.
+so your groove keeps playing on the new kit. Instrument and preset are saved with the project.
 
 ---
 
@@ -202,29 +211,45 @@ so your groove keeps playing on the new kit. Instrument and flavor are saved wit
 
 ![KEYS RHODES played: a tine over every key strikes, the chord name appears (Fmaj7), the small keyboard lights the held keys.](img/amen-synth.gif "Playing KEYS")
 
-Every flavor has its own moving picture: the RHODES opened up with a tine over each key, the bells
+Every synth instrument has its own moving picture: the RHODES opened up with a tine over each key, the bells
 on their rail, the organ's drawbars and Leslie, the REESE's two drifting saws, and so on. The parts
 a knob changes are drawn in that knob's colour, and while you turn a knob its part lights up and the
 rest steps back. On RHODES, WURLI and HOUSE PNO each key strikes its own tine, reed or string; on
 BELL each note name rings its own tube.
 
 Turn PRESETS past the kits to a synth. All 27 keys play the instrument, every key its own voice (up to
-six at once). PRESETS picks the instrument, ALGORITHM its flavor:
+six at once). PRESETS picks the instrument (the top line's tab says its group), ALGORITHM its preset:
+three factory presets each, then USER 1–4.
 
-| Instrument | Flavors | Engine |
-|---|---|---|
-| BASS | SUB · REESE · 808 BASS · ACID · FM | ANALOG; ACID is X0X's 303; FM |
-| KEYS | RHODES · WURLI · ORGAN · HOUSE ORG · HOUSE PNO | FM; the organs on WHEEL (tonewheel organ) |
-| PAD | WARM · AIR · STRINGS · FM PAD | FM PAD on FM, the others ANALOG |
-| LEAD | BELL · PLUCK · SOFT LEAD · MARIMBA · NYLON | BELL, MARIMBA and NYLON on FM, the others ANALOG |
+| Group | Instrument | Factory presets | Engine |
+|---|---|---|---|
+| BASS | SUB | DEEP · PUNCH · GLIDE | ANALOG |
+| | REESE | CLASSIC · WIDE · GROWL | ANALOG |
+| | 808 BASS | LONG · SHORT · DIRTY | ANALOG |
+| | ACID | CLASSIC · SQUELCH · DEEP | X0X's 303 |
+| | FM | CLASSIC · SOFT · HARD | FM |
+| KEYS | RHODES | CLASSIC · SOFT · DIRTY | FM |
+| | WURLI | CLASSIC · MELLOW · BARK | FM |
+| | ORGAN | FULL · JAZZ · ROCK | WHEEL (tonewheel organ) |
+| | HOUSE ORG | CLASSIC · STAB · BRIGHT | WHEEL |
+| | HOUSE PNO | CLASSIC · BRIGHT · MELLOW | FM |
+| PAD | WARM | CLASSIC · DARK · SLOW | ANALOG |
+| | AIR | CLASSIC · BRIGHT · SOFT | ANALOG |
+| | STRINGS | CLASSIC · WIDE · STACC | ANALOG |
+| | FM PAD | CLASSIC · GLASS · WARM | FM |
+| LEAD | BELL | CLASSIC · SOFT · CHIME | FM |
+| | PLUCK | CLASSIC · SHORT · SQUARE | ANALOG |
+| | SOFT LEAD | CLASSIC · BRIGHT · VIBRATO | ANALOG |
+| | MARIMBA | CLASSIC · SOFT · HARD | FM |
+| | NYLON | CLASSIC · SOFT · BRIGHT | FM |
 
 The basses and SOFT LEAD play one note at a time: hold a key and press another to glide into it.
 OCT− and OCT+ move the keyboard by octaves; the lowest key plays F1 at octave 0. The beat keeps
 playing while you jam.
 
-**Knobs.** On the play page the four knobs are the flavor's macros: the four things that change it
+**Knobs.** On the play page the four knobs are the instrument's macros: the four things that change it
 most (for example DETUNE, CUTOFF, RESO and GLIDE on REESE; BRIGHT, FEEDBK, RELEASE and VIBRATO on the
-FM keys). EDIT has four more of the flavor's own and SEND (how much goes to delay and space). ENV is
+FM keys). EDIT has four more of the instrument's own and SEND (how much goes to delay and space). ENV is
 the envelope (ATTACK, DECAY, SUSTAIN, RELEASE), LFO the wobble (RATE, DEPTH, TARGET: pitch, cutoff,
 volume or shape) and VOICES (POLY or MONO). The FM sounds bring their own envelopes: ENV can only
 make them shorter.
@@ -240,8 +265,9 @@ ring of twelve notes to the key and lights the scale.
 ACID keeps the 303's knobs (CUTOFF, RESO, ENV MOD, DECAY; EDIT: ACCENT, DRIVE,
 SLIDE, SEND).
 
-**Saved.** The instrument, the flavor and every knob as you left it are saved with the settings
-(autosave) and come back after power-off. A new flavor starts from its own sound again.
+**Saved.** The instrument, the preset and every knob as you left it are saved with the settings
+(autosave) and come back after power-off. A new preset starts from its own sound again; to keep a
+sound for good, SAVE it to a USER place.
 
 ![SEL: the ring of twelve notes turns to the key, the scale's notes light up.](img/amen-scale.gif "Key and scale")
 
@@ -344,7 +370,8 @@ nothing happens by accident. GLO again goes back.
 
 AMEN-1 keeps **one project**: the beat, the sound, the tempo and the settings. It saves by itself
 when the beat is stopped and nothing has been touched for four seconds (AUTOSAVED). SAVE saves at
-once, and a cassette labelled with your instrument winds its tape across the screen.
+once, and a cassette labelled with your instrument winds its tape across the screen. On a USER
+preset, SAVE also stores the sound there (section 2).
 
 ![SAVE: a cassette labelled 808 rises, its reels turn, the tape winds over, and it drops away.](img/amen-save.gif "Saving")
 
@@ -383,7 +410,7 @@ to install.
   clock and start/stop.
 - **Notes in** (USB and the TRS MIDI IN jack): the drums on their channel (default 10: General
   MIDI drum notes, 36 kick, 38 snare, 39 clap, 42 closed hat, 46 open hat …), the synth on its
-  channel (default 2). The synth plays the flavor that is chosen, chords included; on ACID,
+  channel (default 2). The synth plays the instrument that is chosen, chords included; on ACID,
   overlapping notes glide and velocity 100 or more plays an accent.
 - **Notes out** (GLO > NOTES OUT): the beat's steps and what you play on the keys go out on the
   same channels, so you can record them as MIDI in Ableton.

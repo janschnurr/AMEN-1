@@ -103,3 +103,66 @@ static const sinstrument_t SINST[NSINST] = {
          {SP_E2, SP_E1, SP_DEC, SP_E3}, {SP_REL, SP_SUS, SP_E4, SP_LDEPTH}},
     }},
 };
+
+/* ---- each synth instrument's factory presets (ALGORITHM), in PRESETS' order (BASS, KEYS, PAD, LEAD) ----
+ * The first is the instrument as above; the other two change a few of its parameters (SP_* indices, raw values
+ * as in p[]). ACID's change X0X's 303 (T_303 voice 0: 0 CUTOFF 1 RESO 2 ENVMOD 3 DECAY 4 ACCENT 8 DRIVE),
+ * its first the 303's own defaults. Set by reading the engines: tuned with the user's feedback. */
+typedef struct {
+    const char *name;                  /* <= 7 characters */
+    uint8_t n;
+    uint8_t i[5];
+    int8_t v[5];
+} svar_t;
+typedef struct {
+    const char *base;                  /* the first preset's name */
+    svar_t var[2];
+} spreset_t;
+#define NSFAC 3                        /* factory presets per synth instrument */
+#define NSYN 19                        /* synth instruments: every flavor above, one row */
+#define ACID_N 6
+static const uint8_t ACID_P[ACID_N] = {0, 1, 2, 3, 4, 8};
+static const spreset_t SPRE[NSYN] = {
+    /* BASS */
+    {"DEEP", {{"PUNCH", 5, {SP_E6, SP_E4, SP_DEC, SP_SUS, SP_FENV}, {55, 70, 35, 80, 20}},
+              {"GLIDE", 2, {SP_GLIDE, SP_REL}, {80, 40}}}},                                   /* SUB */
+    {"CLASSIC", {{"WIDE", 3, {SP_E1, SP_LDEPTH, SP_LRATE}, {50, 45, 20}},
+                 {"GROWL", 4, {SP_E6, SP_E5, SP_E4, SP_FENV}, {90, 60, 70, 30}}}},           /* REESE */
+    {"LONG", {{"SHORT", 2, {SP_DEC, SP_REL}, {40, 25}},
+              {"DIRTY", 2, {SP_E6, SP_E4}, {110, 100}}}},                                    /* 808 BASS */
+    {"CLASSIC", {{"SQUELCH", 4, {1, 2, 0, 4}, {110, 110, 50, 100}},
+                 {"DEEP", 4, {0, 1, 3, 8}, {34, 70, 100, 30}}}},                             /* ACID: 303 pots */
+    {"CLASSIC", {{"SOFT", 2, {SP_E2, SP_E1}, {40, 40}},
+                 {"HARD", 2, {SP_E2, SP_E1}, {95, 90}}}},                                    /* FM */
+    /* KEYS */
+    {"CLASSIC", {{"SOFT", 3, {SP_E2, SP_E1, SP_E4}, {44, 52, 15}},
+                 {"DIRTY", 3, {SP_E2, SP_E1, SP_E4}, {90, 84, 35}}}},                        /* RHODES */
+    {"CLASSIC", {{"MELLOW", 2, {SP_E2, SP_E1}, {48, 54}},
+                 {"BARK", 2, {SP_E2, SP_E1}, {96, 88}}}},                                    /* WURLI */
+    {"FULL", {{"JAZZ", 4, {SP_E0, SP_E4, SP_E6, SP_E7}, {3, 3, 10, 1}},
+              {"ROCK", 3, {SP_E0, SP_E6, SP_E7}, {6, 80, 2}}}},                              /* ORGAN */
+    {"CLASSIC", {{"STAB", 3, {SP_DEC, SP_SUS, SP_REL}, {25, 20, 10}},
+                 {"BRIGHT", 3, {SP_E3, SP_E5, SP_E6}, {6, 80, 50}}}},                        /* HOUSE ORG */
+    {"CLASSIC", {{"BRIGHT", 2, {SP_E2, SP_E1}, {100, 72}},
+                 {"MELLOW", 2, {SP_E2, SP_REL}, {44, 50}}}},                                 /* HOUSE PNO */
+    /* PAD */
+    {"CLASSIC", {{"DARK", 2, {SP_E4, SP_E1}, {35, 14}},
+                 {"SLOW", 3, {SP_ATK, SP_REL, SP_LDEPTH}, {115, 120, 25}}}},                 /* WARM */
+    {"CLASSIC", {{"BRIGHT", 2, {SP_E4, SP_E3}, {110, 50}},
+                 {"SOFT", 3, {SP_E4, SP_E3, SP_ATK}, {60, 15, 100}}}},                       /* AIR */
+    {"CLASSIC", {{"WIDE", 2, {SP_E1, SP_LDEPTH}, {45, 20}},
+                 {"STACC", 4, {SP_ATK, SP_DEC, SP_SUS, SP_REL}, {10, 50, 40, 30}}}},         /* STRINGS */
+    {"CLASSIC", {{"GLASS", 2, {SP_E2, SP_E3}, {95, 14}},
+                 {"WARM", 2, {SP_E2, SP_E1}, {40, 50}}}},                                    /* FM PAD */
+    /* LEAD */
+    {"CLASSIC", {{"SOFT", 1, {SP_E2}, {44}},
+                 {"CHIME", 2, {SP_E2, SP_E3}, {100, 18}}}},                                  /* BELL */
+    {"CLASSIC", {{"SHORT", 2, {SP_DEC, SP_REL}, {35, 30}},
+                 {"SQUARE", 3, {SP_E0, SP_E5, SP_FENV}, {1, 20, 40}}}},                      /* PLUCK */
+    {"CLASSIC", {{"BRIGHT", 2, {SP_E4, SP_E6}, {100, 40}},
+                 {"VIBRATO", 2, {SP_LDEPTH, SP_LRATE}, {30, 70}}}},                          /* SOFT LEAD */
+    {"CLASSIC", {{"SOFT", 1, {SP_E2}, {44}},
+                 {"HARD", 2, {SP_E2, SP_E1}, {96, 80}}}},                                    /* MARIMBA */
+    {"CLASSIC", {{"SOFT", 1, {SP_E2}, {44}},
+                 {"BRIGHT", 1, {SP_E2}, {96}}}},                                             /* NYLON */
+};

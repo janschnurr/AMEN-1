@@ -45,13 +45,15 @@ An OP-1-like instrument in pocket size: pick DRUM or SYNTH, pick an instrument a
 
 | Encoder | Chooses | Values |
 |---|---|---|
-| **PRESETS** | Instrument, one row | 808 · 909 · 707 · 606 · SP-12 · BASS · KEYS · PAD · LEAD (changes when the knob rests, so passing the kits leaves the beat's kit alone) |
-| **ALGORITHM** | Flavor | A ready start point of the instrument (lists below) |
+| **PRESETS** | Instrument, one row | 808 · 909 · 707 · 606 · SP-12, then every synth instrument (SUB … NYLON, grouped BASS · KEYS · PAD · LEAD; the header shows the group). An instrument is anything with its own scene. Changes when the knob rests, so passing the kits leaves the beat's kit alone |
+| **ALGORITHM** | Preset | The instrument's factory presets (the kits' flavors; 3 per synth), then USER 1–4 |
 | **SELECT** | What the page holds | DRUM pages: the voice · FX: the slot · GLO: the row |
 
 There is no mode switch (decided 2026-12-09): a kit makes the keys pads and steps, a synth makes them a keyboard; DRUM and SYNTH are just the two kinds of instrument.
 
-A flavor is a finished sound to start from. You turn through flavors until one fits, then tweak with the 4 knobs. No generators.
+A preset is a finished sound to start from. You turn through presets until one fits, then tweak with the 4 knobs. No generators.
+
+**USER presets (decided 2026-12-09):** 4 per instrument after its factory presets. SAVE on one stores the sound (a kit: every voice's pots except pan and sends; a synth: every SYNTH parameter, ACID the 303's pots) in two flash objects of their own (OBJ_UDRUM, OBJ_USYN at 0xA0000, where X0X's first sample slot was), apart from the project, so a new project or FACTORY RESET keeps them. Factory presets stay fixed; nothing is stored without SAVE.
 
 ### 5.2 Buttons
 
@@ -80,7 +82,7 @@ A flavor is a finished sound to start from. You turn through flavors until one f
 | DRUM home | LEVEL | PAN | SEND | TEMPO |
 | DRUM edit | TUNE | DECAY | TONE | CHARACTER (snappy / noise / drive, per voice) |
 | DRUM seq / mute | SWING (50–75 %) | — | — | TEMPO |
-| SYNTH play | Macro 1 | Macro 2 | Macro 3 | Macro 4 (per flavor, e.g. REESE: DETUNE · CUTOFF · RESO · GLIDE) |
+| SYNTH play | Macro 1 | Macro 2 | Macro 3 | Macro 4 (per instrument, e.g. REESE: DETUNE · CUTOFF · RESO · GLIDE) |
 | SYNTH edit | 4 more sound parameters per engine (incl. SEND) | | | |
 | ENV | ATTACK | DECAY | SUSTAIN | RELEASE |
 | LFO | RATE | DEPTH | TARGET | SHAPE |
@@ -92,7 +94,7 @@ Knob 4 is TEMPO on every DRUM page, so tempo is always in the same place.
 
 ## 6. DRUM mode
 
-**Instruments and flavors** (synthesized, so tunable and light on RAM; final list trimmed by ear in M2). Every instrument is a voicing of one of X0X's two drum engines (808 and 606 on the 808 engine; 909, 707 and SP-12 on the 909 engine, the SP-12 through each voice's CRUSH stage), so a kit costs no RAM or CPU. Tables: `firmware/src/app/amen_kits.h`:
+**Instruments and their factory presets** (synthesized, so tunable and light on RAM; final list trimmed by ear in M2). Every instrument is a voicing of one of X0X's two drum engines (808 and 606 on the 808 engine; 909, 707 and SP-12 on the 909 engine, the SP-12 through each voice's SP12 drive: a 12-bit converter at 26.04 kHz), so a kit costs no RAM or CPU. Tables: `firmware/src/app/amen_kits.h`:
 
 | Instrument | Flavors |
 |---|---|
@@ -116,14 +118,14 @@ Knob 4 is TEMPO on every DRUM page, so tempo is always in the same place.
 
 ## 7. SYNTH mode
 
-**Instruments and flavors** (on the X0X/Felucca engines):
+**Instruments** (on the X0X/Felucca engines; each its own scene, all in PRESETS' row, grouped; 3 factory presets each, `firmware/src/app/amen_synths.h` SPRE, then USER 1–4):
 
-| Instrument | Flavors |
+| Group | Instruments |
 |---|---|
 | BASS | SUB · REESE · 808 BASS · ACID (303) · FM |
-| KEYS | RHODES · WURLI · ORGAN (incl. house organ stabs) · HOUSE PIANO |
-| PAD | WARM · AIR · STRINGS |
-| LEAD | BELL · PLUCK · SOFT LEAD |
+| KEYS | RHODES · WURLI · ORGAN · HOUSE ORG · HOUSE PNO |
+| PAD | WARM · AIR · STRINGS · FM PAD |
+| LEAD | BELL · PLUCK · SOFT LEAD · MARIMBA · NYLON |
 
 **Engine plan (M3, decided 2026-12-09):** one poly synth part (6 voices) hosted on the second core in the slot of X0X's retired break player, its state in the pool (~60 KB free; the .data/.bss RAM is nearly full). It hosts Felucca's engines: ANALOG (MIT; SUB, REESE, 808 BASS, the pads, PLUCK, SOFT LEAD), FM6 (msfa port, Apache-2.0; RHODES, WURLI, HOUSE PIANO, BELL, FM bass) and WHEEL (MIT; ORGAN), with a voice allocator, ADSR, LFO and glide ported from Felucca's voice.c (GPL-3.0). ACID stays X0X's 303. Steps: (1) synth host + ANALOG, host test and CPU measurement; (2) FM6; (3) WHEEL; (4) SYNTH UI: instruments, flavors, macros, ENV/LFO/ARP/SEL pages, key & scale with LED hints, chord mode, arp, note/chord names; (5) scenes; (6) release 0.3.0.
 

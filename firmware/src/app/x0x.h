@@ -56,6 +56,10 @@ typedef struct {
     uint8_t warm_off;                    /* AMEN-1: GLO's WARM MASTER, 1 = switched off. Older projects: 0, on */
     uint8_t home_view;                   /* AMEN-1: unused since 1.2.0 (was GLO HOME VIEW); kept: append-only */
     uint8_t spk_off;                     /* AMEN-1: GLO's SPEAKER: 1 = OFF (silent unless something is in the jack) */
+    uint8_t pre[2];                      /* AMEN-1 1.4: DRUM's and SYNTH's preset on ALGORITHM (the factory ones, then
+                                          * USER 1-4), bit 7 set = saved. Older projects: 0, taken from amen / syn_sel */
+    uint8_t syn_inst;                    /* AMEN-1 1.4: the SYNTH instrument, its place in PRESETS' row of synths, bit 7
+                                          * set = saved. Older projects: 0, taken from syn_sel */
 } settings_t;
 
 /* the song and the motion lanes: one blob, split across OBJ_SONG and OBJ_MOTION */
@@ -76,6 +80,10 @@ extern project_t proj;
 void project_defaults(void);
 int project_load(void);                  /* 0 = loaded; else defaults are in place */
 int project_save(void);                  /* 0 = saved and verified; -7 = too much to fit (nothing written) */
+/* AMEN-1's USER presets: an object of len bytes (OBJ_UDRUM, OBJ_USYN) apart from the project; get copies n bytes at off
+ * (0 = read; -1 none saved: dst zeroed), put writes them there (the rest as it was, zeros the first time) */
+int project_user_get(uint32_t obj, uint32_t len, uint32_t off, void *dst, uint32_t n);
+int project_user_put(uint32_t obj, uint32_t len, uint32_t off, const void *src, uint32_t n);
 int project_save_settings(void);         /* the settings alone (proj.set as it is): 0 = saved */
 void project_apply_io(void);             /* the settings into the sequencer and the engine: MIDI, the output */
 void project_apply_cc(void);             /* CC OUT and MIX MIDI CH into the engine */

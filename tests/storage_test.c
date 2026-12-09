@@ -93,11 +93,13 @@ int main(void)
     nor[st_sector(OBJ_PROJECT0 + 2, 0) + 8] ^= 0x01;    /* both headers broken */
     nor[st_sector(OBJ_PROJECT0 + 2, 1) + 8] ^= 0x01;
     bad += check("both headers broken -> nothing", st_load(OBJ_PROJECT0 + 2, got, sizeof got) < 0);
-    {   /* X0X map: every object in a data region, none in the sample slots (0xA0000..0xDBFFF), no overlaps */
+    {   /* X0X map: every object in a data region, none in the sample slots (0xA0000..0xDBFFF) but AMEN-1's USER
+         * presets in the first slot's first 16 KiB (AMEN-1 plays no slots), no overlaps */
         uint32_t o, p, ok = 1;
         for (o = 0; o < OBJ_NOBJ; o++) {
             uint32_t a0 = st_sector(o, 0), a1 = st_sector(o, 1) + 4096;
             int in_data = (a0 >= 0x97000 && a1 <= 0xA0000) || (a0 >= 0xDC000 && a1 <= 0xE0000) ||
+                          ((o == OBJ_UDRUM || o == OBJ_USYN) && a0 >= 0xA0000 && a1 <= 0xA4000) ||
                           (a0 >= 0xFC000 && a1 <= 0xFF000);
             if (!in_data || a1 - a0 != 8192)
                 ok = 0;

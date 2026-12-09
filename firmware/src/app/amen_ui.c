@@ -126,11 +126,38 @@ static struct {
 } perf = {.test = PT_IDLE};
 
 static int kit(void) { return DINST[ui.inst[M_DRUM]].kit; }   /* the drum engine: 0 = 909, 1 = 808 */
-static int flav_num(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].nflav : SINST[ui.inst[M_SYNTH]].nflav; }
-static const char *inst_name(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].name : SINST[ui.inst[M_SYNTH]].name; }
-static const sflavor_t *sflav(void) { return &SINST[ui.inst[M_SYNTH]].flav[ui.flav[M_SYNTH]]; }
+/* the instruments (PRESETS): the kits, then every synth in one row (ui.inst[M_SYNTH] its place there, 0..NSYN-1,
+ * BASS's first); each has its presets (ALGORITHM, ui.flav): the factory ones, then NUSER of the user's */
+#define NUSER 4
+static const sflavor_t *syn_at(int n, int *grp)       /* the synth instrument at n of the row, and its group */
+{
+    int g;
+    for (g = 0; g < NSINST - 1 && n >= SINST[g].nflav; g++)
+        n -= SINST[g].nflav;
+    if (grp)
+        *grp = g;
+    return &SINST[g].flav[n < SINST[g].nflav ? n : 0];
+}
+_Static_assert(NSYN == 19, "SPRE: one entry per synth instrument (5 + 5 + 4 + 5)");
+static int pre_fac(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].nflav : NSFAC; }
+static int flav_num(int m) { return pre_fac(m) + NUSER; }
+static int pre_user(int m) { return ui.flav[m] >= pre_fac(m) ? ui.flav[m] - pre_fac(m) : -1; }   /* USER n-1, or -1 */
+static const sflavor_t *sflav(void) { return syn_at(ui.inst[M_SYNTH], 0); }
+static const char *inst_name(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].name : sflav()->name; }
+static const char *syn_group(void) { int g; syn_at(ui.inst[M_SYNTH], &g); return SINST[g].name; }
 static int syn_acid(void) { return sflav()->eng == SYN_ACID; }
-static const char *flav_name(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].flav[ui.flav[M_DRUM]].name : sflav()->name; }
+static const char *flav_name(int m)                   /* the preset's name */
+{
+    static char u[2][8];
+    int k = pre_user(m);
+    if (k >= 0) {
+        u[m][0] = 'U', u[m][1] = 'S', u[m][2] = 'E', u[m][3] = 'R', u[m][4] = ' ', u[m][5] = (char)('1' + k), u[m][6] = 0;
+        return u[m];
+    }
+    if (m == M_DRUM)
+        return DINST[ui.inst[M_DRUM]].flav[ui.flav[M_DRUM]].name;
+    return ui.flav[M_SYNTH] ? SPRE[ui.inst[M_SYNTH]].var[ui.flav[M_SYNTH] - 1].name : SPRE[ui.inst[M_SYNTH]].base;
+}
 static int kit_target(void) { return kit() ? T_808 : T_909; }
 static int veng(int role) { return ROLE_ENG[kit()][role]; }    /* a role's voice in the engine */
 static pattern_t *beat(void) { return &proj.pat[0]; }          /* one beat per project */
@@ -194,21 +221,36 @@ static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP
  * are read from it, and a 4 KB erase takes tens of ms) */
 static uint8_t save_wait;
 static uint32_t tape_t;                /* when SAVE wrote the project: the tape winds (draw_tape), 0 none */
+static char tape_lbl[24];              /* its label: the instrument (and the USER preset SAVE stored) */
+static uint8_t user_req;               /* SAVE pressed on a USER preset: stored with the next save */
+static int user_store(void);
+static int inst_pos(void);
+static const char *inst_name_at(int p);
 static uint8_t save_hold;              /* a backup over USB is reading the flash (backup.c): saves wait */
 static void save_project(void)
 {
-    int rc;
+    int rc, u = 0;
     if (seq.playing || seq.req_stop || save_hold) {
         save_wait = 1;
         say(save_hold ? "SAVES AFTER THE BACKUP" : "SAVES WHEN STOPPED", 0);
         return;
     }
     save_wait = 0;
+    put_s(tape_lbl, inst_name_at(inst_pos()));
+    if (user_req) {                                    /* SAVE on a USER preset: the sound into it as well */
+        user_req = 0;
+        if (user_store()) {
+            warn("USER PRESET NOT SAVED", 0);
+            return;
+        }
+        put_s(put_s(put_s(tape_lbl, inst_name_at(inst_pos())), " "), flav_name(ui.mode));
+        u = 1;
+    }
     rc = project_save();
     if (rc)
         warn(rc == -7 ? "MEMORY FULL: NOT SAVED" : "SAVE FAILED", 0);
     else {
-        say("SAVED", 0);
+        say(u ? "SAVED + USER PRESET" : "SAVED", 0);
         tape_t = plat_ms() | 1u;
     }
     if (!rc)
@@ -1296,7 +1338,9 @@ static void amen_apply(void)
     {
         int in = proj.set.amen & 7u, fl = proj.set.amen >> 3 & 7u;
         ui.inst[M_DRUM] = (uint8_t)(in < NDINST ? in : 0);
-        ui.flav[M_DRUM] = (uint8_t)(fl < DINST[ui.inst[M_DRUM]].nflav ? fl : 0);
+        if (proj.set.pre[0] & 0x80u)                   /* 1.4 on: the preset, USER ones too */
+            fl = proj.set.pre[0] & 0x7Fu;
+        ui.flav[M_DRUM] = (uint8_t)(fl < flav_num(M_DRUM) ? fl : 0);
     }
     for (p = 0; p < NPARTS; p++) {
         seq.ppat[p] = 0;
@@ -1320,16 +1364,17 @@ static void amen_apply(void)
 /* PRESETS: one row of instruments, the kits then the synths (no mode switch: the instrument's kind is
  * the mode). Turning only points; the instrument changes when the knob has rested INST_REST_MS, so
  * turning past the kits to a synth does not change the beat's kit on the way */
-#define NINST (NDINST + NSINST)
+#define NINST (NDINST + NSYN)
 #define INST_REST_MS 300u
 static int8_t inst_pend = -1;          /* where PRESETS points while it turns, -1 at rest */
 static uint32_t inst_pend_t;
 static int inst_pos(void) { return ui.mode == M_DRUM ? ui.inst[M_DRUM] : NDINST + ui.inst[M_SYNTH]; }
-static const char *inst_name_at(int p) { return p < NDINST ? DINST[p].name : SINST[p - NDINST].name; }
+static const char *inst_name_at(int p) { return p < NDINST ? DINST[p].name : syn_at(p - NDINST, 0)->name; }
 static void say_mode_inst(void);
 static void drum_inst(int to);
 static void mode_set(int m);
 static void synth_flavor_apply(void);
+static void synth_preset_apply(void);
 static void arp_send(void);
 static void synth_store(void);
 static void inst_apply(void)
@@ -1347,7 +1392,7 @@ static void inst_apply(void)
         if (p - NDINST != ui.inst[M_SYNTH]) {
             ui.inst[M_SYNTH] = (uint8_t)(p - NDINST);
             ui.flav[M_SYNTH] = 0;
-            synth_flavor_apply();
+            synth_preset_apply();
             arp_send();
             synth_store();
             mark_dirty();
@@ -1356,25 +1401,37 @@ static void inst_apply(void)
     say_mode_inst();
 }
 
+static int user_used(int m, int k);
 static void say_mode_inst(void)
 {
-    char t[24];
-    put_s(put_s(put_s(t, inst_name(ui.mode)), " "), flav_name(ui.mode));
+    char t[28];
+    char *e = put_s(put_s(put_s(t, inst_name(ui.mode)), " "), flav_name(ui.mode));
+    if (pre_user(ui.mode) >= 0 && !user_used(ui.mode, pre_user(ui.mode)))
+        put_s(e, ": EMPTY");
     say(t, 0);
 }
 
 /* the drum instrument: the beat moves over to the new machine, voice by voice (its roles), with its
  * accents and mutes, so a groove stays when the kit changes */
 /* the flavor: the engine's defaults with the flavor's pots moved; the mix (pan, sends) stays */
-static void flavor_apply(void)
+static uint32_t keep_mask(int t, int v)               /* a voice's pots a preset leaves: its place in the mix */
 {
     static const char *const keep[] = {"Pan", "Rev", "Dly", 0};
-    const kpot_t *k = DINST[ui.inst[M_DRUM]].flav[ui.flav[M_DRUM]].pots;
+    uint32_t kept = 0;
+    while (find_param(t, v, keep, &kept) >= 0)
+        ;
+    return kept;
+}
+
+static void flavor_apply(void)
+{
+    const kpot_t *k;
     int t = kit_target(), v, i;
+    if (pre_user(M_DRUM) >= 0)
+        return;                                        /* a USER preset: user_load's */
+    k = DINST[ui.inst[M_DRUM]].flav[ui.flav[M_DRUM]].pots;
     for (v = 0; v < NDRUM; v++) {
-        uint32_t kept = 0;
-        while (find_param(t, v, keep, &kept) >= 0)
-            ;
+        uint32_t kept = keep_mask(t, v);
         for (i = 0; i < engine_nparams(t, v) && i < 32; i++)
             if (!(kept >> i & 1u))
                 pset(t, v, i, engine_param(t, v, i)->def);
@@ -1390,14 +1447,106 @@ static void flavor_apply(void)
 
 static void amen_store(void)
 {
-    proj.set.amen = (uint8_t)((proj.set.amen & 0xC0u) | ui.inst[M_DRUM] | ui.flav[M_DRUM] << 3);
+    int f = pre_user(M_DRUM) >= 0 ? 0 : ui.flav[M_DRUM];   /* amen keeps a factory one (older firmware reads it) */
+    proj.set.amen = (uint8_t)((proj.set.amen & 0xC0u) | ui.inst[M_DRUM] | f << 3);
+    proj.set.pre[0] = (uint8_t)(0x80u | ui.flav[M_DRUM]);
+}
+
+/* ---- the USER presets: NUSER per instrument, in two objects of their own (project_user_get / put), so a
+ * new project or FACTORY RESET leaves them. Which are saved is kept in RAM (16 bytes); the sounds are not */
+#define UD_SLOT (NDRUM * NPARAMS_MAX)                  /* a kit's: every pot of its 11 voices */
+#define UD_LEN (4u + NDINST * NUSER * UD_SLOT)
+#define US_SLOT SP_NUM                                 /* a synth's: its parameters (ACID's: the 303's pots) */
+#define US_LEN (12u + NSYN * NUSER * US_SLOT)
+_Static_assert(UD_LEN + 4u <= PLAT_STORE_MAX && NPARAMS_MAX <= US_SLOT && NSYN * NUSER <= 96, "USER presets fit");
+static uint32_t ud_used;                               /* bit kit * NUSER + k */
+static uint8_t us_used[12];                            /* bit synth * NUSER + k */
+static int user_bit(int m, int k) { return (m == M_DRUM ? ui.inst[M_DRUM] : ui.inst[M_SYNTH]) * NUSER + k; }
+static int user_used(int m, int k)
+{
+    int b = user_bit(m, k);
+    return m == M_DRUM ? (int)(ud_used >> b & 1u) : us_used[b >> 3] >> (b & 7) & 1;
+}
+static void user_scan(void)
+{
+    uint8_t b[4];
+    project_user_get(OBJ_UDRUM, UD_LEN, 0, b, 4);
+    ud_used = (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
+    project_user_get(OBJ_USYN, US_LEN, 0, us_used, sizeof us_used);
+}
+
+/* the USER preset ALGORITHM is on: its sound, when one is saved (an empty one leaves the sound as it is) */
+static void user_load(void)
+{
+    int m = ui.mode, k = pre_user(m), i, v;
+    uint8_t b[UD_SLOT];
+    if (k < 0 || !user_used(m, k))
+        return;
+    if (m == M_DRUM) {
+        int t = kit_target();
+        if (project_user_get(OBJ_UDRUM, UD_LEN, 4u + (uint32_t)user_bit(m, k) * UD_SLOT, b, UD_SLOT))
+            return;
+        for (v = 0; v < NDRUM; v++) {
+            uint32_t kept = keep_mask(t, v);
+            for (i = 0; i < engine_nparams(t, v) && i < NPARAMS_MAX; i++)
+                if (!(kept >> i & 1u))
+                    pset(t, v, i, b[v * NPARAMS_MAX + i]);
+        }
+        return;
+    }
+    if (project_user_get(OBJ_USYN, US_LEN, 12u + (uint32_t)user_bit(m, k) * US_SLOT, b, US_SLOT))
+        return;
+    if (syn_acid()) {
+        for (i = 0; i < engine_nparams(T_303, 0) && i < NPARAMS_MAX; i++)
+            pset(T_303, 0, i, b[i]);
+        return;
+    }
+    synth_flavor_apply();
+    for (i = 0; i < SP_NUM; i++) {
+        const sparam_t *sp = sparam(sflav()->eng, i);
+        int x = (int8_t)b[i];
+        if (x < sp->lo || x > sp->hi)
+            continue;
+        ui.syn[i] = (int16_t)x;
+        engine_syn_set(i, x);
+    }
+}
+
+/* SAVE on a USER preset: the sound as it is now, into it; 0 = stored */
+static int user_store(void)
+{
+    int m = ui.mode, k = pre_user(m), i, v, bit, rc;
+    uint8_t b[UD_SLOT];
+    if (k < 0)
+        return -1;
+    bit = user_bit(m, k);
+    if (m == M_DRUM) {
+        int t = kit_target();
+        for (v = 0; v < NDRUM; v++)
+            for (i = 0; i < NPARAMS_MAX; i++)
+                b[v * NPARAMS_MAX + i] = proj.sound.v[t][v][i];
+        if ((rc = project_user_put(OBJ_UDRUM, UD_LEN, 4u + (uint32_t)bit * UD_SLOT, b, UD_SLOT)) != 0)
+            return rc;
+        ud_used |= 1u << bit;
+        b[0] = (uint8_t)ud_used, b[1] = (uint8_t)(ud_used >> 8), b[2] = (uint8_t)(ud_used >> 16), b[3] = (uint8_t)(ud_used >> 24);
+        return project_user_put(OBJ_UDRUM, UD_LEN, 0, b, 4);
+    }
+    for (i = 0; i < US_SLOT; i++)
+        b[i] = syn_acid() ? (i < NPARAMS_MAX ? proj.sound.v[T_303][0][i] : 0) : (uint8_t)(int8_t)ui.syn[i];
+    if ((rc = project_user_put(OBJ_USYN, US_LEN, 12u + (uint32_t)bit * US_SLOT, b, US_SLOT)) != 0)
+        return rc;
+    us_used[bit >> 3] |= (uint8_t)(1u << (bit & 7));
+    return project_user_put(OBJ_USYN, US_LEN, 0, us_used, sizeof us_used);
 }
 
 static void drum_flavor(int f)
 {
     ui.flav[M_DRUM] = (uint8_t)f;
     amen_store();
-    flavor_apply();
+    if (pre_user(M_DRUM) >= 0)
+        user_load();
+    else
+        flavor_apply();
     mark_dirty();
 }
 
@@ -1455,8 +1604,12 @@ _Static_assert(sizeof proj.set.syn == SP_NUM, "settings_t.syn holds every SYNTH 
 /* the SYNTH choice and its sound as played, into the settings (saved with them) */
 static void synth_store(void)
 {
-    int i;
-    proj.set.syn_sel = (uint8_t)(0x80u | ui.inst[M_SYNTH] | ui.flav[M_SYNTH] << 3);
+    int i, g, n = ui.inst[M_SYNTH];
+    for (g = 0; g < NSINST - 1 && n >= SINST[g].nflav; g++)   /* syn_sel as before 1.4: group and flavor */
+        n -= SINST[g].nflav;
+    proj.set.syn_sel = (uint8_t)(0x80u | g | n << 3);
+    proj.set.syn_inst = (uint8_t)(0x80u | ui.inst[M_SYNTH]);
+    proj.set.pre[1] = (uint8_t)(0x80u | ui.flav[M_SYNTH]);
     for (i = 0; i < SP_NUM; i++)
         proj.set.syn[i] = (int8_t)ui.syn[i];
 }
@@ -1475,14 +1628,50 @@ static void synth_flavor_apply(void)
     }
 }
 
+/* ALGORITHM's preset on the synth: a factory one (the instrument, then a few of its parameters changed),
+ * or a USER one */
+static void synth_preset_apply(void)
+{
+    int f = ui.flav[M_SYNTH], j;
+    const svar_t *var;
+    if (pre_user(M_SYNTH) >= 0) {
+        user_load();
+        return;
+    }
+    var = f ? &SPRE[ui.inst[M_SYNTH]].var[f - 1] : 0;
+    if (syn_acid()) {
+        synth_release();
+        for (j = 0; j < ACID_N; j++)
+            pset(T_303, 0, ACID_P[j], engine_param(T_303, 0, ACID_P[j])->def);
+        for (j = 0; var && j < var->n; j++)
+            pset(T_303, 0, var->i[j], var->v[j]);
+        return;
+    }
+    synth_flavor_apply();
+    for (j = 0; var && j < var->n; j++) {
+        const sparam_t *sp = sparam(sflav()->eng, var->i[j]);
+        int x = var->v[j] < sp->lo ? sp->lo : var->v[j] > sp->hi ? sp->hi : var->v[j];
+        ui.syn[var->i[j]] = (int16_t)x;
+        engine_syn_set(var->i[j], x);
+    }
+}
+
 static void arp_send(void) { engine_arp(arp_on() ? proj.set.harm[4] : 0, (proj.set.harm[5] ^ 3) | key_vel() << 3); }
 
 /* the saved SYNTH choice and sound (proj.set.syn_sel, syn[]), or BASS SUB as it comes */
 static void synth_restore(void)
 {
-    int in = proj.set.syn_sel & 7u, fl = proj.set.syn_sel >> 3 & 7u, i;
-    ui.inst[M_SYNTH] = (uint8_t)(in < NSINST ? in : 0);
-    ui.flav[M_SYNTH] = (uint8_t)(fl < SINST[ui.inst[M_SYNTH]].nflav ? fl : 0);
+    int in = proj.set.syn_sel & 7u, fl = proj.set.syn_sel >> 3 & 7u, n = 0, pr = 0, i;
+    if (proj.set.syn_inst & 0x80u) {                   /* 1.4 on: the place in the row and the preset */
+        n = proj.set.syn_inst & 0x7F;
+        pr = proj.set.pre[1] & 0x80u ? proj.set.pre[1] & 0x7F : 0;
+    } else if (in < NSINST) {                          /* before: the group and its flavor, the factory sound */
+        for (i = 0; i < (int)in; i++)
+            n += SINST[i].nflav;
+        n += fl < SINST[in].nflav ? fl : 0;
+    }
+    ui.inst[M_SYNTH] = (uint8_t)(n < NSYN ? n : 0);
+    ui.flav[M_SYNTH] = (uint8_t)(pr < flav_num(M_SYNTH) ? pr : 0);
     synth_flavor_apply();
     arp_send();
     if (!(proj.set.syn_sel & 0x80u) || syn_acid())
@@ -1992,7 +2181,10 @@ static void button_press(int b)
         else
             page_set(P_GLO);
         break;
-    case B_SAVE: save_project(); break;
+    case B_SAVE:
+        user_req = pre_user(ui.mode) >= 0;
+        save_project();
+        break;
     case B_OCTDN:
     case B_OCTUP:
         if (ui.mode == M_SYNTH) {
@@ -2059,11 +2251,12 @@ static void input(void)
         int n = ui.flav[ui.mode] + (e > 0 ? 1 : -1);
         n = n < 0 ? 0 : n >= flav_num(ui.mode) ? flav_num(ui.mode) - 1 : n;
         if (n != ui.flav[ui.mode]) {
+            user_req = 0;
             if (ui.mode == M_DRUM)
                 drum_flavor(n);
             else {
                 ui.flav[M_SYNTH] = (uint8_t)n;
-                synth_flavor_apply();
+                synth_preset_apply();
                 arp_send();
                 synth_store();
                 mark_dirty();
@@ -2602,7 +2795,7 @@ static void syn_info(void)                            /* the info layer: note or
         box(4, 4, tw(&FONT_M, t) + 12, 28, ui.note || ui.keys ? C_SYNTH : dim(C_SYNTH, 6));
         cv_text(10, vc(&FONT_M, 4, 28), &FONT_M, t, C_ONFILL);
     } else
-        cv_text(6, 6, &FONT_XS, flav_name(M_SYNTH), C_GRAY);
+        cv_text(6, 6, &FONT_XS, inst_name(M_SYNTH), C_GRAY);
     put_i(put_s(t, "OCT "), ui.oct);
     text_r(234, 6, &FONT_XS, t, ui.oct ? C_HI : C_DIM);
 }
@@ -4499,20 +4692,32 @@ static void draw_header(void)
     }
     ui.msg_until = 0;
     if (inst_pend >= 0) {                              /* PRESETS turning: where it points, in a row of dots */
-        int pm = inst_pend < NDINST ? M_DRUM : M_SYNTH, i;
+        /* the group (DRUM, or the synth's BASS KEYS PAD LEAD), the instrument, and a dot for each in the group */
+        int pm = inst_pend < NDINST ? M_DRUM : M_SYNTH, i, g = 0, at = inst_pend, n = NDINST;
         uint16_t pc = pm == M_SYNTH ? C_SYNTH : C_DRUM;
-        w = tw(&FONT_T, MODE_N[pm]) + 8;
+        const char *gn = MODE_N[M_DRUM];
+        if (pm == M_SYNTH) {
+            syn_at(inst_pend - NDINST, &g);
+            gn = SINST[g].name;
+            n = SINST[g].nflav;
+            for (at = inst_pend - NDINST, i = 0; i < g; i++)
+                at -= SINST[i].nflav;
+        }
+        w = tw(&FONT_T, gn) + 8;
         box(0, 2, w, 15, pc);
-        cv_text(4, vc(&FONT_T, 2, 15), &FONT_T, MODE_N[pm], C_ONFILL);
+        cv_text(4, vc(&FONT_T, 2, 15), &FONT_T, gn, C_ONFILL);
         x = cv_text(w + 5, vc(&FONT_B, 1, 17), &FONT_B, inst_name_at(inst_pend), C_INK) + 8;
-        for (i = 0; i < NINST; i++)
-            dot(x + i * 7 + (i >= NDINST ? 4 : 0), 10, i == inst_pend ? 2 : 1, i == inst_pend ? pc : C_LINE);
+        for (i = 0; i < n; i++)
+            dot(x + i * 7, 10, i == at ? 2 : 1, i == at ? pc : C_LINE);
     } else {
-        w = tw(&FONT_T, MODE_N[ui.mode]) + 8;
+        const char *gn = ui.mode == M_SYNTH ? syn_group() : MODE_N[M_DRUM];
+        int k = pre_user(ui.mode);
+        w = tw(&FONT_T, gn) + 8;
         box(0, 2, w, 15, mode_col());
-        cv_text(4, vc(&FONT_T, 2, 15), &FONT_T, MODE_N[ui.mode], C_ONFILL);
+        cv_text(4, vc(&FONT_T, 2, 15), &FONT_T, gn, C_ONFILL);
         x = cv_text(w + 5, vc(&FONT_B, 1, 17), &FONT_B, inst_name(ui.mode), C_INK) + 5;
-        cv_text(x, vc(&FONT_XS, 1, 17), &FONT_XS, flav_name(ui.mode), C_GRAY);
+        cv_text(x, vc(&FONT_XS, 1, 17), &FONT_XS, flav_name(ui.mode),
+                k >= 0 && !user_used(ui.mode, k) ? C_DIM : k >= 0 ? mode_col() : C_GRAY);   /* USER: its colour, dim when empty */
     }
     {   /* following an external clock, the measured tempo wanders a little from clock to clock: the
          * display averages it over about a second, and moves only when that is half a BPM away */
@@ -4570,7 +4775,7 @@ static void draw_tape(uint32_t el)
     rbox(x, y, 132, 76, 8, C_LINE);
     rframe(x, y, 132, 76, 8, C_DIM);
     rbox(x + 8, y + 6, 116, 16, 3, C_KNOB(0));
-    text_c(120, vc(&FONT_XS, y + 6, 16), &FONT_XS, inst_name_at(inst_pos()), C_ONFILL);  /* its label */
+    text_c(120, vc(&FONT_XS, y + 6, 16), &FONT_XS, tape_lbl, C_ONFILL);  /* its label */
     rbox(x + 16, y + 27, 100, 36, 7, C_BG);
     rl = 15.0f - 7.0f * u;                             /* the tape leaves the left reel ... */
     rr = 8.0f + 7.0f * u;                              /* ... for the right one */
@@ -4649,7 +4854,7 @@ static void knob_tag(char *t)
         if (ui.mode == M_DRUM)
             put_s(put_s(put_s(t, ROLE_N[kit()][ui.voice]), "  "), ui.page == P_HOME ? "MIX" : "SOUND");
         else
-            put_s(put_s(put_s(t, flav_name(M_SYNTH)), "  "), ui.page == P_HOME ? "MACROS" : "SOUND");
+            put_s(put_s(put_s(t, inst_name(M_SYNTH)), "  "), ui.page == P_HOME ? "MACROS" : "SOUND");
         break;
     case P_SEQ: put_s(t, "BEAT"); break;
     case P_MUTE: put_s(t, "BEAT  MUTE"); break;
@@ -4854,6 +5059,7 @@ void ui_init(void)
     palette_set(0);
     for (i = 0; i < 4; i++)
         blit_hash[i] = 0;
+    user_scan();
     amen_apply();
     synth_restore();
 }

@@ -2,6 +2,21 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.4.0 – unreleased
+
+- **Every sound is its own instrument.** PRESETS now turns through all 24 instruments in one row:
+  the five kits, then every synth (SUB, REESE, 808 BASS, ACID, FM, RHODES, WURLI … NYLON). The top
+  line's tab shows the group (DRUM, BASS, KEYS, PAD, LEAD).
+- **Presets per instrument.** ALGORITHM turns through the instrument's factory presets (the kits'
+  flavors as before; three per synth, for example RHODES CLASSIC, SOFT, DIRTY) and then **USER 1–4**.
+- **Your own presets:** turn onto a USER place, shape the sound, press SAVE: it is kept there (and
+  survives a new project or FACTORY RESET). Factory presets never change.
+- **Boom bap drums retuned:** the 808 BOOM BAP kick shorter and rounder, the hats quieter and
+  dusted; the SP-12's BOOM BAP and DUSTY on a new drive type, **SP12** (a 12-bit converter at
+  26 kHz with a soft clip, as the late-80s samplers had), instead of the coarse CRUSH that cut the
+  hats short. SP12 is a DIST choice on every voice of both drum engines.
+- Older projects load as they were (the synth they had, its first preset).
+
 ## 1.3.1 – unreleased
 
 - **New start animation:** an old sampler records a drum break, chops it into four slices and plays

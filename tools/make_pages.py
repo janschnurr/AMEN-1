@@ -111,11 +111,11 @@ footer p { margin: 0 0 8px; }
 </section>
 
 <h2>An instrument, not a menu</h2>
-<p class="sub">Every button does what its label says. Turn PRESETS for an instrument, ALGORITHM for its flavor, and the four
+<p class="sub">Every button does what its label says. Turn PRESETS for an instrument, ALGORITHM for its preset, and the four
   knobs, always pink, lilac, mint and peach, shape it. Every sound and effect has its own moving picture of what the knobs do.</p>
 <div class="grid">
   <figure><img class="screen" src="manual/img/amen-beat.gif" width="240" height="240" loading="lazy" alt="A beat on the 808: the machine's panel plays along, then the step grid."><figcaption>
-    <h3><i style="background:var(--pink)"></i>Five drum machines</h3><p>808, 909, 707, 606 and SP-12, synthesized and tunable, each with flavors from boom bap to DnB. One 16-step beat with swing, mute and live recording.</p></figcaption></figure>
+    <h3><i style="background:var(--pink)"></i>Five drum machines</h3><p>808, 909, 707, 606 and SP-12, synthesized and tunable, each with presets from boom bap to DnB, plus four of your own. One 16-step beat with swing, mute and live recording.</p></figcaption></figure>
   <figure><img class="screen" src="manual/img/amen-synth.gif" width="240" height="240" loading="lazy" alt="KEYS RHODES played: tines strike over the keys, the chord name Fmaj7 appears."><figcaption>
     <h3><i style="background:var(--lav)"></i>Four synths</h3><p>BASS, KEYS, PAD and LEAD: reese and 808 bass, Rhodes and Wurli, warm pads, bells and plucks. The screen names every note and chord.</p></figcaption></figure>
   <figure><img class="screen" src="manual/img/amen-env.gif" width="240" height="240" loading="lazy" alt="The envelope drawn as a hill in the knobs' colours, a light riding it."><figcaption>

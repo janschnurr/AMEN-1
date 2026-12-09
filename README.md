@@ -21,9 +21,10 @@
 AMEN-1 turns the FM-1 into a pocket box for starting ideas, then finishing them in Ableton. It is an
 instrument, not a DAW: every button does what its label says, and there are no menus to dig through.
 
-- **PRESETS** picks the instrument: the kits **808 · 909 · 707 · 606 · SP-12**, then the synths
-  **BASS · KEYS · PAD · LEAD**.
-- **ALGORITHM** picks its flavor, a finished sound to start from.
+- **PRESETS** picks the instrument: the kits **808 · 909 · 707 · 606 · SP-12**, then every synth
+  (SUB, REESE, RHODES, ORGAN, WARM, BELL … grouped BASS · KEYS · PAD · LEAD).
+- **ALGORITHM** picks its preset, a finished sound to start from, or one of your own four
+  (USER 1–4: SAVE keeps the sound there).
 - **The four knobs** shape it. They are always pink, lilac, mint and peach, and every value on
   screen is drawn in the colour of the knob that changes it.
 
@@ -67,7 +68,7 @@ On Linux or Windows with WSL; [docs/DEV.md](docs/DEV.md) has the setup.
 ./build.sh                 # the firmware: build/x0x.fwsc
 tests/run_tests.sh         # every host test, including the whole app in the simulator
 tools/make_gifs.py         # the manual's animations, recorded from the simulator
-tools/release.sh 1.3.1     # a release: package, tests and the website in build/pages
+tools/release.sh 1.4.0     # a release: package, tests and the website in build/pages
 ```
 
 ## Licence and credits

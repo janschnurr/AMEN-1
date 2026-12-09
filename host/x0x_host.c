@@ -193,7 +193,8 @@ void plat_midi_out(uint32_t pkt)
 /* flash: one buffer per object and the one before (storage.c's A/B copies), kept across a simulated
  * reboot; "tearsave N": the next save stops after N more object writes (a power cut mid-save) */
 static uint8_t store[OBJ_NOBJ][PLAT_STORE_MAX], store_prev[OBJ_NOBJ][PLAT_STORE_MAX];
-static int store_len[OBJ_NOBJ] = {-1, -1, -1, -1, -1, -1, -1}, store_prev_len[OBJ_NOBJ] = {-1, -1, -1, -1, -1, -1, -1};
+static int store_len[OBJ_NOBJ] = {-1, -1, -1, -1, -1, -1, -1, -1, -1}, store_prev_len[OBJ_NOBJ] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
+_Static_assert(OBJ_NOBJ == 9, "store_len: one -1 per object");
 static uint32_t store_writes;
 static int store_tear = -1;                          /* object writes left before the cut; -1 none */
 int plat_store_load(uint32_t obj, void *dst, uint32_t max)
@@ -1310,7 +1311,11 @@ int main(int argc, char **argv)
             }
             for (o = 0; o < OBJ_NOBJ; o++) {
                 int32_t n = store_len[o];
-                if (ld ? fread(&n, 4, 1, f) != 1 || fread(store[o], 1, PLAT_STORE_MAX, f) != PLAT_STORE_MAX
+                if (ld && o >= OBJ_UDRUM && fread(&n, 4, 1, f) != 1) {   /* an image from before the USER presets */
+                    store_len[o] = -1;
+                    continue;
+                }
+                if (ld ? (o < OBJ_UDRUM && fread(&n, 4, 1, f) != 1) || fread(store[o], 1, PLAT_STORE_MAX, f) != PLAT_STORE_MAX
                        : fwrite(&n, 4, 1, f) != 1 || fwrite(store[o], 1, PLAT_STORE_MAX, f) != PLAT_STORE_MAX) {
                     fprintf(stderr, "%s: %s is short\n", cmd, a);
                     return 1;

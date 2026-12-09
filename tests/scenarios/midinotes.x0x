@@ -5,9 +5,9 @@ turn PRESET 5
 wait 350
 expect mode 1
 # PAD WARM: a three-note chord from the computer, three voices
-turn PRESET 2
+turn PRESET 10
 wait 350
-expect sinst 2
+expect sinst 10
 midi 91 3C 64
 midi 91 3F 64
 midi 91 43 64

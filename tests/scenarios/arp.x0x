@@ -3,10 +3,10 @@
 wait 300
 turn PRESET 5
 wait 350
-turn PRESET 3
+turn PRESET 15
 wait 350
-turn ALGO 1
-expect sflav 1
+expect sinst 15
+expect sflav 0
 tap ARP
 expect knob2 3
 turn K1 1

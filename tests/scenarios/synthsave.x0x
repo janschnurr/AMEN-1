@@ -1,4 +1,4 @@
-# M3: the SYNTH instrument, flavor and the sound as turned are saved with the settings (autosave) and
+# M3: the SYNTH instrument, preset and the sound as turned are saved with the settings (autosave) and
 # come back after a power cycle; settings saved by a firmware before them load as BASS SUB.
 wait 300
 turn PRESET 5
@@ -10,14 +10,27 @@ turn ALGO 1
 expect sinst 1
 expect sflav 1
 turn K1 10
-expect knob1 80
+expect knob1 60
 wait 9000
 reboot
 turn PRESET 6
 wait 350
 expect sinst 1
 expect sflav 1
-expect knob1 80
+expect knob1 60
+# 1.4: USER 1 (after the three factory presets), empty, keeps the sound turned past (GROWL: DETUNE as REESE has it, 22);
+# SAVE stores it there, and GROWL in between does not lose it
+turn ALGO 2
+expect sflav 3
+turn K1 5
+expect knob1 27
+tap SAVE
+wait 100
+turn ALGO -1
+expect sflav 2
+expect knob1 22
+turn ALGO 1
+expect knob1 27
 # the settings as the firmware before wrote them (30 bytes and its zero padding: no syn_sel yet; cut to
 # the 30 here, the padding would hold this save's byte)
 settrunc 34

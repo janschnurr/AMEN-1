@@ -57,6 +57,10 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
         return 0xDE000u + copy * ST_SECTOR;
     if (obj == OBJ_SONG)
         return 0x9D000u + copy * ST_SECTOR;
+    if (obj == OBJ_UDRUM)                                /* AMEN-1: the USER presets, where X0X's first */
+        return 0xA0000u + copy * ST_SECTOR;              /* sample slot was (AMEN-1 plays no slots) */
+    if (obj == OBJ_USYN)
+        return 0xA2000u + copy * ST_SECTOR;
     return 0x97000u + (obj - OBJ_SOUND) * 2u * ST_SECTOR + copy * ST_SECTOR;   /* SOUND, PAT0, PAT1 */
 }
 

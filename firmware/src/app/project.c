@@ -114,6 +114,33 @@ static int save_buf(uint32_t obj, uint32_t n)
     return rc;
 }
 
+/* the USER presets (x0x.h): read straight from the store, through io_buf, so they take no RAM */
+int project_user_get(uint32_t obj, uint32_t len, uint32_t off, void *dst, uint32_t n)
+{
+    int got = plat_store_load(obj, io_buf, sizeof io_buf);
+    uint32_t i, ok = got >= 0 && (uint32_t)got == len + 4u && get32(io_buf) == PROJ_FORMAT && off + n <= len;
+    for (i = 0; i < n; i++)
+        ((uint8_t *)dst)[i] = ok ? io_buf[4u + off + i] : 0;
+    return ok ? 0 : -1;
+}
+
+int project_user_put(uint32_t obj, uint32_t len, uint32_t off, const void *src, uint32_t n)
+{
+    int got;
+    uint32_t i;
+    if (len + 4u > sizeof io_buf || off + n > len)
+        return -1;
+    got = plat_store_load(obj, io_buf, sizeof io_buf);
+    if (got < 0 || (uint32_t)got != len + 4u || get32(io_buf) != PROJ_FORMAT)
+        for (i = 0; i < len; i++)                      /* none yet (or another layout): an empty one */
+            io_buf[4u + i] = 0;
+    put32(io_buf, PROJ_FORMAT);
+    for (i = 0; i < n; i++)
+        io_buf[4u + off + i] = ((const uint8_t *)src)[i];
+    stored_known[obj] = 0;                             /* the object, not the project: always written */
+    return save_buf(obj, len + 4u);
+}
+
 static int load_obj(uint32_t obj, void *dst, uint32_t len)
 {
     int n = plat_store_load(obj, io_buf, sizeof io_buf);

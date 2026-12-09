@@ -1,4 +1,5 @@
-# M2: PRESETS turns through the drum instruments, ALGORITHM through each one's flavors. A flavor
+# M2: PRESETS turns through the drum instruments, ALGORITHM through each one's presets (its flavors, then
+# USER 1-4). A flavor
 # sets the engine's sound pots (defaults plus its own), keeps the pans, and both are saved.
 wait 300
 expect inst 0
@@ -16,9 +17,9 @@ expect sound1.0.2 56
 expect sound1.0.1 30
 expect sound1.0.6 2
 expect sound1.0.9 54
-# past the last flavor it stays on the last (808 has five)
+# past the flavors to the USER presets (808: five, then USER 1-4 at 5..8); empty ones leave the sound as it is
 turn ALGO 9
-expect flav 4
+expect flav 8
 expect sound1.0.6 6
 # back to CLASSIC: the defaults again
 turn ALGO -9
@@ -57,3 +58,28 @@ expect inst 3
 expect flav 1
 expect kit 1
 expect sound1.0.6 6
+# 1.4: a USER preset. SAVE on it stores the kit's sound; a factory preset in between, and back: it returns,
+# and after a power cycle too (606: CLASSIC, LOFI, then USER 1 at 2)
+turn ALGO 1
+expect flav 2
+param 1 0 0 33
+tap SAVE
+wait 100
+expect sound1.0.0 33
+turn ALGO -1
+expect flav 1
+expect sound1.0.0 58
+turn ALGO 1
+expect flav 2
+expect sound1.0.0 33
+turn ALGO 1
+expect flav 3
+expect sound1.0.0 33
+turn ALGO -1
+reboot
+expect inst 3
+expect flav 2
+expect sound1.0.0 33
+turn ALGO -1
+turn ALGO 1
+expect sound1.0.0 33

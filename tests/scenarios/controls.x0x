@@ -1,5 +1,5 @@
-# The three encoders without a mode: PRESETS one row of instruments (808 909 707 606 SP-12, then BASS
-# KEYS PAD LEAD) that changes when the knob rests; ALGORITHM the flavor; SELECT what the page holds
+# The three encoders without a mode: PRESETS one row of instruments (808 909 707 606 SP-12, then every
+# synth: SUB REESE ..) that changes when the knob rests; ALGORITHM the preset; SELECT what the page holds
 # (the voice, the FX slot, the GLO row).
 wait 300
 expect inst 0
