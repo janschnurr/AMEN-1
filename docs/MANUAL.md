@@ -173,7 +173,7 @@ BPM). The first HOME from another page only takes you home.
 
 ### Mute
 
-![MUTE: the same grid, each voice a chip that is lit while it plays and dark when muted.](img/amen-drum-mute.png "Mute")
+![MUTE: every voice an LED meter, lit as it plays; the muted one dark with a peach line.](img/amen-drum-mute.png "Mute")
 
 Press SEQ again for the MUTE page. Each black key now mutes or unmutes its voice; the lit keys
 are the voices that play. Press SEQ to go back to the steps.
@@ -220,7 +220,9 @@ Each of these pages draws what its knobs do. **ENV** is a hill in the knobs' col
 ATTACK, the fall DECAY, the plateau SUSTAIN, the slope RELEASE), each part's time under it, and a
 light rides it in real time when you play. **LFO** shows the wave at its rate, its depth, and the
 target moving with it. **ARP** shows the held notes as steps, the one playing lit. **SEL** turns the
-ring of twelve notes to the key and lights the scale. ACID keeps the 303's knobs (CUTOFF, RESO, ENV MOD, DECAY; EDIT: ACCENT, DRIVE,
+ring of twelve notes to the key and lights the scale.
+
+![ENV on PAD WARM: the envelope as a hill, pink climb, lilac fall, mint plateau at 87 %, peach slope, the times under each part, a light riding it.](img/amen-synth-env.png "ENV") ACID keeps the 303's knobs (CUTOFF, RESO, ENV MOD, DECAY; EDIT: ACCENT, DRIVE,
 SLIDE, SEND).
 
 **Saved.** The instrument, the flavor and every knob as you left it are saved with the settings
@@ -247,7 +249,7 @@ next key you press starts a new set. Not on ACID.
 
 ## 6. Effects
 
-![FX: five tabs (FILTER, COLOR, DELAY, SPACE, PUMP), the selected slot's picture below.](img/amen-fx-delay.png "FX, the DELAY slot")
+![FX: seven tabs (TRACK, FILTER, COLOR, DELAY, SPACE, PUMP, PERFORM), the selected slot's picture below.](img/amen-fx-delay.png "FX, the DELAY slot")
 
 There is one effects chain for everything. Press FX for it; FX again or SELECT picks the slot. The
 SEND knobs (DRUM home, SYNTH EDIT) set how much of each voice goes to the delay and the space.
