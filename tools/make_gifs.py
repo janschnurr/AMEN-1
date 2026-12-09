@@ -52,6 +52,9 @@ GIFS = {
     # RHODES' presets to an empty USER place
     "presets": BEAT + ["tap PLAY", rec(300)] + sum(([f"turn PRESET {d} 1", rec(560)] for d in (1, 1, 1, 1, 1, 1, 4)), [])
                + sum(([ "turn ALGO 1 1", rec(700)] for _ in range(3)), []),
+    # BARS: the beat made two bars long (bar 2 a copy), OCT+ to bar 2, a snare fill there; it plays through both
+    "bars": BEAT + ["tap SEQ", "tap PLAY", rec(900), knob("K2", 1, 6), rec(500), "tap OCT+", rec(400),
+                    "tapkey b1", "tapkey w13", rec(150), "tapkey w14", rec(150), "tapkey w15", rec(2400)],
     # MUTE: the voices as LED meters, one muted
     "mute": BEAT + ["tap PLAY", "tap SEQ", "tap SEQ", rec(700), "tapkey b1", rec(1000), "tapkey b1", rec(500)],
     # a synth played: KEYS, the scene answers every key

@@ -99,7 +99,7 @@ footer p { margin: 0 0 8px; }
     <h1>AMEN-1</h1>
     <div class="knobs" aria-hidden="true"><i style="background:var(--pink)"></i><i style="background:var(--lav)"></i><i style="background:var(--mint)"></i><i style="background:var(--peach)"></i></div>
     <p class="lede">Custom firmware that turns the M-VAVE FM-1 into a pocket box for <b>drum &amp; bass, hip-hop and house</b>.
-      Five drum machines, four synths, one 16-step beat, and an effects chain you play with your fingers.</p>
+      Five drum machines, four synths, one beat of up to four bars, and an effects chain you play with your fingers.</p>
     <div class="cta">
       <a class="btn main" href="emu/">Try it in the browser</a>
       <a class="btn" href="install/">Install v__VERSION__</a>
@@ -115,7 +115,7 @@ footer p { margin: 0 0 8px; }
   knobs, always pink, lilac, mint and peach, shape it. Every sound and effect has its own moving picture of what the knobs do.</p>
 <div class="grid">
   <figure><img class="screen" src="manual/img/amen-beat.gif" width="240" height="240" loading="lazy" alt="A beat on the 808: the machine's panel plays along, then the step grid."><figcaption>
-    <h3><i style="background:var(--pink)"></i>Five drum machines</h3><p>808, 909, 707, 606 and SP-12, synthesized and tunable, each with presets from boom bap to DnB, plus four of your own. One 16-step beat with swing, mute and live recording.</p></figcaption></figure>
+    <h3><i style="background:var(--pink)"></i>Five drum machines</h3><p>808, 909, 707, 606 and SP-12, synthesized and tunable, each with presets from boom bap to DnB, plus four of your own. One beat of up to four bars with swing, mute and live recording.</p></figcaption></figure>
   <figure><img class="screen" src="manual/img/amen-synth.gif" width="240" height="240" loading="lazy" alt="KEYS RHODES played: tines strike over the keys, the chord name Fmaj7 appears."><figcaption>
     <h3><i style="background:var(--lav)"></i>Four synths</h3><p>BASS, KEYS, PAD and LEAD: reese and 808 bass, Rhodes and Wurli, warm pads, bells and plucks. The screen names every note and chord.</p></figcaption></figure>
   <figure><img class="screen" src="manual/img/amen-env.gif" width="240" height="240" loading="lazy" alt="The envelope drawn as a hill in the knobs' colours, a light riding it."><figcaption>

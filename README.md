@@ -31,7 +31,7 @@ instrument, not a DAW: every button does what its label says, and there are no m
 | | |
 |:---:|:---:|
 | <img src="docs/img/amen-beat.gif" width="240" alt="A beat on the 808: the machine's panel plays along, then the step grid."> | <img src="docs/img/amen-synth.gif" width="240" alt="KEYS RHODES played: tines strike over the keys, the chord name appears."> |
-| **Five drum machines**, synthesized and tunable, one 16-step beat with swing, mute and live record | **Four synths**: basses, keys, pads and leads, with note and chord names, key and scale, chords and arp |
+| **Five drum machines**, synthesized and tunable, one beat of up to 4 bars with swing, mute and live record | **Four synths**: basses, keys, pads and leads, with note and chord names, key and scale, chords and arp |
 | <img src="docs/img/amen-env.gif" width="240" alt="The envelope drawn as a hill in the knobs' colours, a light riding it."> | <img src="docs/img/amen-perform.gif" width="240" alt="The perform slot: white keys held, repeat and echo throw lighting up."> |
 | **See what you shape**: the envelope is a hill, the LFO a wave, the arp its notes stepping | **Effects you play**: filter, color, delay, space, pump, and beat repeat or tape stop under your fingers |
 
@@ -68,7 +68,7 @@ On Linux or Windows with WSL; [docs/DEV.md](docs/DEV.md) has the setup.
 ./build.sh                 # the firmware: build/x0x.fwsc
 tests/run_tests.sh         # every host test, including the whole app in the simulator
 tools/make_gifs.py         # the manual's animations, recorded from the simulator
-tools/release.sh 1.4.0     # a release: package, tests and the website in build/pages
+tools/release.sh 1.5.0     # a release: package, tests and the website in build/pages
 ```
 
 ## As it is

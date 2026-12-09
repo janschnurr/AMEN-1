@@ -1,0 +1,53 @@
+# 1.5: a beat of 1, 2 or 4 bars (SEQ: BARS). New empty bars repeat the ones there were, a bar that had steps
+# comes back as it was; OCT- / OCT+ page the white keys
+# through the bars (the steps they set and show are that bar's); it plays through all of them, saved and back.
+wait 300
+expect bars 1
+tapkey b0
+tapkey w0
+tapkey w8
+expect hit1.0.0 1
+expect hit1.0.8 1
+expect hit1.0.16 0
+tap SEQ
+# two bars: bar 2 a copy of bar 1
+turn K2 1
+expect bars 2
+expect hit1.0.16 1
+expect hit1.0.24 1
+# OCT+ to bar 2: a white key there is step 17 on, bar 1 as it was
+tap OCT+
+expect bar 1
+tapkey w2
+expect hit1.0.18 1
+expect hit1.0.2 0
+tap OCT+
+expect bar 1
+shot bar2.png
+# four bars: bars 3 and 4 repeat 1 and 2
+turn K2 1
+expect bars 4
+expect hit1.0.50 1
+expect hit1.0.34 0
+expect hit1.0.32 1
+tap OCT+
+tap OCT+
+expect bar 3
+# it plays all 64 steps: a full pass, the playhead in the last bar
+tap PLAY
+wait 6400
+expect playstep >47
+shot bar4_playing.png
+tap PLAY
+# back to one bar: the view goes to bar 1
+turn K2 -2
+expect bars 1
+expect bar 0
+turn K2 1
+expect bars 2
+expect hit1.0.18 1
+# saved: two bars come back after a power cycle
+tap SAVE
+reboot
+expect bars 2
+expect hit1.0.18 1

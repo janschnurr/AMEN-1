@@ -69,6 +69,7 @@ typedef struct {
                                         * in chord mode the chord's root */
     char chord_n[16];                  /* SYNTH: the chord last played, by name ("" = none) */
     uint8_t voice;                     /* the drum voice (role) the knobs and the steps are */
+    uint8_t bar;                       /* DRUM: the bar of the beat the white keys and the steps show (OCT- / OCT+) */
     uint8_t fx;                        /* the FX slot */
     uint8_t glo_sel, glo_top;          /* GLO: the row */
     uint32_t arm_t;                    /* GLO: an action row armed by a first turn, until then */
@@ -161,6 +162,14 @@ static const char *flav_name(int m)                   /* the preset's name */
 static int kit_target(void) { return kit() ? T_808 : T_909; }
 static int veng(int role) { return ROLE_ENG[kit()][role]; }    /* a role's voice in the engine */
 static pattern_t *beat(void) { return &proj.pat[0]; }          /* one beat per project */
+/* the beat's bars: 1, 2 or 4 of 16 steps (both machines alike); the white keys show one of them, ui.bar */
+static int bars(void) { int n = beat()->drum[0].len / 16; return n >= 4 ? 4 : n >= 2 ? 2 : 1; }
+static int bar0(void) { return (ui.bar < bars() ? ui.bar : 0) * 16; }   /* the first step the keys show */
+static int view_ph(void)                               /* the playhead among the 16 shown, -1 elsewhere */
+{
+    int p = seq.playing ? eng_step[TRK_DRUM + (DINST[ui.inst[M_DRUM]].kit)] - bar0() : -1;
+    return p >= 0 && p < 16 ? p : -1;
+}
 static dpart_t *drums(void) { return &beat()->drum[kit()]; }
 
 
@@ -1098,7 +1107,7 @@ static int find_param(int t, int v, const char *const *names, uint32_t *used)
 }
 
 /* ------------------------------------------------------------- the knobs --- */
-enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS, K_SYN, K_HARM };
+enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS, K_SYN, K_HARM, K_BARS };
 typedef struct {
     uint8_t kind, t, v, i, i2;         /* K_SEND: i the reverb send, i2 the delay send */
     const char *label;                 /* 0: the parameter's own name */
@@ -1163,6 +1172,7 @@ static void page_knobs(knob_t k[4])
     case P_SEQ:
     case P_MUTE:
         k[0] = KN(K_SWING, 0, 0, 0, 0, "SWING");
+        k[1] = KN(K_BARS, 0, 0, 0, 0, "BARS");
         k[3] = KN(K_TEMPO, 0, 0, 0, 0, "TEMPO");
         break;
     case P_ENV:
@@ -1349,10 +1359,13 @@ static void amen_apply(void)
     seq.song_on = 0;
     seq.song_rec = 0;
     seq_chain(&seq, 0, 0);
-    for (k = 0; k < NKIT; k++) {
-        beat()->drum[k].len = 16;
+    for (k = 0; k < NKIT; k++) {                       /* 1, 2 or 4 bars (1.5 on; before, always one) */
+        int n = beat()->drum[0].len;
+        beat()->drum[k].len = (uint8_t)(n == 32 || n == 64 ? n : 16);
         beat()->drum[k].rate = RATE_16;
     }
+    if (ui.bar >= bars())
+        ui.bar = 0;
     for (k = 0; k < NKIT; k++)                         /* accents are gone: none left over from an older beat */
         memset(beat()->drum[k].accent, 0, sizeof beat()->drum[k].accent);
     seq.mute = seq_part_mask(!kit()) | (1u << (MUTE_BASS0 + 1)) | (1u << MUTE_BRK);
@@ -1778,6 +1791,37 @@ static void glo_turn(int e)
 }
 
 /* ------------------------------------------------------- knob values --- */
+/* BARS: the beat 1, 2 or 4 bars long. A new bar that is empty repeats the ones there were (a variation is then
+ * a few steps changed); fewer keep what is past the end, so a bar that had steps comes back as it was */
+static void set_bars(int n)
+{
+    int old = bars(), k, r, st, br;
+    if (n == old)
+        return;
+    for (k = 0; k < NKIT && n > old; k++)
+        for (br = old; br < n; br++) {
+            int any = 0;
+            for (r = 0; r < NDRUM && !any; r++)
+                for (st = br * 16; st < br * 16 + 16 && !any; st++)
+                    any = sm_get(beat()->drum[k].hit[r], st);
+            if (any)
+                continue;
+            for (r = 0; r <= NDRUM; r++) {
+                uint32_t *m = r < NDRUM ? beat()->drum[k].hit[r] : beat()->drum[k].accent;
+                for (st = br * 16; st < br * 16 + 16; st++)
+                    if (sm_get(m, st) != sm_get(m, st % (old * 16)))
+                        sm_flip(m, st);
+            }
+        }
+    for (k = 0; k < NKIT; k++) {
+        beat()->drum[k].len = (uint8_t)(n * 16);
+        seq.t[TRK_DRUM + k].pos = (uint8_t)(seq.t[TRK_DRUM + k].pos % (n * 16));   /* the same place in a bar */
+    }
+    if (ui.bar >= n)
+        ui.bar = (uint8_t)(n - 1);
+    mark_dirty();
+}
+
 static int kmax(const knob_t *k)
 {
     const x0x_param_t *d;
@@ -1786,6 +1830,7 @@ static int kmax(const knob_t *k)
     case K_SEND: d = engine_param(k->t, k->v, k->i); return d ? d->max : 0;
     case K_TEMPO: return 200;
     case K_SWING: return 100;
+    case K_BARS: return 2;
     case K_GLO: return glo_max(ui.glo_sel);
     case K_STALLS: return 1;
     case K_SYN: {
@@ -1806,6 +1851,7 @@ static int kget(const knob_t *k)
     case K_SEND: return pget(k->t, k->v, k->i);
     case K_TEMPO: return (int)(seq.bpm + 0.5f);
     case K_SWING: return beat()->swing;
+    case K_BARS: return bars() >> 1;                   /* 1, 2, 4 bars: 0, 1, 2 */
     case K_GLO: return glo_get(ui.glo_sel);
     case K_STALLS: return perf.stalls_on;
     case K_SYN: return ui.syn[k->i] - sparam(sflav()->eng, k->i)->lo;
@@ -1837,6 +1883,7 @@ static void kset(const knob_t *k, int v)
         mark_dirty();
         break;
     case K_SWING: beat()->swing = (uint8_t)v; mark_dirty(); break;
+    case K_BARS: set_bars(1 << v); break;
     case K_STALLS:
         perf.stalls_on = (uint8_t)v;
         plat_stalls_enable(v);
@@ -1879,6 +1926,7 @@ static void kvalue(const knob_t *k, int v, char *num, char *unit)
     switch (k->kind) {
     case K_TEMPO: put_i(num, v); put_s(unit, "BPM"); return;
     case K_SWING: put_i(num, 50 + v / 4); put_s(unit, "%"); return;
+    case K_BARS: put_i(num, 1 << v); put_s(unit, v ? "BARS" : "BAR"); return;
     case K_GLO: glo_value(ui.glo_sel, num); return;
     case K_STALLS: put_s(num, ONOFF_N[v & 1]); return;
     case K_SOON: put_s(num, "-"); return;
@@ -1964,9 +2012,9 @@ static void live_hit(int role)
     if (!ui.rec || !seq.playing)
         return;
     /* quantised to the nearest 16th: in the second half of a step the hit belongs to the next one */
-    s = eng_step[TRK_DRUM + kit()] & 15;
+    s = eng_step[TRK_DRUM + kit()] % (bars() * 16);
     if (t->started && t->to_next < t->step_len / 2u) {
-        s = (s + 1) & 15;
+        s = (s + 1) % (bars() * 16);
         if (!sm_get(drums()->hit[v], s))
             eng_rec_skip[kit()][v] = 1;
     }
@@ -1977,6 +2025,7 @@ static void live_hit(int role)
 /* a white key, a step of the voice: on or off (no accents: every hit plays at the same level) */
 static void step_key(int s)
 {
+    s += bar0();
     sm_flip(drums()->hit[veng(ui.voice)], s);
     mark_dirty();
 }
@@ -2193,6 +2242,12 @@ static void button_press(int b)
             ui.oct = (int8_t)(o < -2 ? -2 : o > 3 ? 3 : o);
             put_i(put_s(t, "OCTAVE "), ui.oct);
             say(t, 0);
+        } else if (bars() > 1) {                       /* DRUM: the bar the white keys show */
+            char t[12];
+            int n = ui.bar + (b == B_OCTUP ? 1 : -1);
+            ui.bar = (uint8_t)(n < 0 ? 0 : n >= bars() ? bars() - 1 : n);
+            put_i(put_s(put_i(put_s(t, "BAR "), ui.bar + 1), " / "), bars());
+            say(t, 0);
         }
         break;
     default: break;
@@ -2364,10 +2419,10 @@ static int32_t black_x(int bl)
 static void step_lane(int32_t y, int role, uint16_t col)
 {
     const dpart_t *d = drums();
-    int c, ph = seq.playing ? eng_step[TRK_DRUM + kit()] : -1;
+    int c, ph = view_ph(), b0 = bar0();
     for (c = 0; c < 16; c++) {
         int32_t x = 6 + c * 14 + (c >> 2) * 2;
-        int on = sm_get(d->hit[veng(role)], c), ac = on && sm_get(d->accent, c);
+        int on = sm_get(d->hit[veng(role)], b0 + c), ac = on && sm_get(d->accent, b0 + c);
         uint16_t f = c == ph ? C_ACT : col;
         if (on)
             box(x, ac ? y - 4 : y, 12, ac ? 14 : 10, ac ? blend(f, C_INK, 5) : f);
@@ -2502,10 +2557,10 @@ static void mknob(float cx, float cy, float r, float v, uint16_t ring, uint16_t 
 static void msteps(int32_t x0, int32_t y, int32_t w, int32_t h, int32_t gap, const uint16_t grp[4], int led)
 {
     const dpart_t *d = drums();
-    int c, ph = seq.playing ? eng_step[TRK_DRUM + kit()] : -1;
+    int c, ph = view_ph(), b0 = bar0();
     for (c = 0; c < 16; c++) {
         int32_t x = x0 + c * (w + gap) + (c >> 2) * gap;
-        int on = sm_get(d->hit[veng(ui.voice)], c);
+        int on = sm_get(d->hit[veng(ui.voice)], b0 + c);
         if (led) {                                     /* a key with its LED over it (909) */
             box(x, y + 4, w, h - 4, grp[c >> 2]);
             box(x + w / 2 - 1, y, 3, 2, c == ph ? C_ACT : on ? C_REC : dim(C_REC, 4));
@@ -2555,7 +2610,7 @@ static void mach_909(void)
 static void mach_707(void)
 {
     const dpart_t *d = drums();
-    int r, c, ph = seq.playing ? eng_step[TRK_DRUM + kit()] : -1;
+    int r, c, ph = view_ph(), b0 = bar0();
     box(4, 2, 232, 82, dim(C_LINE, 13));
     for (r = 0; r < 10; r++) {                           /* ten level faders */
         int32_t x = 12 + r * 9, y0 = 10, hgt = 52;
@@ -2568,7 +2623,7 @@ static void mach_707(void)
     rframe(108, 8, 124, 58, 3, dim(C_SYNTH, 7));
     for (r = 0; r < NROLE; r++)
         for (c = 0; c < 16; c++) {
-            int on = sm_get(d->hit[veng(r)], c);
+            int on = sm_get(d->hit[veng(r)], b0 + c);
             uint16_t col = on ? (c == ph ? C_INK : r == ui.voice ? C_DRUM : C_SYNTH) : c == ph ? dim(C_ACT, 7) : dim(C_SYNTH, 5);
             cv_rect(113 + c * 7 + (c >> 2), 12 + r * 5, 4, 3, col);
         }
@@ -2698,9 +2753,14 @@ static void draw_drum_seq(void)
         return;
     }
     const dpart_t *d = drums();
-    int r, c, ph = seq.playing ? eng_step[TRK_DRUM + kit()] : -1, mute_pg = ui.page == P_MUTE;
+    int r, c, ph = view_ph(), b0 = bar0(), mute_pg = ui.page == P_MUTE;
     if (ph >= 0)
         box(27 + ph * 13 + (ph >> 2) - 1, 2, 13, MAIN_H - 4, dim(C_ACT, 3));
+    if (bars() > 1) {                                  /* the bars over the grid: the one shown lit, the one playing mint */
+        int n = bars(), w = 214 / n, i, pb = seq.playing ? eng_step[TRK_DRUM + kit()] / 16 : -1;
+        for (i = 0; i < n; i++)
+            box(26 + i * w + 1, 0, w - 3, 3, i == pb ? C_ACT : i == ui.bar ? C_DRUM : C_LINE);
+    }
     for (r = 0; r < NROLE; r++) {
         int32_t y = 4 + r * 12;
         int sel = r == ui.voice, mu = muted(r);
@@ -2712,10 +2772,10 @@ static void draw_drum_seq(void)
             cv_text(4, vc(&FONT_T, y, 11), &FONT_T, ROLE_S[kit()][r], sel ? C_INK : mu ? C_DIM : C_GRAY);
         for (c = 0; c < 16; c++) {
             int32_t x = 27 + c * 13 + (c >> 2);
-            int on = sm_get(d->hit[veng(r)], c);
+            int on = sm_get(d->hit[veng(r)], b0 + c);
             if (on) {
                 uint16_t f = c == ph && !mu ? C_ACT : rc;
-                box(x, y + 1, 11, 9, sm_get(d->accent, c) ? blend(f, C_INK, mu ? 0 : 6) : dim(f, sel ? 16 : 11));
+                box(x, y + 1, 11, 9, sm_get(d->accent, b0 + c) ? blend(f, C_INK, mu ? 0 : 6) : dim(f, sel ? 16 : 11));
             } else
                 cv_rect(x + 4, y + 5, 3, 1, (c & 3) ? C_LINE : C_DIM);
         }
@@ -4876,7 +4936,7 @@ static const char *footer(void)
     case P_HOME:
         return ui.mode == M_DRUM ? "BLACK KEYS PLAY   WHITE KEYS STEP" : "PLAY THE KEYS   OCT- OCT+: OCTAVE";
     case P_EDIT: return ui.mode == M_DRUM ? "SELECT: VOICE   SEQ: STEPS" : "HOME: BACK   OCT- OCT+: OCTAVE";
-    case P_SEQ: return "WHITE KEY: STEP ON/OFF   SEQ: MUTE";
+    case P_SEQ: return bars() > 1 ? "WHITE KEY: STEP   OCT-/+: BAR   SEQ: MUTE" : "WHITE KEY: STEP ON/OFF   SEQ: MUTE";
     case P_MUTE: return "BLACK KEYS MUTE   SEQ: STEPS";
     case P_FX: return "SELECT OR FX: SLOT";
     case P_GLO: return "SELECT: ROW   KNOB 1: VALUE   GLO: BACK";
@@ -4993,12 +5053,16 @@ static void leds(void)
         b |= 1u << B_OCTUP;
     if (ui.mode == M_SYNTH && ui.oct < 0)
         b |= 1u << B_OCTDN;
+    if (ui.mode == M_DRUM && ui.bar + 1 < bars())      /* DRUM: more bars that way */
+        b |= 1u << B_OCTUP;
+    if (ui.mode == M_DRUM && ui.bar > 0)
+        b |= 1u << B_OCTDN;
     if (proj.set.keyled) {                             /* bright: on / chosen; dim: there, not chosen */
         if (ui.mode == M_DRUM) {
             const dpart_t *dp = drums();
-            int ph = seq.playing ? eng_step[TRK_DRUM + kit()] : -1;
+            int ph = view_ph(), b0 = bar0();
             for (i = 0; i < 16; i++) {                 /* the voice's steps, the playhead blinking through */
-                int on = sm_get(dp->hit[veng(ui.voice)], (int)i);
+                int on = sm_get(dp->hit[veng(ui.voice)], b0 + (int)i);
                 if ((int)i == ph)
                     on = !on;
                 if (on)

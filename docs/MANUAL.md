@@ -102,7 +102,7 @@ peach.** Every value on the screen is drawn in the colour of the knob that chang
 | **SAVE** | Save now | same |
 | **PLAY** | Start and stop | same |
 | **REC** | Record the pads into the beat | |
-| **OCT− / OCT+** | | Keyboard octave |
+| **OCT− / OCT+** | The bar on the white keys (a beat of 2 or 4 bars) | Keyboard octave |
 | **MASTER** | Volume | Volume |
 
 **Keys.** In DRUM, the 11 black keys are pads (each plays a voice and selects it), and the 16
@@ -152,7 +152,7 @@ are samples, from the open-source ER-99).
 HOME shows the instrument as its machine: every kit (808, 909, 707, 606, SP-12) has its own panel,
 drawn in AMEN-1's style. The knobs show the voices' settings and turn with them, the pads and step
 keys light up as the beat runs and the voices hit. Muted voices go dark. Below are the selected
-voice's name and its 16 steps.
+voice's name and its 16 steps (of the bar on the keys).
 
 | Knob | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
@@ -177,15 +177,25 @@ the next thing that shapes their colour (ATTACK, TAIL or DRIVE).
 ### The beat
 
 
-A project has **one beat of 16 steps**. Pick a voice with its black key, then press white keys to
-set its steps. Each press turns a step **on or off.** Every hit plays at the same level.
+A project has **one beat of 1, 2 or 4 bars** (16, 32 or 64 steps). Pick a voice with its black key,
+then press white keys to set its steps. Each press turns a step **on or off.** Every hit plays at the
+same level.
 
 SEQ shows the whole beat as a grid: a row per voice, a column per step. The playhead is the mint
 column; the white keys light the selected voice's steps.
 
 | Knob | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
-| SEQ | SWING (50–75 %) | | | TEMPO |
+| SEQ | SWING (50–75 %) | BARS (1, 2, 4) | | TEMPO |
+
+**Longer beats.** Turn **BARS** on SEQ to make the beat 2 or 4 bars long. A new bar starts as a copy
+of the ones before, so a variation is just a few steps changed: a kick moved in bar 2, a snare fill
+at the end of bar 4. The white keys always show one bar: **OCT− / OCT+** page through them (their
+lights show there are more that way, the top line says BAR 2 / 4). Over the SEQ grid a strip shows
+the bars: pink the one on the keys, mint the one playing. Turn BARS back down and the extra bars
+are kept: turn it up again and they come back as they were. Live recording records into every bar.
+
+![BARS: the beat made two bars long, OCT+ to bar 2, a snare fill added there; the strip over the grid shows the bar playing.](img/amen-bars.gif "Two bars")
 
 **Live record:** press REC, then PLAY, and play the pads. Each hit lands on the
 nearest 16th: a little early counts for the next step. Press REC again to stop recording.

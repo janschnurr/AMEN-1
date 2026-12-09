@@ -108,7 +108,7 @@ Knob 4 is TEMPO on every DRUM page, so tempo is always in the same place.
 
 **Sequencer (one beat per project):**
 
-- 16 steps, one pattern. No pattern switching, no song mode.
+- One pattern of 1, 2 or 4 bars (16/32/64 steps; SEQ: BARS; decided 2026-12-09). The white keys show one bar, OCT−/OCT+ page through them; a new empty bar copies the ones before. No pattern switching, no song mode.
 - Step on a white key: on / off. No accents (user decision: no double-tap layers).
 - Swing global, tempo 60–200 BPM, **tap tempo** via HOME.
 - **Live record:** REC + PLAY, play pads, quantized to 16ths.

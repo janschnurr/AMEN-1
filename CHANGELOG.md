@@ -2,7 +2,15 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
-## 1.4.0 – unreleased
+## 1.5.0 – unreleased
+
+- **Longer beats:** SEQ's new **BARS** knob makes the beat 1, 2 or 4 bars long (16, 32, 64 steps).
+  A new bar starts as a copy, so variations and fills are a few steps changed. **OCT− / OCT+** page
+  the white keys through the bars; a strip over the SEQ grid shows the bar on the keys (pink) and the
+  one playing (mint). Fewer bars keep the others: more again, and they come back. Older projects load
+  as one bar.
+
+## 1.4.0
 
 - **Every sound is its own instrument.** PRESETS now turns through all 24 instruments in one row:
   the five kits, then every synth (SUB, REESE, 808 BASS, ACID, FM, RHODES, WURLI … NYLON). The top
