@@ -143,6 +143,10 @@ and its 16 steps.
 - **SP-12:** a record turning at the tempo, the voices as pads. The more crushed the kit, the
   more dust.
 
+GLO > HOME VIEW picks another picture for HOME if you like: **STAGE** (the stages above, the
+default), **KIT** (the drum kit itself), **ORBIT**, **BAUHAUS** or **MACHINE** (the instrument as a
+portrait).
+
 | Knob | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
 | Home | LEVEL | PAN | SEND (delay and space) | TEMPO |
@@ -265,6 +269,25 @@ SEND knobs (DRUM home, SYNTH EDIT) set how much of each voice goes to the delay 
 | DELAY | TIME | FEEDBACK | TONE | PING (the echoes left and right) | the echoes, spaced by the time, pulsing in its rhythm |
 | SPACE | TYPE: ROOM, HALL, SPRING | SIZE | TONE | MIX | a room, a hall's arches or a spring, with your hits rippling through |
 | PUMP | AMOUNT | RELEASE | | | the mix ducking on the kick, over time |
+| PERFORM | | | | | the white keys 1–8 play effects on the whole mix (below) |
+
+### PERFORM
+
+![FX PERFORM: the mix's wave above, eight pads below, lit while held.](img/amen-fx-perform.png "FX, the PERFORM slot")
+
+On the PERFORM slot the white keys 1–8 are effects for the whole mix. **Hold** a key: the effect
+plays; let go: it stops (even if you have left the page in between).
+
+| Key | Effect | What it does |
+|---|---|---|
+| 1–4 | REPEAT 1/4 · 1/8 · 1/16 · 1/32 | Catches what plays and loops it at that length, in time. Go from a longer to a shorter one while holding for a stutter that gets faster |
+| 5 | LOW FILTER | A low-pass closes over one bar; let go and it is open again |
+| 6 | HIGH FILTER | A high-pass opens over one bar, the bass fades away |
+| 7 | ECHO THROW | Everything into the delay with more feedback; let go and the echoes ring out |
+| 8 | TAPE STOP | The mix slows to a stop over one beat, like a tape machine switched off |
+
+REPEAT and TAPE STOP borrow the delay's memory while they play: the delay fades out and starts
+fresh afterwards.
 
 The master limiter is always on. **WARM MASTER** (GLO, on by default) puts a gentle tape-like
 saturation and a soft top-end roll-off on the whole mix; switch it off for a clean master.
@@ -285,6 +308,7 @@ nothing happens by accident. GLO again goes back.
 | DRUM MIDI CH | The drums' MIDI channel, or OFF |
 | SYNTH MIDI CH | The synth's MIDI channel, or OFF |
 | CLOCK OUT | Send MIDI clock and start/stop |
+| NOTES OUT | Send what plays as MIDI notes: the beat's steps and what you play on the keys |
 | KEY LIGHTS | The key lights: ON, KEYS only, OFF |
 | KEY VELOCITY | How hard every played note sounds: SOFT, MEDIUM, HARD. The FM-1's keys are plain switches and cannot tell how hard they are struck; the FM sounds get brighter with HARD |
 | OUTPUT | NORMAL, or LOUD (6 dB hotter) |
@@ -293,6 +317,7 @@ nothing happens by accident. GLO again goes back.
 | PERFORMANCE | How hard the FM-1 works (turn knob 1 to open) |
 | PERF TEST | A 15-second load test that puts your project back afterwards |
 | WARM MASTER | Gentle saturation and a soft top on the whole mix: ON (default) or OFF |
+| HOME VIEW | The picture on DRUM home: STAGE, KIT, ORBIT, BAUHAUS, MACHINE |
 | FACTORY RESET | The factory sound and an empty beat (turn twice) |
 | ABOUT | The version, and how full the memory is |
 
@@ -331,7 +356,10 @@ to install.
   clock and start/stop.
 - **Notes in** (USB and the TRS MIDI IN jack): the drums on their channel (default 10: General
   MIDI drum notes, 36 kick, 38 snare, 39 clap, 42 closed hat, 46 open hat …), the synth on its
-  channel (default 2; overlapping notes glide, velocity 100 or more plays an accent).
+  channel (default 2). The synth plays the flavor that is chosen, chords included; on ACID,
+  overlapping notes glide and velocity 100 or more plays an accent.
+- **Notes out** (GLO > NOTES OUT): the beat's steps and what you play on the keys go out on the
+  same channels, so you can record them as MIDI in Ableton.
 
 ---
 

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 # Shared-builder integration follows keremimo/melodee commit 4f5fb6d.
+# AMEN-1: the package names (amen1-VERSION.fwsc) and the release title; otherwise X0X's.
 name: Build and attest firmware
 
 on:
@@ -12,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: x0x-release-${{ github.ref }}
+  group: amen1-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -37,7 +38,7 @@ jobs:
             [[ "$draft" == true ]] || { echo 'Refusing to rebuild a public release'; exit 1; }
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
-              --title "X0X $version" --generate-notes "${flags[@]}"
+              --title "AMEN-1 $version" --generate-notes "${flags[@]}"
           fi
 
   firmware:
@@ -62,13 +63,12 @@ jobs:
         if [[ "$GITHUB_REF" == refs/tags/* ]]; then
           version=${GITHUB_REF_NAME#v}
           ./build.sh --release "$version"
-          cp "build/x0x-$version.fwsc" build/x0x.fwsc
-          cp "build/x0x-$version.fwsc" build/release-assets/
-          cp build/x0x.bin "build/release-assets/x0x-$version-app.bin"
+          cp "build/amen1-$version.fwsc" build/release-assets/
+          cp build/x0x.bin "build/release-assets/amen1-$version-app.bin"
         else
           ./build.sh
-          cp build/x0x.fwsc build/release-assets/
-          cp build/x0x.bin build/release-assets/x0x-app.bin
+          cp build/*.fwsc build/release-assets/
+          cp build/x0x.bin build/release-assets/amen1-app.bin
         fi
       test: |
         set -euo pipefail

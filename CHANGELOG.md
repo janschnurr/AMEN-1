@@ -2,6 +2,19 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.0.0 (M5, polish and Ableton) – unreleased
+
+- **PERFORM**, a sixth FX slot: hold the white keys 1–8 for REPEAT 1/4, 1/8, 1/16, 1/32 (go from a
+  longer to a shorter one for a stutter that speeds up), a LOW or HIGH filter throw over a bar, an
+  ECHO throw that rings out when you let go, and a TAPE STOP. The keys light up as pads. No clicks
+  going in, at the loop's seams or coming out (checked in the tests).
+- **MIDI notes:** the SYNTH channel now plays every synth flavor from Ableton (before only ACID),
+  chords included. **NOTES OUT** (GLO) sends what you play on the keys and the beat's steps, so you
+  can record them as MIDI.
+- **HOME VIEW** (GLO): choose the picture on DRUM home: STAGE, KIT, ORBIT, BAUHAUS or MACHINE.
+- The release workflow builds AMEN-1's packages (amen1-VERSION.fwsc).
+- Still to be confirmed on the device: everything since 0.0.1 (the combined device test).
+
 ## 0.4.0 (M4, effects) – unreleased
 
 - **New effects:** TAPE as a COLOR type (warm, rounded drive, the top end softens as you push it),

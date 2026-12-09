@@ -4667,6 +4667,12 @@ static void draw_knobs(void)
                 cv_rect(xd + i * 5, 4, 3, 3, i == ui.fx ? C_HI : C_LINE);
     }
     cv_text(4, vc(&FONT_T, 70, 10), &FONT_T, footer(), C_DIM);
+    if (ui.page == P_FX && ui.fx == FX_PERFORM) {     /* no knobs: how it plays, in their place */
+        text_c(120, vc(&FONT_B, 18, 22), &FONT_B, "HOLD A WHITE KEY", C_INK);
+        text_c(120, vc(&FONT_XS, 42, 12), &FONT_XS, "KEYS 1-8 . LET GO TO STOP", C_GRAY);
+        cv_commit(3, 0, KNOB_Y);
+        return;
+    }
     for (i = 0; i < 4; i++) {
         const knob_t *kn = &k[i];
         char num[20], unit[8];

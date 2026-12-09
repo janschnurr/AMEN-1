@@ -53,6 +53,10 @@ maps the same origins to files.
 
 ## AMEN-1's own
 
+AMEN-1's performance effects in `firmware/src/dsp/amen_perf.c` (REPEAT, the filter throws, ECHO,
+TAPE STOP) are AMEN-1's own code; the filter is the well-known topology-preserving state-variable
+filter (V. Zavalishin, "The Art of VA Filter Design").
+
 AMEN-1's effects in `firmware/src/dsp/amen_fx.c` (TAPE, WOBBLE, the HALL's predelay, SPRING, the
 warm master) are AMEN-1's own code. The SPRING follows the published idea of a chain of stretched
 allpass filters for a spring's chirp (J. Parker, "Efficient Dispersion Generation Structures for
