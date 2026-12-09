@@ -148,6 +148,8 @@ footer p { margin: 0 0 8px; }
     the 303 from schwung-303 and Open303. Full credits are in the <a href="manual/#s10">manual</a>.</p>
   <p>M-VAVE and FM-1 are trademarks of their owners; TR-808, TR-909 and TB-303 are Roland trademarks. AMEN-1 is not affiliated with
     M-VAVE, Roland, Teenage Engineering or Hügelton Instruments.</p>
+  <p>A personal project, shared as it is: no support, no requests taken. The source is on
+    <a href="https://github.com/janschnurr/AMEN-1">GitHub</a> (GPL-3.0); fork it and make it yours.</p>
 </footer>
 </main>
 </body>

@@ -71,6 +71,11 @@ tools/make_gifs.py         # the manual's animations, recorded from the simulato
 tools/release.sh 1.4.0     # a release: package, tests and the website in build/pages
 ```
 
+## As it is
+
+AMEN-1 is a personal project, shared as it is. There is no support, and requests, issues and pull
+requests are not taken. You are welcome to fork it and change it yourself under the GPL-3.0.
+
 ## Licence and credits
 
 AMEN-1 is free software under the GNU General Public License, version 3 only ([LICENSE](LICENSE)).
