@@ -218,8 +218,8 @@ six at once). PRESETS picks the instrument, ALGORITHM its flavor:
 |---|---|---|
 | BASS | SUB · REESE · 808 BASS · ACID · FM | ANALOG; ACID is X0X's 303; FM |
 | KEYS | RHODES · WURLI · ORGAN · HOUSE ORG · HOUSE PNO | FM; the organs on WHEEL (tonewheel organ) |
-| PAD | WARM · AIR · STRINGS | ANALOG |
-| LEAD | BELL · PLUCK · SOFT LEAD | BELL on FM, the others ANALOG |
+| PAD | WARM · AIR · STRINGS · FM PAD | FM PAD on FM, the others ANALOG |
+| LEAD | BELL · PLUCK · SOFT LEAD · MARIMBA · NYLON | BELL, MARIMBA and NYLON on FM, the others ANALOG |
 
 The basses and SOFT LEAD play one note at a time: hold a key and press another to glide into it.
 OCT− and OCT+ move the keyboard by octaves; the lowest key plays F1 at octave 0. The beat keeps

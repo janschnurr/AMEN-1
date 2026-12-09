@@ -127,6 +127,30 @@ PATCHES = [
         op(ol=0),
         op(ol=0)],
         fb=0, lpms=0)),
+    ("PAD", voice("SOFT PAD", 5, [   # Felucca's SOFT PAD
+        op(r=(40, 30, 40, 40), l=(99, 95, 90, 0), ol=92, det=5),
+        op(r=(35, 30, 40, 40), l=(85, 90, 80, 0), ol=60, kvs=1),
+        op(r=(40, 30, 40, 40), l=(99, 95, 90, 0), ol=92, det=10),
+        op(r=(30, 25, 40, 40), l=(80, 90, 85, 0), ol=55, fc=2, kvs=1),
+        op(r=(38, 30, 40, 40), l=(99, 95, 90, 0), ol=80, fc=2),
+        op(r=(35, 30, 40, 40), l=(85, 90, 85, 0), ol=50)],
+        fb=2, lfs=30, lfd=60, lpmd=4, lfw=4, lpms=2)),
+    ("MARIMBA", voice("WOOD BARS", 5, [   # Felucca's WOOD BARS
+        op(r=(99, 52, 40, 55), l=(99, 0, 0, 0), ol=99, kvs=2, rs=2),
+        op(r=(99, 75, 50, 60), l=(99, 0, 0, 0), ol=70, fc=4, kvs=5, rs=3),
+        op(r=(99, 70, 50, 60), l=(99, 0, 0, 0), ol=72, fc=4, kvs=3, rs=3),
+        op(r=(99, 80, 50, 60), l=(99, 0, 0, 0), ol=45, kvs=3, rs=3),
+        op(ol=0),
+        op(ol=0)],
+        fb=0, lpms=0)),
+    ("PLUCK", voice("NYLON PICK", 5, [   # Felucca's NYLON PICK
+        op(r=(99, 45, 30, 60), l=(99, 60, 0, 0), ol=98, kvs=2, rs=2),
+        op(r=(99, 70, 40, 60), l=(99, 40, 0, 0), ol=76, fc=3, kvs=4, rs=2),
+        op(r=(99, 60, 40, 60), l=(99, 30, 0, 0), ol=74, fc=2, det=8, kvs=2, rs=2),
+        op(r=(99, 75, 40, 60), l=(99, 30, 0, 0), ol=68, kvs=3, rs=2),
+        op(ol=0),
+        op(ol=0)],
+        fb=0, lpms=0)),
 ]
 
 

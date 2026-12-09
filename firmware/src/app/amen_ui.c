@@ -3303,13 +3303,14 @@ static int show_run(float rel)
 }
 
 enum { SC_NONE, SC_REESE, SC_RHODES, SC_ORGAN, SC_STRINGS, SC_BELL, SC_SUB, SC_808, SC_ACID, SC_FMB, SC_WURLI,
-       SC_HORG, SC_HPNO, SC_WARM, SC_AIR, SC_PLUCK, SC_SLEAD };
+       SC_HORG, SC_HPNO, SC_WARM, SC_AIR, SC_PLUCK, SC_SLEAD, SC_FMPAD, SC_MARIMBA, SC_NYLON };
 static int scene_of(void)                             /* the flavor's scene (by name: amen_synths.h) */
 {
-    static const char *const N[16] = {"REESE", "RHODES", "ORGAN", "STRINGS", "BELL", "SUB", "808 BASS", "ACID", "FM",
-                                      "WURLI", "HOUSE ORG", "HOUSE PNO", "WARM", "AIR", "PLUCK", "SOFT LEAD"};
+    static const char *const N[19] = {"REESE", "RHODES", "ORGAN", "STRINGS", "BELL", "SUB", "808 BASS", "ACID", "FM",
+                                      "WURLI", "HOUSE ORG", "HOUSE PNO", "WARM", "AIR", "PLUCK", "SOFT LEAD",
+                                      "FM PAD", "MARIMBA", "NYLON"};
     int i;
-    for (i = 0; i < 16; i++)
+    for (i = 0; i < 19; i++)
         if (same_ci(sflav()->name, N[i]))
             return i + 1;
     return SC_NONE;
@@ -3845,6 +3846,145 @@ static void sc_pluck(const float *v, float lv, float t)
     }
 }
 
+/* FM PAD: each held note a silk ribbon of light at its pitch, the patch's partials folding it. BRIGHT how
+ * many folds (more partials), FEEDBK the glints running along it, RELEASE how long it lingers when let
+ * go, VIBRATO its slow sway */
+static float fmpad_y(int j, float y0, float x, const float *v, float t)
+{
+    float u = x * 0.02f, folds = 1.0f + v[0] * 3.0f;
+    return y0 + v[3] * 7.0f * kz(3) * fm_sinf(t * 1.1f + u * 1.5f + (float)j) + 3.0f * fm_sinf(u * folds * 2.0f - t * 0.9f);
+}
+static void sc_fmpad(const float *v, float lv, float t)
+{
+    int j, g;
+    int32_t x;
+    float folds = 1.0f + v[0] * 3.0f;
+    show_run(0.6f + (1.0f - v[2]) * 4.0f);
+    for (j = 0; j < NSHOW; j++) {
+        float al = shown[j].a, y0, pa = 0.0f, pb = 0.0f;
+        if (al <= 0.0f)
+            continue;
+        y0 = 98.0f - note_pos(shown[j].n) * 66.0f;
+        for (x = 12; x < 228; x++) {
+            float u = (float)x * 0.02f, yc = fmpad_y(j, y0, (float)x, v, t);
+            float w = (3.0f + lv * 5.0f + v[0] * 3.0f) * (0.55f + 0.45f * fm_sinf(u * folds + t * 0.7f + (float)j * 2.0f));
+            float edge = fm_minf(1.0f, fm_minf((float)(x - 12), (float)(228 - x)) / 24.0f);   /* soft ends */
+            if (x > 12) {
+                wcol(x, yc - w, yc + w, 1.0f, kc(2), al * edge * 0.18f);          /* the silk */
+                wcol(x, pa, yc - w, 1.3f * kz(0), kc(0), al * edge);               /* its lit edge */
+                wcol(x, pb, yc + w, 0.9f, kc(2), al * edge * 0.55f);
+            }
+            pa = yc - w;
+            pb = yc + w;
+        }
+        if (kvis(1, v[1]) > 0.01f)                       /* FEEDBK: glints running along it */
+            for (g = 0; g < 1 + (int)(v[1] * 4.0f); g++) {
+                float gx = 24.0f + fm_fmodf_pos(t * (30.0f + (float)g * 11.0f) + (float)j * 53.0f + (float)g * 71.0f, 192.0f);
+                disc(gx, fmpad_y(j, y0, gx, v, t) - 3.0f, (1.0f + v[1] * 1.2f) * kz(1), sfade(kc(1), al * kvis(1, v[1])));
+            }
+    }
+}
+
+/* MARIMBA: a row of wooden bars, long and low on the left to short and high on the right, a resonator
+ * tube under each. A struck note's bar dips and lights, its tube hums down. BRIGHT the mallet's spark
+ * (a harder mallet), FEEDBK the wood's grain, DECAY how long the tube sounds, DETUNE the bar's twin
+ * drifting beside it */
+#define NBAR 15
+static void sc_marimba(const float *v, float lv, float t)
+{
+    float hit[NBAR], dip[NBAR];
+    int i, b;
+    (void)t;
+    for (b = 0; b < NBAR; b++)
+        hit[b] = dip[b] = 0.0f;
+    for (i = 0; i < NSTRIKE; i++) {
+        uint32_t age = strike_age(i);
+        float tau = 90.0f + v[2] * 900.0f, r;
+        if ((float)age > tau * 5.0f)
+            continue;
+        b = (int)(note_pos(strike[i].n) * ((float)NBAR - 0.01f));
+        r = fm_expf(-(float)age / tau);
+        hit[b] = fm_maxf(hit[b], r);
+        dip[b] = fm_maxf(dip[b], fm_expf(-(float)age / 60.0f));
+    }
+    for (b = 0; b < NBAR; b++) {
+        float x = 46.0f + (float)b * 12.2f, h = 40.0f - (float)b * 1.6f, y = 26.0f + (float)b * 0.8f + dip[b] * 3.0f;
+        float ty = y + h + 5.0f, tl = 106.0f - ty - (float)b * 0.9f, hm = hit[b];
+        uint16_t wood = mixc(mixc(C_BG, kc(2), 0.28f), kc(0), hm);
+        fbox(x + 2.5f, ty, 4.5f, tl, 2.2f, C_LINE, 0.9f);                       /* the tube */
+        if (hm > 0.01f)                                                       /* DECAY: its hum, draining */
+            fbox(x + 2.5f, ty + tl * (1.0f - hm), 4.5f, tl * hm, 2.2f, kc(2), 0.35f + 0.5f * hm);
+        if (kvis(3, v[3]) > 0.01f)                                            /* DETUNE: the twin */
+            fbox(x + v[3] * 3.5f * kz(3), y + 2.0f, 9.5f, h, 3.0f, kc(3), kvis(3, v[3]) * (0.18f + 0.3f * hm));
+        fbox(x, y, 9.5f, h, 3.0f, wood, 1.0f);                                 /* the bar */
+        if (kvis(1, v[1]) > 0.01f) {                                          /* FEEDBK: the grain */
+            int g;
+            for (g = 0; g < 1 + (int)(v[1] * 3.0f); g++) {
+                float gx = x + 2.5f + (float)g * 2.2f;
+                aline(gx, y + 5.0f, gx + 1.0f, y + h - 5.0f, kc(1), kvis(1, v[1]) * 0.45f);
+            }
+        }
+        disc(x + 4.75f, y + 6.0f, 1.1f, C_BG);                                   /* the cord's holes */
+        disc(x + 4.75f, y + h - 6.0f, 1.1f, C_BG);
+        if (dip[b] > 0.05f) {                                                 /* BRIGHT: the mallet's spark */
+            float s = dip[b] * (0.3f + v[0] * 0.7f) * (0.7f + lv * 0.3f);
+            disc(x + 4.75f, y + h * 0.5f, (2.0f + s * 8.0f) * kz(0), sfade(kc(0), s * 0.5f));
+            disc(x + 4.75f, y + h * 0.5f - 10.0f * (1.0f - dip[b]), 2.6f, sfade(C_INK, dip[b]));
+        }
+    }
+}
+
+/* NYLON: a guitar's sound hole seen from above, six strings over it. A struck note plucks its string,
+ * which swings and sends rings out of the hole. BRIGHT how sharply it is picked (a kink in the swing,
+ * more rosette rings), FEEDBK the string's buzz, DECAY how long it rings, DETUNE a chorus: a ghost string
+ * swinging out of step */
+static void sc_nylon(const float *v, float lv, float t)
+{
+    float sw[6], ph[6], rg = 0.0f;
+    int i, s;
+    for (s = 0; s < 6; s++)
+        sw[s] = ph[s] = 0.0f;
+    for (i = 0; i < NSTRIKE; i++) {
+        uint32_t age = strike_age(i);
+        float tau = 150.0f + v[2] * 1600.0f, r;
+        if ((float)age > tau * 5.0f)
+            continue;
+        s = (int)(note_pos(strike[i].n) * 5.99f);
+        r = fm_expf(-(float)age / tau);
+        if (r > sw[s]) {
+            sw[s] = r;
+            ph[s] = (float)age;
+        }
+        if ((float)age < tau * 2.0f) {                                        /* the rings out of the hole */
+            float rr = 36.0f + (float)age * 0.03f, a = r * (1.0f - (rr - 36.0f) / 8.0f);
+            if (a > 0.0f)
+                circle(120.0f, 64.0f, rr, sfade(kc(2), a * 0.7f));
+        }
+        rg = fm_maxf(rg, r);
+    }
+    rings(120.0f, 64.0f, 25.0f, 2.5f, 2 + (int)(v[0] * 3.0f), kc(0), (uint32_t)(5.0f + rg * 8.0f), 108);   /* the rosette */
+    disc(120.0f, 64.0f, 22.0f, mixc(C_BG, C_LINE, 0.6f + lv * 0.2f));                                     /* the hole */
+    for (s = 0; s < 6; s++) {
+        float x0 = 96.0f + (float)s * 9.6f, amp = sw[s] * (4.0f + lv * 4.0f), osc = fm_cosf(ph[s] * 0.09f + (float)s), py = 0.0f;
+        float buzz = v[1] * sw[s] * kvis(1, v[1]);
+        int32_t y;
+        uint16_t c = sw[s] > 0.02f ? mixc(mixc(C_BG, kc(0), 0.5f), C_INK, sw[s]) : mixc(C_BG, C_GRAY, 0.7f);
+        for (y = 24; y <= 105; y += 3) {
+            float u = (float)(y - 24) / 81.0f, sh = fm_sinf(u * FM_PI);
+            float kink = v[0] * 0.6f * fm_sinf(u * FM_PI * 3.0f), x;
+            x = x0 + amp * osc * (sh + kink * sw[s]) + buzz * 1.5f * fm_sinf((float)y * 1.7f + t * 40.0f);
+            if (y > 24) {
+                if (kvis(3, v[3]) > 0.01f && sw[s] > 0.02f)                    /* DETUNE: the chorus ghost */
+                    aline(py + 2.0f * kz(3), (float)(y - 3), x - amp * osc * sh * 2.0f * v[3] + 2.0f * kz(3), (float)y,
+                          kc(3), kvis(3, v[3]) * sw[s] * 0.6f);
+                aline(py, (float)(y - 3), x, (float)y, c, 1.0f);
+            }
+            py = x;
+        }
+    }
+    fbox(88.0f, 100.0f, 64.0f, 4.0f, 2.0f, mixc(C_BG, kc(2), 0.4f + rg * 0.4f), 1.0f);   /* the saddle; DECAY lights it */
+}
+
 /* SOFT LEAD: a comet following the melody (pitch high or low). CUTOFF its core (bigger, brighter), GLIDE
  * how softly it curves to a new note, DEPTH its vibrato, a wiggle along the tail, DRIVE the halo's fire */
 #define NTRAIL 40
@@ -3916,6 +4056,9 @@ static void syn_scene(int variant)
     case SC_AIR: sc_pad(v, lv, t, 1); break;
     case SC_PLUCK: sc_pluck(v, lv, t); break;
     case SC_SLEAD: sc_slead(v, lv, t); break;
+    case SC_FMPAD: sc_fmpad(v, lv, t); break;
+    case SC_MARIMBA: sc_marimba(v, lv, t); break;
+    case SC_NYLON: sc_nylon(v, lv, t); break;
     default: break;
     }
     syn_info();

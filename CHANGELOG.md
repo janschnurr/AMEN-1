@@ -2,6 +2,12 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.2.0 – unreleased
+
+- **Three new sounds** from Felucca's FM patches: **FM PAD** (a soft, slowly moving pad) under PAD,
+  **MARIMBA** (wooden bars) and **NYLON** (a nylon-string guitar, picked) under LEAD. Each has its own
+  picture: ribbons of light, a row of bars with resonator tubes, a guitar's sound hole with its strings.
+
 ## 1.1.0 – unreleased
 
 - **Effects per track:** a new first FX slot, TRACK. The drums and the synth each get their own
