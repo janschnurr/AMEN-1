@@ -325,7 +325,11 @@ nothing happens by accident. GLO again goes back.
 
 AMEN-1 keeps **one project**: the beat, the sound, the tempo and the settings. It saves by itself
 when the beat is stopped and nothing has been touched for four seconds (AUTOSAVED). SAVE saves at
-once.
+once, and a cassette labelled with your instrument winds its tape across the screen.
+
+**At rest:** after 30 seconds untouched, with nothing playing, the screen dims to four slow
+circles in the knob colours that breathe once a bar at your tempo, under the instrument's name.
+Any key, button or knob brings everything back (and does what it does).
 
 > **AMEN-1 never saves while playing.** Saving pauses the sound for a moment, because the FM-1
 > plays from the same memory it saves to. SAVE while playing says SAVES WHEN STOPPED and saves

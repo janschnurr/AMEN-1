@@ -193,6 +193,7 @@ static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP
 /* SAVE while playing waits for the stop: writing the flash stops the audio (the code and the samples
  * are read from it, and a 4 KB erase takes tens of ms) */
 static uint8_t save_wait;
+static uint32_t tape_t;                /* when SAVE wrote the project: the tape winds (draw_tape), 0 none */
 static uint8_t save_hold;              /* a backup over USB is reading the flash (backup.c): saves wait */
 static void save_project(void)
 {
@@ -206,8 +207,10 @@ static void save_project(void)
     rc = project_save();
     if (rc)
         warn(rc == -7 ? "MEMORY FULL: NOT SAVED" : "SAVE FAILED", 0);
-    else
+    else {
         say("SAVED", 0);
+        tape_t = plat_ms() | 1u;
+    }
     if (!rc)
         ui.dirty = 0;
 }
@@ -4553,7 +4556,40 @@ static void draw_flip(uint32_t el)
         cv_rect(240 - e, 0, 2, MAIN_H, c);
     }
 }
-int ui_animating(void) { return ui.page_t != 0; }
+/* SAVE: a cassette rises over the page, its tape winds from one reel to the other, and it drops
+ * away; the project is on the tape */
+#define TAPE_MS 900u
+static void draw_tape(uint32_t el)
+{
+    float u = (float)el / (float)TAPE_MS, ein = fm_minf((float)el / 140.0f, 1.0f), eout, dy, rl, rr, a;
+    int32_t x = 54, y, k;
+    eout = el > TAPE_MS - 180u ? (float)(el - (TAPE_MS - 180u)) / 180.0f : 0.0f;
+    ein = ein * ein * (3.0f - 2.0f * ein);
+    dy = 12.0f * (1.0f - ein) + 150.0f * eout * eout;
+    y = 31 + (int32_t)dy;
+    rbox(x, y, 132, 76, 8, C_LINE);
+    rframe(x, y, 132, 76, 8, C_DIM);
+    rbox(x + 8, y + 6, 116, 16, 3, C_KNOB(0));
+    text_c(120, vc(&FONT_XS, y + 6, 16), &FONT_XS, inst_name_at(inst_pos()), C_ONFILL);  /* its label */
+    rbox(x + 16, y + 27, 100, 36, 7, C_BG);
+    rl = 15.0f - 7.0f * u;                             /* the tape leaves the left reel ... */
+    rr = 8.0f + 7.0f * u;                              /* ... for the right one */
+    disc(92.0f, (float)y + 45.0f, rl, mixc(C_BG, C_KNOB(0), 0.55f));
+    disc(148.0f, (float)y + 45.0f, rr, mixc(C_BG, C_KNOB(0), 0.55f));
+    aline(92.0f, (float)y + 45.0f + rl, 120.0f, (float)y + 68.0f, C_KNOB(0), 1.0f);
+    aline(120.0f, (float)y + 68.0f, 148.0f, (float)y + 45.0f + rr, C_KNOB(0), 1.0f);
+    rbox(113, y + 66, 14, 5, 2, C_GRAY);              /* the head the tape runs over */
+    for (k = 0; k < 2; k++) {                         /* the hubs turn */
+        float cx = k ? 148.0f : 92.0f, cy = (float)y + 45.0f;
+        int j;
+        disc(cx, cy, 6.0f, C_INK);
+        for (j = 0; j < 3; j++) {
+            a = (float)el * 0.012f + (float)j * 2.0944f;
+            aline(cx, cy, cx + 5.5f * fm_cosf(a), cy + 5.5f * fm_sinf(a), C_LINE, 1.0f);
+        }
+    }
+}
+int ui_animating(void) { return ui.page_t != 0 || tape_t != 0; }
 
 static void draw_main(void)
 {
@@ -4584,6 +4620,13 @@ static void draw_main(void)
             ui.page_t = 0;
         else
             draw_flip(el);
+    }
+    if (tape_t) {
+        uint32_t el = plat_ms() - tape_t;
+        if (el >= TAPE_MS)
+            tape_t = 0;
+        else
+            draw_tape(el);
     }
     cv_commit_rect(1, 0, MAIN_Y);
 }
@@ -4846,6 +4889,50 @@ static void autosave(void)
     }
 }
 
+/* the screen at rest: 30 s untouched, nothing playing or sounding. Four pads in the knobs'
+ * colours, dimmed, drift on slow orbits and breathe once a bar at the tempo; the instrument's
+ * name and the tempo stay. Drawn whole at a few frames a second; anything wakes it. */
+#define IDLE_MS 30000u
+static uint8_t idle_on;
+static int idle_now(void)
+{
+    uint32_t i;
+    if (seq.playing || seq.req_stop || ui.rec || ui.page_t || tape_t || perf_testing() || ui.page == P_PERF ||
+        plat_ms() - ui.act_t < IDLE_MS)
+        return 0;
+    for (i = 0; i < NPARTS; i++)
+        if (eng_peak[i] > 300u)                        /* still sounding (a tail, MIDI from outside) */
+            return 0;
+    return 1;
+}
+static void draw_idle(void)
+{
+    float t = (float)(plat_ms() - ui.act_t - IDLE_MS) / 1000.0f;
+    float bar = seq.bpm > 1.0f ? 240.0f / seq.bpm : 2.0f, ph = t / bar - (float)(int32_t)(t / bar);
+    float br = 0.5f - 0.5f * fm_cosf(6.2832f * ph);    /* one breath a bar */
+    float in = fm_minf(t / 1.5f, 1.0f);                /* it fades in */
+    char b[12];
+    int32_t y0, k;
+    for (y0 = 0; y0 < 240; y0 += 120) {
+        cv_begin(240, 120, C_BG);
+        cv_oy = -y0;
+        cv_y0 = 0;
+        cv_y1 = 120;
+        for (k = 0; k < 4; k++) {
+            float a = t * (0.11f + 0.03f * (float)k) + (float)k * 1.5708f;
+            float cx = 120.0f + 62.0f * fm_cosf(a), cy = 104.0f + 44.0f * fm_sinf(a * 1.3f);
+            float r = 13.0f + 5.0f * br;
+            circle(cx, cy, r + 8.0f + 10.0f * br, mixc(C_BG, C_KNOB(k), 0.18f * in));
+            disc(cx, cy, r, mixc(C_BG, C_KNOB(k), (0.30f + 0.15f * br) * in));
+        }
+        text_c(120, 196, &FONT_M, inst_name_at(inst_pos()), mixc(C_BG, C_GRAY, in));
+        put_s(put_i(b, (int)(seq.bpm + 0.5f)), " BPM");
+        text_c(120, 222, &FONT_XS, b, mixc(C_BG, C_DIM, in));
+        cv_oy = 0;
+        cv_blit(0, (uint32_t)y0);
+    }
+}
+
 void ui_frame(void)
 {
     uint32_t i;
@@ -4865,9 +4952,18 @@ void ui_frame(void)
         *h = (uint8_t)(*h - (*h >> 3) - (*h ? 1 : 0));
         seen[i] = *h;
     }
-    draw_header();
-    draw_main();
-    draw_knobs();
+    if (idle_now()) {
+        idle_on = 1;
+        draw_idle();
+    } else {
+        if (idle_on) {                                 /* woken: everything again */
+            idle_on = 0;
+            ui_redraw();
+        }
+        draw_header();
+        draw_main();
+        draw_knobs();
+    }
     leds();
     ann_tick(plat_ms());
     ui.frame++;
@@ -4882,11 +4978,13 @@ void ui_input_only(void) { input(); }
 uint32_t ui_frame_ms(void)
 {
     uint32_t load = plat_cpu_pct();
+    if (idle_on)
+        return 66u;                                    /* at rest: a slow drift needs few frames */
     if (engine_guard_active() || load >= 85u)
         return 66u;
     if (load >= 70u)
         return 50u;
-    if (ui.page_t || load < 50u)
+    if (ui.page_t || tape_t || load < 50u)
         return 16u;
     return 33u;
 }

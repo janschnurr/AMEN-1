@@ -2,6 +2,18 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.3.1 – unreleased
+
+- **New start animation:** an old sampler records a drum break, chops it into four slices and plays
+  them; each slice strikes a pad and leaves a letter of AMEN, and the steps light the break's
+  rhythm. Drawn from the rhythm, no recording.
+- **SAVE winds a tape:** a cassette with your instrument on its label rises, winds, and drops away.
+- **At rest:** after 30 s untouched and silent, the screen dims to four breathing circles at your
+  tempo; any touch wakes it.
+- Audit: the simulator page and README describe the controls without a mode (arrow keys turn
+  PRESETS and ALGORITHM); manual screenshots renewed; X0X's unused sample upload removed (512 B of
+  RAM back).
+
 ## 1.3.0 – unreleased
 
 - **No more mode switch.** PRESETS turns through all nine instruments in one row: the kits 808,
