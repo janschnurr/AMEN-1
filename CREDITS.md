@@ -53,6 +53,12 @@ maps the same origins to files.
 
 ## AMEN-1's own
 
+AMEN-1's effects in `firmware/src/dsp/amen_fx.c` (TAPE, WOBBLE, the HALL's predelay, SPRING, the
+warm master) are AMEN-1's own code. The SPRING follows the published idea of a chain of stretched
+allpass filters for a spring's chirp (J. Parker, "Efficient Dispersion Generation Structures for
+Spring Reverb Emulation", EURASIP Journal on Advances in Signal Processing, 2011); no code was
+taken from it.
+
 The AMEN-1 name, start screen, monogram, palette and the restyled web pages are AMEN-1's own design.
 The OP-1 by Teenage Engineering is a design inspiration only: no code, graphics, data or sounds of
 it, or of any closed-source firmware, are in AMEN-1.

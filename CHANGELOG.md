@@ -2,6 +2,20 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 0.4.0 (M4, effects) – unreleased
+
+- **New effects:** TAPE as a COLOR type (warm, rounded drive, the top end softens as you push it),
+  WOBBLE (wow and flutter like a worn tape), a HALL and a SPRING reverb next to the ROOM.
+- **Filter TYPE:** besides the one-knob DJ filter, a plain low-pass, band-pass or high-pass with
+  CUTOFF and RESO.
+- **DELAY PING:** throws the echoes left and right.
+- **WARM MASTER** (GLO, on by default): gentle saturation and a soft top on the whole mix.
+- **Every FX slot has its own moving picture:** the filter's curve with your sound through it, the
+  wave through the drive's character (tape reels for TAPE), echoes pulsing in the delay's rhythm, a
+  room, a hall or a spring with your hits rippling through, and the kick's pump over time. Each
+  knob's part is drawn in its colour and lights up while you turn it.
+- Older projects open unchanged: the new knobs start at DJ, ROOM and no wobble. The delay LEVEL moved off the FX page (the SEND knobs set how much reaches it).
+
 ## 0.3.1 (M3, synth pictures) – unreleased
 
 - **Every synth sound has its own moving picture** on the play page, like the OP-1's: the RHODES

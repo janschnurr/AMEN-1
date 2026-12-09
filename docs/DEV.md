@@ -95,10 +95,10 @@ then open <http://localhost:8077/>: AMEN-1 in the browser.
 ## Releases
 
 ```bash
-tools/release.sh 0.3.1
+tools/release.sh 0.4.0
 ```
 
-builds `build/amen1-0.3.1.fwsc`, runs all tests against it, builds the emulator and the site in
+builds `build/amen1-0.4.0.fwsc`, runs all tests against it, builds the emulator and the site in
 `build/pages`. To try the installer with your own build, serve that folder locally
 (`cd build/pages && python3 -m http.server 8000`, open <http://localhost:8000/install/>; Web MIDI
 needs localhost or https).

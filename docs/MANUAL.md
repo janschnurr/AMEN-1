@@ -260,13 +260,14 @@ SEND knobs (DRUM home, SYNTH EDIT) set how much of each voice goes to the delay 
 
 | Slot | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 | Picture |
 |---|---|---|---|---|---|
-| FILTER | FILTER (left: low-pass, right: high-pass, middle: off) | RESO | | | the filter's curve |
-| COLOR | DRIVE | TYPE | COMP | | a wave, driven |
-| DELAY | TIME | FEEDBACK | TONE | LEVEL | the echoes |
-| SPACE | DECAY | TONE | LOW CUT | LEVEL | rooms in rooms |
-| PUMP | AMOUNT | RELEASE | | | the mix ducking on the kick |
+| FILTER | FILTER (TYPE DJ: left low-pass, right high-pass, middle off) or CUTOFF (LP, BP, HP) | RESO | TYPE: DJ, LP, BP, HP | | the filter's curve over the spectrum, and your sound through it |
+| COLOR | DRIVE | TYPE: OFF, DIODE, SOFT, SAT, FUZZ, PDIST, FOLD, CRUSH, TAPE | WOBBLE (wow and flutter, as a worn tape) | COMP | your sound's wave through the character; tape reels for TAPE and WOBBLE |
+| DELAY | TIME | FEEDBACK | TONE | PING (the echoes left and right) | the echoes, spaced by the time, pulsing in its rhythm |
+| SPACE | TYPE: ROOM, HALL, SPRING | SIZE | TONE | MIX | a room, a hall's arches or a spring, with your hits rippling through |
+| PUMP | AMOUNT | RELEASE | | | the mix ducking on the kick, over time |
 
-The master limiter is always on. The warm tape colour on the master comes in M4.
+The master limiter is always on. **WARM MASTER** (GLO, on by default) puts a gentle tape-like
+saturation and a soft top-end roll-off on the whole mix; switch it off for a clean master.
 
 ---
 
@@ -291,6 +292,7 @@ nothing happens by accident. GLO again goes back.
 | 2ND CORE | The second processor core (from the next power-on) |
 | PERFORMANCE | How hard the FM-1 works (turn knob 1 to open) |
 | PERF TEST | A 15-second load test that puts your project back afterwards |
+| WARM MASTER | Gentle saturation and a soft top on the whole mix: ON (default) or OFF |
 | FACTORY RESET | The factory sound and an empty beat (turn twice) |
 | ABOUT | The version, and how full the memory is |
 

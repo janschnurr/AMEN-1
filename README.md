@@ -39,7 +39,7 @@ See [docs/DEV.md](docs/DEV.md) (setup on Linux/WSL, build, tests, simulator, rel
 ```
 ./build.sh                 # build/x0x.fwsc (development build)
 tests/run_tests.sh         # all host tests, including the whole app in the simulator
-tools/release.sh 0.3.1     # release package, tests and the GitHub Pages site in build/pages
+tools/release.sh 0.4.0     # release package, tests and the GitHub Pages site in build/pages
 ```
 
 ## Licence and credits
