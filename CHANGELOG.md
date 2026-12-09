@@ -2,7 +2,13 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
-## 1.5.0 – unreleased
+## 1.5.1 – unreleased
+
+- **Every instrument change has an entrance:** the new instrument opens from a line, and the line is
+  its sound (a kit's hits, a bass's swell, keys dying away, a pad's slow waves, a lead's saw), in the
+  pink and lilac of the first two knobs. Before, kit to kit and synth to synth just cut over.
+
+## 1.5.0
 
 - **Longer beats:** SEQ's new **BARS** knob makes the beat 1, 2 or 4 bars long (16, 32, 64 steps).
   A new bar starts as a copy, so variations and fills are a few steps changed. **OCT− / OCT+** page

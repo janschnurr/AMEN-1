@@ -230,6 +230,7 @@ static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP
  * are read from it, and a 4 KB erase takes tens of ms) */
 static uint8_t save_wait;
 static uint32_t tape_t;                /* when SAVE wrote the project: the tape winds (draw_tape), 0 none */
+static uint32_t inst_t;                /* when PRESETS changed the instrument: its entrance (draw_inst_in), 0 none */
 static char tape_lbl[24];              /* its label: the instrument (and the USER preset SAVE stored) */
 static uint8_t user_req;               /* SAVE pressed on a USER preset: stored with the next save */
 static int user_store(void);
@@ -1396,6 +1397,7 @@ static void inst_apply(void)
     inst_pend = -1;
     if (p < 0 || p == inst_pos())
         return;
+    inst_t = plat_ms() | 1u;                           /* the new instrument comes in (draw_inst_in) */
     if (p < NDINST) {
         mode_set(M_DRUM);
         if (p != ui.inst[M_DRUM])
@@ -1411,6 +1413,7 @@ static void inst_apply(void)
             mark_dirty();
         }
     }
+    ui.page_t = 0;                                     /* the entrance, not a page turn */
     say_mode_inst();
 }
 
@@ -4821,6 +4824,60 @@ static void draw_flip(uint32_t el)
         cv_rect(240 - e, 0, 2, MAIN_H, c);
     }
 }
+/* PRESETS: the new instrument's entrance, over its own page (which already shows: the old one is not kept) */
+#define INST_MS 420u
+static float sstep(float u) { u = sat(u); return u * u * (3.0f - 2.0f * u); }
+static int inst_family(void)                          /* 0 a kit, then the synth's group: 1 BASS 2 KEYS 3 PAD 4 LEAD */
+{
+    int g;
+    if (ui.mode == M_DRUM)
+        return 0;
+    syn_at(ui.inst[M_SYNTH], &g);
+    return 1 + g;
+}
+/* the family's sound as a line, -1..1 at x of 0..1: a kit's hits, a bass's slow swell, keys struck and dying,
+ * a pad's two slow waves, a lead's saw */
+static float fam_wave(int f, float x)
+{
+    float ph;
+    switch (f) {
+    case 0: ph = x * 4.0f - (float)(int)(x * 4.0f); return fm_expf(-ph * 9.0f) * (fm_sinf(ph * 60.0f) > 0.0f ? 1.0f : -1.0f);
+    case 1: return fm_sinf(x * 6.2832f * 1.5f);
+    case 2: ph = x * 2.0f - (float)(int)(x * 2.0f); return fm_expf(-ph * 3.5f) * fm_sinf(x * 6.2832f * 7.0f);
+    case 3: return 0.6f * fm_sinf(x * 6.2832f * 1.0f) + 0.4f * fm_sinf(x * 6.2832f * 2.5f + 1.0f);
+    default: ph = x * 5.0f - (float)(int)(x * 5.0f); return 1.0f - 2.0f * ph;
+    }
+}
+static void inst_label(int32_t cy, uint16_t c)        /* the instrument's name, its group small above */
+{
+    const char *g = ui.mode == M_SYNTH ? syn_group() : MODE_N[M_DRUM];
+    text_c(120, vc(&FONT_XS, cy - 22, 12), &FONT_XS, g, c);
+    text_c(120, vc(&FONT_M, cy - 10, 26), &FONT_M, inst_name(ui.mode), c);
+}
+/* the page opens from a line, and the line is the new instrument's sound (a kit's hits, a bass's swell, keys
+ * dying away, a pad's slow waves, a lead's saw) in the first two knob colours; it flattens as the page opens,
+ * the name on it at first. Background only where the page is not open yet: no copy of the old page */
+static void draw_inst_in(uint32_t el)
+{
+    float u = (float)el / (float)INST_MS, e = sstep(u), h = (float)MAIN_H * e, amp = 18.0f * (1.0f - e) + 2.0f;
+    float cy = (float)MAIN_H * 0.5f, py0 = 0.0f, py1 = 0.0f;
+    int f = inst_family(), x;
+    for (x = 0; x <= 240; x += 4) {
+        float wv = fam_wave(f, (float)x / 240.0f) * amp;
+        float t0 = cy - h * 0.5f - wv, b0 = cy + h * 0.5f + wv;
+        if (t0 > 0.0f)
+            cv_rect(x, 0, 4, (int32_t)t0, C_BG);
+        if (b0 < (float)MAIN_H)
+            cv_rect(x, (int32_t)b0, 4, MAIN_H - (int32_t)b0, C_BG);
+        if (x) {
+            aline((float)(x - 4), py0, (float)x, t0, C_KNOB(0), 1.0f);
+            aline((float)(x - 4), py1, (float)x, b0, C_KNOB(1), 1.0f);
+        }
+        py0 = t0, py1 = b0;
+    }
+    if (u < 0.45f)
+        inst_label((int32_t)cy + 6, blend(C_INK, C_BG, (int)(u * 30.0f)));
+}
 /* SAVE: a cassette rises over the page, its tape winds from one reel to the other, and it drops
  * away; the project is on the tape */
 #define TAPE_MS 900u
@@ -4854,7 +4911,7 @@ static void draw_tape(uint32_t el)
         }
     }
 }
-int ui_animating(void) { return ui.page_t != 0 || tape_t != 0; }
+int ui_animating(void) { return ui.page_t != 0 || tape_t != 0 || inst_t != 0; }
 
 static void draw_main(void)
 {
@@ -4885,6 +4942,13 @@ static void draw_main(void)
             ui.page_t = 0;
         else
             draw_flip(el);
+    }
+    if (inst_t) {
+        uint32_t el = plat_ms() - inst_t;
+        if (el >= INST_MS)
+            inst_t = 0;
+        else
+            draw_inst_in(el);
     }
     if (tape_t) {
         uint32_t el = plat_ms() - tape_t;
@@ -5167,7 +5231,7 @@ static uint8_t idle_on;
 static int idle_now(void)
 {
     uint32_t i;
-    if (seq.playing || seq.req_stop || ui.rec || ui.page_t || tape_t || perf_testing() || ui.page == P_PERF ||
+    if (seq.playing || seq.req_stop || ui.rec || ui.page_t || tape_t || inst_t || perf_testing() || ui.page == P_PERF ||
         plat_ms() - ui.act_t < IDLE_MS)
         return 0;
     for (i = 0; i < NPARTS; i++)
@@ -5254,7 +5318,7 @@ uint32_t ui_frame_ms(void)
         return 66u;
     if (load >= 70u)
         return 50u;
-    if (ui.page_t || tape_t || load < 50u)
+    if (ui.page_t || tape_t || inst_t || load < 50u)
         return 16u;
     return 33u;
 }

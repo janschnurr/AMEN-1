@@ -75,7 +75,11 @@ sound comes back. Factory presets never change; your places stay through a new p
 RESET. For a kit a place holds every voice's sound (but not the pans and sends), for a synth every
 knob of every page. Like every save, it waits until the beat is stopped.
 
-![Turning PRESETS through the instruments: a row of dots points while you turn, and the page turns when the knob rests.](img/amen-presets.gif "PRESETS")
+When the knob rests, the new instrument opens from a line, and the line is its sound: a kit's hits, a
+bass's slow swell, keys struck and dying away, a pad's soft waves, a lead's saw. It flattens as the page
+opens, the instrument's name on it at first.
+
+![Turning PRESETS through the instruments: a row of dots points while you turn; when the knob rests, the new instrument opens from a line drawn as its sound.](img/amen-presets.gif "PRESETS")
 
 The top line of the screen always shows where you are: a coloured tab (pink DRUM for a kit,
 lilac BASS, KEYS, PAD or LEAD for a synth), the instrument and its preset (a USER one in the tab's colour), the tempo, a mint play sign while it plays and a red
