@@ -3,7 +3,7 @@
 # AMEN-1: one command for a release. Builds the release package (build/amen1-VERSION.fwsc), runs
 # every host test against it, builds the browser emulator and the GitHub Pages site (build/pages).
 # Publishing is a separate, deliberate step: tools/publish_pages.sh VERSION (pushes gh-pages), and
-# a git tag vVERSION.
+# a git tag amen1-VERSION (X0X's own v1.0.1.. tags are in this repo too).
 #   tools/release.sh 0.0.1
 # Environment (see docs/DEV.md): JIELI_TOOLCHAIN, AC79_SDK, PYTHON (with Pillow), Emscripten on
 # PATH (or ~/emsdk), and the test references next to the repository.
@@ -41,4 +41,4 @@ echo "release $V ready:"
 echo "  package  $PKG  ($(wc -c < "$PKG") B)"
 echo "  sha256   build/amen1-$V.fwsc.sha256"
 echo "  site     build/pages  (try: cd build/pages && python3 -m http.server 8000)"
-echo "next: git tag v$V && git push origin v$V; tools/publish_pages.sh $V"
+echo "next: git tag amen1-$V && git push origin amen1-$V; tools/publish_pages.sh $V"

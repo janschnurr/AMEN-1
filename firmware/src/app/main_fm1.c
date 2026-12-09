@@ -156,13 +156,10 @@ void fm1_timer5_irq(void)
         static uint8_t bl_pulsed;
         uint8_t d = bl_duty;
         if (d < 10u) {
-            if (sub < d)
-                FM1_LCD_PA_OUT &= ~FM1_LCD_BL;
-            else
-                FM1_LCD_PA_OUT |= FM1_LCD_BL;
+            fm1_lcd_bl(sub < d);
             bl_pulsed = 1;
         } else if (bl_pulsed) {
-            FM1_LCD_PA_OUT &= ~FM1_LCD_BL;          /* full again: on, and left alone */
+            fm1_lcd_bl(1);                          /* full again: on, and left alone */
             bl_pulsed = 0;
         }
     }

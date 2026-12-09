@@ -106,7 +106,7 @@ needs localhost or https).
 Publishing, after checking the release:
 
 1. Add the version to `CHANGELOG.md` and commit.
-2. `git tag v0.0.1 && git push origin main v0.0.1`
+2. `git tag amen1-1.0.1 && git push origin main amen1-1.0.1` (tags are `amen1-VERSION`: X0X's own `v1.0.1` and later are in the repo too; up to 1.0.0 AMEN-1 used `vVERSION`)
 3. `tools/publish_pages.sh 0.0.1` pushes the site to the `gh-pages` branch
    (<https://janschnurr.github.io/AMEN-1/>; in the repository's settings, Pages must serve the
    `gh-pages` branch).

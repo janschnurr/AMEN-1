@@ -6,7 +6,7 @@ name: Build and attest firmware
 
 on:
   push:
-    tags: ['v[0-9]*']
+    tags: ['v[0-9]*', 'amen1-[0-9]*']   # AMEN-1: amen1-X.Y.Z (X0X's own v1.0.1.. tags are in this repo)
   workflow_dispatch:
 
 permissions:
@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" != refs/tags/* ]]; then exit 0; fi
-          version=${GITHUB_REF_NAME#v}
+          version=${GITHUB_REF_NAME#v}; version=${version#amen1-}
           # Match the version syntax accepted by tools/build.py.
           [[ "$version" =~ ^[0-9]{1,2}\.[0-9]{1,2}(\.[0-9]{1,2})?(-[A-Za-z0-9]+)?$ ]]
           flags=(--prerelease=false)
@@ -61,7 +61,7 @@ jobs:
         test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
         mkdir -p build/release-assets
         if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-          version=${GITHUB_REF_NAME#v}
+          version=${GITHUB_REF_NAME#v}; version=${version#amen1-}
           ./build.sh --release "$version"
           cp "build/amen1-$version.fwsc" build/release-assets/
           cp build/x0x.bin "build/release-assets/amen1-$version-app.bin"

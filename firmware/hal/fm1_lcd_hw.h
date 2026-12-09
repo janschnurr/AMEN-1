@@ -32,6 +32,15 @@
 
 static uint32_t fm1_lcd_timeouts;
 
+/* AMEN-1: the backlight on or off (TIMER5 pulses it for GLO BRIGHTNESS) */
+FM1_INLINE void fm1_lcd_bl(int on)
+{
+    if (on)
+        FM1_LCD_PA_OUT &= ~FM1_LCD_BL;
+    else
+        FM1_LCD_PA_OUT |= FM1_LCD_BL;
+}
+
 
 FM1_INLINE void fm1_lcd_hw_init(void)
 {
