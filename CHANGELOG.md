@@ -2,6 +2,23 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 0.3.1 (M3, synth pictures) – unreleased
+
+- **Every synth sound has its own moving picture** on the play page, like the OP-1's: the RHODES
+  opened up with a tine over each key, WURLI's reeds, the HOUSE PNO's strings and hammers, the
+  BELL's tubes, the ORGAN's drawbars, valve and Leslie, the REESE's two drifting saws, the 808's
+  woofer, SUB's sphere, ACID's squelching drop, FM's planet and moons, WARM's clouds, AIR's wind,
+  STRINGS' standing waves, the PLUCK's strings and the SOFT LEAD's comet.
+- **You see what a knob does:** the parts a knob changes are drawn in its colour; while you turn
+  it they light up and the rest steps back.
+- **Keys coupled one to one:** on RHODES, WURLI and HOUSE PNO each key strikes its own tine, reed
+  or string; on BELL each note name rings its own tube.
+- **Smooth at any frame rate:** the screen draws fewer frames when the audio is busy, and the
+  pictures now move by the clock, glide, fade and blur instead of jumping, so they look the same
+  at 15 or 60 frames a second.
+- **Fixed:** the FM bass could not be picked (BASS stopped at ACID).
+- Drawing circles is quicker (same picture), which helps the drum pictures too.
+
 ## 0.3.0 (M3, synth) – unreleased
 
 - **SYNTH plays its own synth now:** six voices on the FM-1's second core, every key its own
