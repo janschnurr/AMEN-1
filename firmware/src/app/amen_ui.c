@@ -2439,13 +2439,100 @@ static void mach_sp12(void)
     text_c(45, vc(&FONT_T, 32, 10), &FONT_T, "SP-12", dim(C_INK, 8));
 }
 
+/* The SP-12 kit is a sampler's: it had no drums of its own, it played real kits. So its picture is the
+ * kit itself (the user's call, 2026-12-09), the others are their machines */
+static void port_kit(void)
+{
+    static const uint8_t style_of[NDINST] = {0, 1, 2, 0, 0};
+    int in = ui.inst[M_DRUM], st = style_of[in], r;
+    float S = in == 3 ? 0.82f : 1.0f, ox = 120.0f, oy = 50.0f;
+    vstate_t v[NROLE];
+    for (r = 0; r < NROLE; r++)
+        vstate(r, &v[r]);
+#define PX(x) (ox + ((x) - 120.0f) * S)
+#define PY(y) (oy + ((y) - 50.0f) * S)
+    /* hats, left: the top one lifts on the open hat, shuts on the closed */
+    {
+        float gap = 1.0f + v[R_OH].ring * 7.0f * (1.0f - v[R_CH].h);
+        uint16_t c = pcol(R_CH, &v[R_CH], C_AMB), co = pcol(R_OH, &v[R_OH], C_AMB);
+        cv_line((int32_t)PX(24), (int32_t)PY(30), (int32_t)PX(24), (int32_t)PY(84), C_LINE);
+        thick(PX(6), PY(32), PX(42), PY(32), 3.0f * S, c);
+        thick(PX(6), PY(30 - gap), PX(42), PY(30 - gap), 3.0f * S, co);
+        if (ui.voice == R_CH || ui.voice == R_OH)
+            rframe((int32_t)PX(2), (int32_t)PY(20), (int32_t)(44 * S), (int32_t)(18 * S), 3, C_INK);
+    }
+    /* ride / cowbell and the crash: tilted bars that rock while they ring */
+    {
+        float t1 = fm_sinf((float)v[R_X1].age * 0.03f) * v[R_X1].ring * 6.0f;
+        float t2 = fm_sinf((float)v[R_X2].age * 0.04f) * v[R_X2].ring * 4.0f;
+        cv_line((int32_t)PX(206), (int32_t)PY(18), (int32_t)PX(206), (int32_t)PY(84), C_LINE);
+        thick(PX(184), PY(14 + t1), PX(228), PY(8 - t1), 3.0f * S, pcol(R_X1, &v[R_X1], C_AMB));
+        disc(PX(206), PY(11), 2.5f * S, pcol(R_X1, &v[R_X1], C_INK));
+        if (kit())                                     /* 808 engine: a cowbell on the kick */
+            fill_tri(PX(114), PY(14 - v[R_X2].h * 2), PX(126), PY(14 - v[R_X2].h * 2), PX(120), PY(26), pcol(R_X2, &v[R_X2], C_WARN), 16u);
+        else
+            thick(PX(56 - t2), PY(8 + t2), PX(92), PY(10 - t2), 2.5f * S, pcol(R_X2, &v[R_X2], C_AMB));
+        if (ui.voice == R_X1)
+            rframe((int32_t)PX(180), (int32_t)PY(2), (int32_t)(52 * S), (int32_t)(18 * S), 3, C_INK);
+        if (ui.voice == R_X2)
+            rframe((int32_t)(kit() ? PX(110) : PX(52)), (int32_t)PY(2), (int32_t)((kit() ? 20 : 44) * S), (int32_t)(26 * S), 3, C_INK);
+    }
+    /* snare: a flat drum on its stand, the wires rattling under it as long as it rings */
+    {
+        const vstate_t *q = &v[R_SD];
+        uint16_t c = pcol(R_SD, q, C_DRUM);
+        int32_t x0 = (int32_t)PX(40), y0 = (int32_t)PY(46 - q->h * 2), w = (int32_t)(40 * S), k;
+        cv_line((int32_t)PX(60), y0 + 12, (int32_t)PX(60), (int32_t)PY(84), C_LINE);
+        if (q->ring > 0.0f)
+            rframe(x0 - 3, y0 - 3, w + 6, (int32_t)(16 * S) + 6, 4, dim(C_ACT, (int)(q->ring * 9.0f)));
+        box(x0, y0, w, (int32_t)(5 * S), st == 1 ? dim(c, 6) : c);
+        box(x0, y0 + (int32_t)(5 * S), w, (int32_t)(9 * S), dim(c, st == 1 ? 4 : 9));
+        if (st == 1)
+            rframe(x0, y0, w, (int32_t)(14 * S), 2, c);
+        for (k = 0; k < 9; k++) {                      /* the wires */
+            int32_t wx = x0 + 3 + k * (w - 6) / 9, j = (int32_t)(q->ring * 2.0f * ((k + (int32_t)(q->age / 30u)) & 1 ? 1 : -1));
+            cv_line(wx, y0 + (int32_t)(15 * S) + j, wx + (w - 6) / 9, y0 + (int32_t)(15 * S) - j, dim(C_INK, 4 + (int)(q->ring * 8.0f)));
+        }
+        disc((float)(x0 + w - 2), (float)y0 + 1.0f, 2.0f, pcol(R_RS, &v[R_RS], C_INK));   /* the rim */
+        if (ui.voice == R_SD || ui.voice == R_RS)
+            rframe(x0 - 3, y0 - 3, w + 6, (int32_t)(20 * S) + 6, 4, C_INK);
+    }
+    /* clap: a burst over the snare */
+    {
+        const vstate_t *q = &v[R_CP];
+        float cx = PX(88), cy = PY(28), L = 3.0f + q->ring * 8.0f;
+        int k;
+        for (k = 0; k < 8; k++) {
+            float a = (float)k * 0.785398f;
+            cv_line((int32_t)(cx + fm_cosf(a) * 3.0f), (int32_t)(cy + fm_sinf(a) * 3.0f), (int32_t)(cx + fm_cosf(a) * (3.0f + L)),
+                    (int32_t)(cy + fm_sinf(a) * (3.0f + L)), pcol(R_CP, q, C_WARN));
+        }
+        if (ui.voice == R_CP)
+            circle(cx, cy, 14.0f, C_INK);
+    }
+    /* the drums */
+    kit_drum(PX(196), PY(58), (13.0f + (1.0f - v[R_LT].tune) * 4.0f) * S, R_LT, &v[R_LT], C_AMB, st);
+    kit_drum(PX(120), PY(56), (20.0f + (1.0f - v[R_BD].tune) * 8.0f) * S, R_BD, &v[R_BD], C_DRUM, st);
+    kit_drum(PX(98), PY(22), (8.0f + (1.0f - v[R_MT].tune) * 3.0f) * S, R_MT, &v[R_MT], C_AMB, st);
+    kit_drum(PX(144), PY(22), (7.0f + (1.0f - v[R_HT].tune) * 3.0f) * S, R_HT, &v[R_HT], C_AMB, st);
+    {                                                  /* the badge on the kick */
+        int32_t w = tw(&FONT_T, DINST[in].name) + 8;
+        box((int32_t)PX(120) - w / 2, (int32_t)PY(52), w, 10, C_BG);
+        text_c((int32_t)PX(120), vc(&FONT_T, (int32_t)PY(52), 10), &FONT_T, DINST[in].name, C_INK);
+    }
+#undef PX
+#undef PY
+    if (in == 4)                                       /* SP-12: crushed, as hard as the kit */
+        crush_band(0, PORT_H, 1 + (int)((pot01(kit_target(), veng(0), "Drive") + pot01(kit_target(), veng(1), "Drive")) * 2.0f));
+}
+
 static void port_machine(void)
 {
     switch (ui.inst[M_DRUM]) {
     case 1: mach_909(); break;
     case 2: mach_707(); break;
     case 3: mach_606(); break;
-    case 4: mach_sp12(); break;
+    case 4: port_kit(); break;
     default: mach_808(); break;
     }
 }
