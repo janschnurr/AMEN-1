@@ -15,8 +15,9 @@ an instrument, not a DAW. Less is more: every button does what its label says, n
 
 The full plan is in [SPEC.md](SPEC.md), the manual in [docs/MANUAL.md](docs/MANUAL.md).
 
-> **Status: 0.2.x (milestone M2).** Drums: five instruments (808, 909, 707, 606, SP-12) with their
-> flavors and a stage each, on X0X's engines. The synth engines (M3) and the final effects (M4) follow; see
+> **Status: 0.3.x (milestone M3).** Drums: five instruments (808, 909, 707, 606, SP-12) with their
+> flavors. Synth: bass, keys, pads and leads on Felucca's ANALOG, FM and WHEEL engines, with key &
+> scale, chords, chord names and an arpeggiator. The final effects (M4) follow; see
 > [CHANGELOG.md](CHANGELOG.md).
 
 ## Try, install, go back
@@ -38,7 +39,7 @@ See [docs/DEV.md](docs/DEV.md) (setup on Linux/WSL, build, tests, simulator, rel
 ```
 ./build.sh                 # build/x0x.fwsc (development build)
 tests/run_tests.sh         # all host tests, including the whole app in the simulator
-tools/release.sh 0.2.0     # release package, tests and the GitHub Pages site in build/pages
+tools/release.sh 0.3.0     # release package, tests and the GitHub Pages site in build/pages
 ```
 
 ## Licence and credits

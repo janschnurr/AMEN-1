@@ -2,6 +2,34 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 0.3.0 (M3, synth) – unreleased
+
+- **SYNTH plays its own synth now:** six voices on the FM-1's second core, every key its own
+  note. PRESETS picks the instrument, ALGORITHM the flavor:
+  BASS: SUB, REESE, 808 BASS, ACID (the 303), FM ·
+  KEYS: RHODES, WURLI, ORGAN, HOUSE ORG, HOUSE PNO ·
+  PAD: WARM, AIR, STRINGS ·
+  LEAD: BELL, PLUCK, SOFT LEAD.
+- **Three engines:** ANALOG (bass, pads, leads), FM (Rhodes, Wurli, piano, bell, FM bass) and
+  WHEEL (the organs), from Felucca. ACID stays the 303.
+- **The knobs:** on the play page the flavor's four macros (e.g. REESE: DETUNE, CUTOFF, RESO,
+  GLIDE). EDIT has four more and SEND, ENV the envelope, LFO the wobble and POLY/MONO. Basses
+  play mono and glide.
+- **Key & scale (SEL):** KEY, SCALE (seven: MINOR, MAJOR, DORIAN, PHRYGIAN, LYDIAN, MIXOLYD,
+  HARM MIN) and MODE. HINT lights the scale on the keys, the key's own notes bright. LOCK plays
+  only the lit keys.
+- **Chords (ARP > CHORD):** one key plays the chord on that scale tone: TRIAD, 7TH, 9TH, 11TH.
+  In D# minor with 9TH: D# gives D#m9, B Bmaj9, F# F#maj9; with 11TH A# gives A#m11.
+- **Chord names:** the screen names the note or chord you play in Ableton's spelling (D#m9,
+  A#m11), also when you hold the notes yourself.
+- **Arpeggiator (ARP):** UP, DOWN, UP/DN, RANDOM at 1/4 to 1/32 (also triplets), on the beat
+  while the drums play; HOLD keeps it going.
+- **KEY VELOCITY in GLO:** SOFT, MEDIUM, HARD. The FM-1's keys can't feel how hard you strike
+  them, so this sets it for every note (the FM sounds get brighter with HARD).
+- The synth's instrument, flavor, knobs, key & scale, chord and arp settings are saved.
+- The sounds are first versions, set by reading the engines. Tuning by ear follows from your
+  feedback. Pictures per sound follow once everything works.
+
 ## 0.2.0 (M2, drums) – unreleased
 
 - **Five drum instruments:** 808, 909, 707, 606 and SP-12. Turn PRESETS to pick one.
