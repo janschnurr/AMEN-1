@@ -244,6 +244,11 @@ static inline void d9_shape_prep(d9_shape_t *s, float drive, int type)
         s->c2 = k * 2.5f;
         break;
     }
+    case 7:                                                          /* AMEN-1 SP12 */
+        s->c1 = 2048.0f;
+        s->c2 = 44100.0f / 26040.0f;
+        s->g = 1.0f / fm_sqrtf(1.0f + k);
+        break;
     case 6:                                                          /* crush */
         s->c1 = 1.5f + 9.0f / k;
         s->c2 = k < 1.0f ? 1.0f : 1.0f + (k - 1.0f) * 1.7f;
@@ -273,6 +278,14 @@ D9_NOINLINE float d9_shape_other(const d9_shape_t *s, float x, float *st)
         if (body < -1.0f) body = -1.0f;
         v = 0.62f * v + 0.38f * body;
         return v * s->g;
+    }
+    case 7: {   /* AMEN-1 SP12: driven into a 12-bit converter that clips softly, held at 26.04 kHz */
+        float v = x * (1.0f + k);
+        v = v > 1.0f ? 1.0f : v < -1.0f ? -1.0f : v * (1.5f - 0.5f * v * v);
+        v = fm_floorf(v * s->c1 + 0.5f) / s->c1;
+        st[1] += 1.0f;
+        if (st[1] >= s->c2) { st[1] -= s->c2; st[0] = v; }
+        return st[0] * s->g;
     }
     case 6: {   /* bitcrush: quantise + decimate */
         float q = fm_floorf(x * s->c1 + 0.5f) * s->g;

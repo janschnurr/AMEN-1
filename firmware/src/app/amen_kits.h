@@ -26,8 +26,9 @@ typedef struct {
 
 /* a voice's drive stage: CRUSH quantises and decimates (12-bit-ish at a moderate drive), SAT
  * rounds the peaks */
-enum { DIST_SAT = 2, DIST_CRUSH = 6 };
+enum { DIST_SAT = 2, DIST_CRUSH = 6, DIST_SP12 = 7 };
 #define CRUSH(r, d) {r, "Dist", DIST_CRUSH}, {r, "Drive", d}
+#define SP12(r, d) {r, "Dist", DIST_SP12}, {r, "Drive", d}   /* 12 bit, 26.04 kHz, a soft clip into it */
 #define SAT(r, d) {r, "Dist", DIST_SAT}, {r, "Drive", d}
 
 typedef struct {
@@ -45,9 +46,10 @@ typedef struct {
 /* ---- 808: the long boom, the hand claps, the cowbell ------------------------------------------ */
 static const kpot_t F808_CLASSIC[] = {KEND};
 static const kpot_t F808_BOOMBAP[] = {
-    {R_BD, "Decay", 72}, {R_BD, "Tone", 30}, {R_BD, "Attack", 52}, {R_BD, "Level", 72}, SAT(R_BD, 26),
-    {R_SD, "Tone", 48}, {R_SD, "Snappy", 72}, {R_SD, "Tune", 56}, SAT(R_SD, 30),
-    {R_CH, "Decay", 40}, {R_CH, "Level", 54}, {R_OH, "Decay", 60}, KEND};
+    {R_BD, "Decay", 56}, {R_BD, "Tune", 56}, {R_BD, "Tone", 30}, {R_BD, "Attack", 70}, {R_BD, "Level", 72}, SAT(R_BD, 40),
+    {R_SD, "Tune", 56}, {R_SD, "Tone", 40}, {R_SD, "Snappy", 70}, {R_SD, "Decay", 127}, SAT(R_SD, 36),
+    {R_CH, "Tune", 44}, {R_CH, "Decay", 44}, {R_CH, "Level", 34}, SP12(R_CH, 12),
+    {R_OH, "Tune", 44}, {R_OH, "Decay", 66}, {R_OH, "Level", 44}, SP12(R_OH, 12), {R_RS, "Level", 64}, KEND};
 static const kpot_t F808_DNB[] = {
     {R_BD, "Decay", 46}, {R_BD, "Tune", 80}, {R_BD, "Attack", 74}, {R_BD, "Tone", 56},
     {R_SD, "Tune", 92}, {R_SD, "Snappy", 112}, {R_SD, "Tone", 86}, {R_SD, "Decay", 82}, {R_SD, "Level", 74},
@@ -100,17 +102,20 @@ static const kpot_t F606_LOFI[] = {K606_BASE, {R_SD, "Tone", 56}, {R_CH, "Tune",
                                    {R_OH, "Tune", 66}, {R_OH, "Decay", 60}, CRUSH(R_BD, 40), CRUSH(R_SD, 44),
                                    CRUSH(R_CH, 50), CRUSH(R_OH, 50), KEND};
 
-/* ---- SP-12: everything through the crusher; the snare fat, the kick round --------------------- */
+/* ---- SP-12: everything through a 12-bit converter at 26.04 kHz (SP12); the snare fat, the kick round;
+ * LOFI keeps the coarse CRUSH ------------------------------------------------------------------ */
 static const kpot_t FSP_BOOMBAP[] = {
-    {R_BD, "Decay", 76}, {R_BD, "Tune", 30}, {R_BD, "Attack", 46}, CRUSH(R_BD, 50),
-    {R_SD, "Tune", 56}, {R_SD, "Tone", 56}, {R_SD, "Snappy", 76}, {R_SD, "Decay", 56}, CRUSH(R_SD, 56),
-    {R_CP, "Tail", 54}, CRUSH(R_CP, 52), {R_CH, "Decay", 66}, {R_CH, "Tune", 58}, CRUSH(R_CH, 54),
-    {R_OH, "Tune", 58}, CRUSH(R_OH, 54), {R_X2, "Level", 50}, CRUSH(R_X2, 54), KEND};
+    {R_BD, "Decay", 72}, {R_BD, "Tune", 40}, {R_BD, "Attack", 60}, SP12(R_BD, 34),
+    {R_SD, "Tune", 60}, {R_SD, "Tone", 52}, {R_SD, "Snappy", 80}, {R_SD, "Decay", 60}, SP12(R_SD, 38),
+    {R_CP, "Tail", 54}, SP12(R_CP, 30), {R_CH, "Decay", 92}, {R_CH, "Tune", 54}, {R_CH, "Level", 72}, SP12(R_CH, 20),
+    {R_OH, "Tune", 54}, {R_OH, "Decay", 110}, {R_OH, "Level", 66}, SP12(R_OH, 20), {R_RS, "Level", 100}, SP12(R_RS, 30),
+    {R_X2, "Level", 50}, SP12(R_X2, 20), KEND};
 static const kpot_t FSP_DUSTY[] = {
-    {R_BD, "Decay", 80}, {R_BD, "Tune", 28}, {R_BD, "Attack", 40}, CRUSH(R_BD, 70),
-    {R_SD, "Tune", 50}, {R_SD, "Tone", 46}, {R_SD, "Snappy", 70}, {R_SD, "Decay", 70}, CRUSH(R_SD, 72),
-    {R_CP, "Tail", 60}, CRUSH(R_CP, 70), {R_CH, "Decay", 68}, {R_CH, "Tune", 50}, CRUSH(R_CH, 72),
-    {R_OH, "Tune", 50}, CRUSH(R_OH, 72), {R_X2, "Level", 50}, {R_X2, "Tune", 52}, CRUSH(R_X2, 72), KEND};
+    {R_BD, "Decay", 76}, {R_BD, "Tune", 36}, {R_BD, "Attack", 44}, SP12(R_BD, 60),
+    {R_SD, "Tune", 54}, {R_SD, "Tone", 40}, {R_SD, "Snappy", 72}, {R_SD, "Decay", 70}, SP12(R_SD, 64),
+    {R_CP, "Tail", 60}, SP12(R_CP, 56), {R_CH, "Decay", 94}, {R_CH, "Tune", 46}, {R_CH, "Level", 66}, SP12(R_CH, 44),
+    {R_OH, "Tune", 46}, {R_OH, "Decay", 112}, {R_OH, "Level", 60}, SP12(R_OH, 44), {R_RS, "Level", 100}, SP12(R_RS, 50),
+    {R_X2, "Level", 50}, {R_X2, "Tune", 52}, SP12(R_X2, 44), KEND};
 static const kpot_t FSP_LOFI[] = {
     {R_BD, "Decay", 62}, {R_BD, "Tune", 32}, {R_BD, "Level", 86}, CRUSH(R_BD, 86),
     {R_SD, "Tune", 48}, {R_SD, "Tone", 40}, {R_SD, "Snappy", 60}, {R_SD, "Level", 52}, CRUSH(R_SD, 88),

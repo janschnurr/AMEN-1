@@ -1272,6 +1272,11 @@ static void shp_resolve(drum808_t *d, int s)
     p->bm = clampf((p->k - 0.85f) / 1.15f, 0.0f, 1.0f);
     p->steps = 1.5f + 9.0f / p->k;
     p->hold = p->k < 1.0f ? 1.0f : 1.0f + (p->k - 1.0f) * 1.7f;
+    if (type == 7) {                              /* AMEN-1 SP12: a 12-bit converter at 26.04 kHz */
+        p->steps = 2048.0f;
+        p->hold = 44100.0f / 26040.0f;
+        p->mk = 1.0f / fm_sqrtf(p->k);
+    }
 }
 
 D8_TICK float shape(float x, const d8_shp_t *p, int type, float *st)
@@ -1303,6 +1308,18 @@ D8_TICK float shape(float x, const d8_shp_t *p, int type, float *st)
             if (v < -1.0f) v = -2.0f - v;
         }
         return v * p->mk;
+    case 7:                                       /* AMEN-1 SP12: driven into a 12-bit converter that
+                                                   * clips softly, held at 26.04 kHz (the SP-1200's rate:
+                                                   * no anti-alias filter, the aliasing is its grain) */
+        v = x * p->k;
+        v = v > 1.0f ? 1.0f : v < -1.0f ? -1.0f : v * (1.5f - 0.5f * v * v);
+        v = fm_floorf(v * p->steps + 0.5f) / p->steps;
+        st[1] += 1.0f;
+        if (st[1] >= p->hold) {
+            st[1] -= p->hold;
+            st[0] = v;
+        }
+        return st[0] * p->mk;
     case 6:                                       /* crush: quantise and decimate */
         v = fm_floorf(x * p->steps + 0.5f) / p->steps;
         st[1] += 1.0f;
@@ -1382,14 +1399,14 @@ static void set_pot(drum808_t *d, int s, int slot, int v)
 enum { K_POT, K_FIXED, K_SWITCH, K_KIT, K_PAN };
 typedef struct { uint8_t kind, slot, snd; } d8_pmap_t;
 
-static const char *const k_dist_names[7] = {"DIODE", "CLIP", "SAT", "BFZ", "PDIST", "FOLD", "CRUSH"};
+static const char *const k_dist_names[8] = {"DIODE", "CLIP", "SAT", "BFZ", "PDIST", "FOLD", "CRUSH", "SP12"};
 static const char *const k_tom_names[2] = {"TOM", "CONGA"};
 static const char *const k_rim_names[2] = {"RIM", "CLAVE"};
 static const char *const k_clap_names[2] = {"CLAP", "MARAC"};
 
 #define PP(name, def) {name, 127, def, 0}
 #define P_DRIVE {"Drive", 127, 0, 0}
-#define P_DIST {"Dist", 6, 0, k_dist_names}
+#define P_DIST {"Dist", 7, 0, k_dist_names}   /* AMEN-1: 7 SP12 */
 #define P_REV {"Rev", 127, 0, 0}
 #define P_DLY {"Dly", 127, 0, 0}
 
