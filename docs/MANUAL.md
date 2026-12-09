@@ -1,13 +1,9 @@
 # AMEN-1
 
-AMEN-1 turns your M-VAVE FM-1 into a pocket box for drum & bass, hip-hop and house. It has two
-modes: **DRUM**, where you program a beat, and **SYNTH**, where you play over it. Every button does
-what its label says, and the four knobs keep their colours everywhere.
-
-> **This is version 0.1 (milestone M1): the controls and the look.** The sounds are still X0X's
-> 808, 909 and 303. More kits and flavors come in M2, the synth engines (envelope, LFO, arp,
-> chords, key and scale) in M3, and the effects get their final form in M4. Pages that are not
-> ready yet say so on the screen.
+AMEN-1 turns your M-VAVE FM-1 into a pocket box for drum & bass, hip-hop and house. Pick a kit
+(**808, 909, 707, 606, SP-12**) and program a beat, then pick a synth (**BASS, KEYS, PAD, LEAD**) and
+play over it. Every button does what its label says, and the four knobs keep their colours
+everywhere.
 
 To try it first, open the [AMEN-1 simulator](https://janschnurr.github.io/AMEN-1/emu/). It runs the
 same code in your browser, with sound.
@@ -45,18 +41,19 @@ the way back is in [FIRST-FLASH.md](https://github.com/janschnurr/AMEN-1/blob/ma
 
 ---
 
-## 2. The idea: modes, instruments, flavors
+## 2. The idea: instruments and flavors
 
-The three encoders at the top left choose what you play, from coarse to fine:
+The three encoders at the top left:
 
-| Encoder | Chooses | Now (0.2) | Later |
-|---|---|---|---|
-| **SELECT** | the mode | DRUM, SYNTH | |
-| **PRESETS** | the instrument | DRUM: 808, 909, 707, 606, SP-12 · SYNTH: BASS | KEYS, PAD, LEAD |
-| **ALGORITHM** | the flavor | 2–5 per drum instrument (list in section 4), ACID (bass) | the synth's flavors |
+| Encoder | Does |
+|---|---|
+| **PRESETS** | the instrument, in one row: the kits **808 · 909 · 707 · 606 · SP-12**, then the synths **BASS · KEYS · PAD · LEAD**. While you turn, the top line points (a row of dots); the instrument changes when the knob rests, so turning past the kits to a synth leaves the beat's kit alone. |
+| **ALGORITHM** | the instrument's flavor (lists in sections 4 and 5) |
+| **SELECT** | picks what the page holds: the drum voice (without playing it), the FX slot, the GLO row |
 
-A flavor is a finished sound to start from. Turn through the flavors until one fits, then shape
-it with the four knobs.
+There is no mode switch: a kit makes the keys pads and steps (DRUM), a synth makes them a keyboard
+(SYNTH). The beat keeps playing with the last kit whatever you pick. A flavor is a finished sound to
+start from. Turn through the flavors until one fits, then shape it with the four knobs.
 
 The top line of the screen always shows where you are: the mode as a coloured tab (pink DRUM,
 lilac SYNTH), the instrument and its flavor, the tempo, a mint play sign while it plays and a red
@@ -74,11 +71,11 @@ peach.** Every value on the screen is drawn in the colour of the knob that chang
 | **HOME** | Back to the home view. Tapped there in time: **tap tempo** | Back to the play view (tap tempo too) |
 | **EDIT** | The sound of the selected voice | More sound of the instrument |
 | **SEQ** | The step sequencer; **again: MUTE** | Goes to DRUM, step sequencer |
-| **ENV** | Goes to SYNTH, envelope | Envelope (M3) |
-| **LFO** | Goes to SYNTH, LFO | LFO (M3) |
-| **ARP** | Goes to SYNTH, arp | Arpeggiator and chords (M3) |
-| **SEL** | Goes to SYNTH, key and scale | Key and scale (M3) |
-| **FX** | The effects; again: the next slot | same |
+| **ENV** | Goes to the synth, envelope | Envelope |
+| **LFO** | Goes to the synth, LFO | LFO |
+| **ARP** | Goes to the synth, arp | Arpeggiator and chords |
+| **SEL** | Goes to the synth, key and scale | Key and scale |
+| **FX** | The effects; again (or SELECT): the next slot | same |
 | **GLO** | Settings; again: back | same |
 | **SAVE** | Save now | same |
 | **PLAY** | Start and stop | same |
@@ -89,7 +86,8 @@ peach.** Every value on the screen is drawn in the colour of the knob that chang
 **Keys.** In DRUM, the 11 black keys are pads (each plays a voice and selects it), and the 16
 white keys are the steps of the selected voice. In SYNTH, all 27 keys are a keyboard.
 
-The last line of the knob strip says what the keys and buttons do on the page you're on.
+For three seconds after a page opens, the last line of the knob strip says what the keys and
+buttons do there.
 
 ---
 
@@ -197,7 +195,7 @@ a knob changes are drawn in that knob's colour, and while you turn a knob its pa
 rest steps back. On RHODES, WURLI and HOUSE PNO each key strikes its own tine, reed or string; on
 BELL each note name rings its own tube.
 
-Turn SELECT to the right for SYNTH. All 27 keys play the instrument, every key its own voice (up to
+Turn PRESETS past the kits to a synth. All 27 keys play the instrument, every key its own voice (up to
 six at once). PRESETS picks the instrument, ALGORITHM its flavor:
 
 | Instrument | Flavors | Engine |
@@ -216,7 +214,13 @@ most (for example DETUNE, CUTOFF, RESO and GLIDE on REESE; BRIGHT, FEEDBK, RELEA
 FM keys). EDIT has four more of the flavor's own and SEND (how much goes to delay and space). ENV is
 the envelope (ATTACK, DECAY, SUSTAIN, RELEASE), LFO the wobble (RATE, DEPTH, TARGET: pitch, cutoff,
 volume or shape) and VOICES (POLY or MONO). The FM sounds bring their own envelopes: ENV can only
-make them shorter. ACID keeps the 303's knobs (CUTOFF, RESO, ENV MOD, DECAY; EDIT: ACCENT, DRIVE,
+make them shorter.
+
+Each of these pages draws what its knobs do. **ENV** is a hill in the knobs' colours (the climb is
+ATTACK, the fall DECAY, the plateau SUSTAIN, the slope RELEASE), each part's time under it, and a
+light rides it in real time when you play. **LFO** shows the wave at its rate, its depth, and the
+target moving with it. **ARP** shows the held notes as steps, the one playing lit. **SEL** turns the
+ring of twelve notes to the key and lights the scale. ACID keeps the 303's knobs (CUTOFF, RESO, ENV MOD, DECAY; EDIT: ACCENT, DRIVE,
 SLIDE, SEND).
 
 **Saved.** The instrument, the flavor and every knob as you left it are saved with the settings
@@ -245,7 +249,7 @@ next key you press starts a new set. Not on ACID.
 
 ![FX: five tabs (FILTER, COLOR, DELAY, SPACE, PUMP), the selected slot's picture below.](img/amen-fx-delay.png "FX, the DELAY slot")
 
-There is one effects chain for everything. Press FX for it, and FX again for the next slot. The
+There is one effects chain for everything. Press FX for it; FX again or SELECT picks the slot. The
 SEND knobs (DRUM home, SYNTH EDIT) set how much of each voice goes to the delay and the space.
 
 | Slot | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 | Picture |

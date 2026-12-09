@@ -2,6 +2,19 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.3.0 – unreleased
+
+- **No more mode switch.** PRESETS turns through all nine instruments in one row: the kits 808,
+  909, 707, 606, SP-12, then the synths BASS, KEYS, PAD, LEAD. The instrument changes when the knob
+  rests, so turning past the kits leaves your beat's kit alone. **SELECT** now picks what the page
+  holds: the drum voice (without playing it), the FX slot, the settings row.
+- **ENV, LFO, ARP and SEL come alive:** the envelope as a hill with a light riding it as you play,
+  the LFO's wave and what it moves, the arp's notes stepping, the note ring turning to the key.
+- **Page turns:** a new page is uncovered behind a lit edge instead of a hard cut.
+- **Less on the screen:** the hint line at the bottom shows for three seconds after a page opens;
+  "TAP HOME: TEMPO" is gone (tap tempo still works).
+- **Smaller firmware:** the unused break loops are out (110 KB less).
+
 ## 1.2.0 – unreleased
 
 - **Three new sounds** from Felucca's FM patches: **FM PAD** (a soft, slowly moving pad) under PAD,

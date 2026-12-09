@@ -45,9 +45,11 @@ An OP-1-like instrument in pocket size: pick DRUM or SYNTH, pick an instrument a
 
 | Encoder | Chooses | Values |
 |---|---|---|
-| **SELECT** | Mode | DRUM · SYNTH (animated transition) |
-| **PRESETS** | Instrument | DRUM: 808 · 909 · 707 · 606 · SP-12 — SYNTH: BASS · KEYS · PAD · LEAD |
+| **PRESETS** | Instrument, one row | 808 · 909 · 707 · 606 · SP-12 · BASS · KEYS · PAD · LEAD (changes when the knob rests, so passing the kits leaves the beat's kit alone) |
 | **ALGORITHM** | Flavor | A ready start point of the instrument (lists below) |
+| **SELECT** | What the page holds | DRUM pages: the voice · FX: the slot · GLO: the row |
+
+There is no mode switch (decided 2026-12-09): a kit makes the keys pads and steps, a synth makes them a keyboard; DRUM and SYNTH are just the two kinds of instrument.
 
 A flavor is a finished sound to start from. You turn through flavors until one fits, then tweak with the 4 knobs. No generators.
 
