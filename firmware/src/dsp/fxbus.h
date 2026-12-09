@@ -26,6 +26,7 @@
 #include <stdint.h>
 #include "x0x_param.h"
 #include "drum909_dsp.h"
+#include "amen_fx.h"
 
 /* ROOM's state (fx_room_t). The design and the block format: docs/plans/2026-10-15-room-reverb.md.
  *
@@ -100,7 +101,11 @@ enum { FX_VOLUME, FX_DIST, FX_DRIVE, FX_COMP,
        FX_RV_DECAY, FX_RV_TONE, FX_RV_HPF, FX_RV_LEVEL,
        FX_DL_TIME, FX_DL_FDBK, FX_DL_TONE, FX_DL_LEVEL,
        FX_DL_HPF, FX_DL_TYPE, FX_DL_WEAR, FX_DL_PING,
-       FX_DL_TAPE, FX_DL_WIDTH, FX_NPARAMS };
+       FX_DL_TAPE, FX_DL_WIDTH,
+       FX_RV_TYPE, FX_WOBBLE,              /* AMEN-1: SPACE's ROOM / HALL / SPRING; COLOR's WOBBLE (amen_fx.h) */
+       FX_NPARAMS };
+enum { FX_RV_ROOM, FX_RV_HALL, FX_RV_SPRING };
+#define FX_DIST_TAPE 8                      /* AMEN-1: FX_DIST's TAPE (amen_fx.h) */
 
 struct fxbus {
     /* reverb */
@@ -125,11 +130,15 @@ struct fxbus {
     float comp_env_db, comp_det, c_thr, c_slope, c_makeup, c_drel, c_atk, c_rel;
     uint8_t pots[FX_NPARAMS];
     fx_room_t room;                   /* the reverb's lines and state */
+    int32_t rv_type;                  /* AMEN-1: FX_RV_ROOM, HALL, SPRING */
+    uint8_t warm;                     /* AMEN-1: the warm master (amen_fx.h), on unless GLO switches it off */
+    amen_fx_t afx;                    /* AMEN-1: TAPE, WOBBLE, HALL's pre-delay, SPRING, WARM */
 };
 typedef struct fxbus fxbus_t;
 
 void fxbus_init(fxbus_t *f, int16_t *dly_buf, int dly_len);
 void fxbus_set_bpm(fxbus_t *f, float bpm);
+void fxbus_set_warm(fxbus_t *f, int on);   /* AMEN-1: the warm master */
 void fxbus_process(fxbus_t *f, const float *dry, const float *rev, const float *dly, float *out, int n);
 /* X0X stereo: dry in L / R, the sends mono; with everything centred and no reverb, out_l and out_r
  * are fxbus_process's out exactly */

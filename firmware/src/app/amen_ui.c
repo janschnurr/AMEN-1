@@ -1035,8 +1035,14 @@ static void pset(int t, int v, int i, int val)
     if (t == T_MST && i == MST_COMP1)                 /* the one-knob macros: the details they set */
         master_comp1_pots(val, &proj.sound.v[T_MST][0][MST_THRESH], &proj.sound.v[T_MST][0][MST_RATIO],
                           &proj.sound.v[T_MST][0][MST_MAKEUP]);
-    else if (t == T_MST && i == MST_DJF)
+    else if (t == T_MST && i == MST_DJF && !proj.sound.v[T_MST][0][MST_FTYPE])
         master_djf_pots(val, &proj.sound.v[T_MST][0][MST_MODE], &proj.sound.v[T_MST][0][MST_CUTOFF]);
+    else if (t == T_MST && i == MST_FTYPE) {          /* AMEN-1: as master_set */
+        if (!val)
+            master_djf_pots(proj.sound.v[T_MST][0][MST_DJF], &proj.sound.v[T_MST][0][MST_MODE], &proj.sound.v[T_MST][0][MST_CUTOFF]);
+        else
+            proj.sound.v[T_MST][0][MST_MODE] = (uint8_t)val;
+    }
     mark_dirty();
 }
 /* the first of names (a NULL ends them) the voice has and the mask does not hold yet, -1 none */
@@ -1143,26 +1149,29 @@ static void page_knobs(knob_t k[4])
         break;
     case P_FX:
         switch (ui.fx) {
-        case FX_FILTER:
-            k[0] = KN(K_PARAM, T_MST, 0, MST_DJF, 0, "FILTER");
+        case FX_FILTER:                               /* TYPE DJ: one knob, low-pass left, high-pass right */
+            k[0] = pget(T_MST, 0, MST_FTYPE) ? KN(K_PARAM, T_MST, 0, MST_CUTOFF, 0, "CUTOFF")
+                                             : KN(K_PARAM, T_MST, 0, MST_DJF, 0, "FILTER");
             k[1] = KN(K_PARAM, T_MST, 0, MST_RESO, 0, "RESO");
+            k[2] = KN(K_PARAM, T_MST, 0, MST_FTYPE, 0, "TYPE");
             break;
         case FX_COLOR:
             k[0] = KN(K_PARAM, T_FX, 0, FX_DRIVE, 0, "DRIVE");
-            k[1] = KN(K_PARAM, T_FX, 0, FX_DIST, 0, "TYPE");
-            k[2] = KN(K_PARAM, T_MST, 0, MST_COMP1, 0, "COMP");
+            k[1] = KN(K_PARAM, T_FX, FX_VOICE(FX_DIST), FX_INDEX(FX_DIST), 0, "TYPE");
+            k[2] = KN(K_PARAM, T_FX, FX_VOICE(FX_WOBBLE), FX_INDEX(FX_WOBBLE), 0, "WOBBLE");
+            k[3] = KN(K_PARAM, T_MST, 0, MST_COMP1, 0, "COMP");
             break;
         case FX_DELAY:
             k[0] = KN(K_PARAM, T_FX, 0, FX_DL_TIME, 0, "TIME");
             k[1] = KN(K_PARAM, T_FX, 0, FX_DL_FDBK, 0, "FEEDBK");
             k[2] = KN(K_PARAM, T_FX, 0, FX_DL_TONE, 0, "TONE");
-            k[3] = KN(K_PARAM, T_FX, 0, FX_DL_LEVEL, 0, "LEVEL");
+            k[3] = KN(K_PARAM, T_FX, FX_VOICE(FX_DL_WIDTH), FX_INDEX(FX_DL_WIDTH), 0, "PING");
             break;
         case FX_SPACE:
-            k[0] = KN(K_PARAM, T_FX, 0, FX_RV_DECAY, 0, "DECAY");
-            k[1] = KN(K_PARAM, T_FX, 0, FX_RV_TONE, 0, "TONE");
-            k[2] = KN(K_PARAM, T_FX, 0, FX_RV_HPF, 0, "LOW CUT");
-            k[3] = KN(K_PARAM, T_FX, 0, FX_RV_LEVEL, 0, "LEVEL");
+            k[0] = KN(K_PARAM, T_FX, FX_VOICE(FX_RV_TYPE), FX_INDEX(FX_RV_TYPE), 0, "TYPE");
+            k[1] = KN(K_PARAM, T_FX, 0, FX_RV_DECAY, 0, "SIZE");
+            k[2] = KN(K_PARAM, T_FX, 0, FX_RV_TONE, 0, "TONE");
+            k[3] = KN(K_PARAM, T_FX, 0, FX_RV_LEVEL, 0, "MIX");
             break;
         default:
             k[0] = KN(K_PARAM, T_MST, 0, MST_PUMP, 0, "AMOUNT");
@@ -1177,10 +1186,10 @@ static void page_knobs(knob_t k[4])
 }
 
 /* ------------------------------------------------------------ settings --- */
-enum { G_CLEAR, G_DCH, G_SCH, G_CLK, G_LIGHTS, G_VEL, G_OUT, G_USB, G_CORE, G_PERF, G_TEST, G_RESET, G_ABOUT, NG };
+enum { G_CLEAR, G_DCH, G_SCH, G_CLK, G_LIGHTS, G_VEL, G_OUT, G_USB, G_CORE, G_PERF, G_TEST, G_WARM, G_RESET, G_ABOUT, NG };
 static const char *const GLO_N[NG] = {"CLEAR BEAT", "DRUM MIDI CH", "SYNTH MIDI CH", "CLOCK OUT", "KEY LIGHTS", "KEY VELOCITY",
                                       "OUTPUT", "USB AUDIO", "2ND CORE", "PERFORMANCE", "PERF TEST",
-                                      "FACTORY RESET", "ABOUT"};
+                                      "WARM MASTER", "FACTORY RESET", "ABOUT"};
 static const char *const ONOFF_N[] = {"OFF", "ON"};
 static const char *const LIGHTS_N[] = {"OFF", "ON", "KEYS"};
 static const char *const OUT_N[] = {"NORMAL", "LOUD"};
@@ -1213,6 +1222,7 @@ static int glo_get(int g)
     case G_OUT: return proj.set.out_loud;
     case G_USB: return proj.set.usb_full;
     case G_CORE: return proj.set.one_core;
+    case G_WARM: return !proj.set.warm_off;
     default: return 0;
     }
 }
@@ -1233,6 +1243,7 @@ static void glo_value(int g, char *t)
     case G_OUT: put_s(t, OUT_N[v & 1]); break;
     case G_USB: put_s(t, USBA_N[v & 1]); break;
     case G_CORE: put_s(t, CORES_N[v & 1]); break;
+    case G_WARM: put_s(t, ONOFF_N[v & 1]); break;
     case G_ABOUT: put_s(t, X0X_VERSION); break;
     default: put_s(t, ""); break;
     }
@@ -1252,6 +1263,7 @@ static void glo_set(int g, int v)
     case G_VEL: proj.set.harm[7] = (uint8_t)(v ^ 1); arp_send(); break;
     case G_OUT: proj.set.out_loud = (uint8_t)v; engine_out_loud(v); break;
     case G_USB: proj.set.usb_full = (uint8_t)v; engine_usb_full(v); break;
+    case G_WARM: proj.set.warm_off = (uint8_t)!v; engine_warm(v); break;
     case G_CORE:
         proj.set.one_core = (uint8_t)v;
         say("AT THE NEXT POWER-ON", 0);
@@ -3156,7 +3168,7 @@ static uint16_t kcp(int sp, uint16_t other) { int j = kidx(sp); return j >= 0 ? 
 static float kzp(int sp) { int j = kidx(sp); return j >= 0 ? kz(j) : 1.0f; }
 static void kglowp(float x, float y, float r, int sp) { int j = kidx(sp); if (j >= 0) kglow(x, y, r, j); }
 /* a parameter's value, gliding (by the parameter, for the scenes that draw parts of other knobs) */
-static float sv[SP_NUM];
+static float sv[SP_NUM] X0X_POOL;
 static float svp(int sp) { return sv[sp]; }
 
 /* the notes on show, each with how much it shows: held ones at once, released ones fading as the sound
@@ -3277,7 +3289,7 @@ static void sc_reese(const float *v, float lv, float t)
  * a jitter. BRIGHT the pickups (or, on the piano, the hammers' hard felt), FEEDBK the tonebars / reed tips /
  * string shimmer barking, RELEASE the dampers (lifted away: it rings longer), VIBRATO the tremolo */
 enum { KS_TINE, KS_REED, KS_STRING };
-static float key_ring[NKEYS];
+static float key_ring[NKEYS] X0X_POOL;
 static void sc_keys(const float *v, float lv, float t, int style)
 {
     int k;
@@ -3921,81 +3933,377 @@ static void draw_soon(void)
 }
 
 /* FX: the slots as tabs, the slot's picture */
-static void draw_fx(void)
+/* ---- FX: one picture per slot, in the SYNTH scenes' manner (the same smoothness rules and helpers):
+ * each knob's part in its colour, lit while it turns; the pictures move with the master's sound.
+ * FILTER: the filter's curve over the spectrum, and the sound's own wave losing its highs or lows as
+ * the filter does. COLOR: the sound's wave through the chosen character (tape reels for TAPE, steps
+ * for CRUSH), WOBBLE warping it, COMP pressing in from both sides. DELAY: the echoes, spaced by the
+ * time, fading by the feedback, darkening by the tone, thrown left and right by PING, and a pulse
+ * running through them at the delay's own rhythm. SPACE: a room, a hall's arches or a spring, and the
+ * sound's waves spreading through it. PUMP: the kick's duck over time, its dips and its recoveries ---- */
+static float fx_lvm, fx_lvs;                          /* the master's level: quick, and slow */
+static float fx_wave(int i, int n)                    /* the master's output, sample i of the last n (-1..1) */
 {
+    uint32_t w = eng_scope_w;
+    return (float)eng_scope[(w - (uint32_t)n + (uint32_t)i) & (SCOPE_N - 1u)] * (1.0f / 16384.0f);
+}
+static void fx_level_run(void)
+{
+    float e = 0.0f;
     int i;
-    int32_t y0 = 26;
-    for (i = 0; i < NFXSLOTS; i++) {
-        int32_t x = i * 48;
-        if (i == ui.fx) {
-            box(x + 2, 2, 44, 15, mode_col());
-            text_c(x + 24, vc(&FONT_T, 2, 15), &FONT_T, FXSLOT_N[i], C_ONFILL);
-        } else
-            text_c(x + 24, vc(&FONT_T, 2, 15), &FONT_T, FXSLOT_N[i], C_GRAY);
+    for (i = 0; i < 128; i += 2) {
+        float x = fx_wave(i, 128);
+        e += x * x;
     }
-    switch (ui.fx) {
-    case FX_FILTER: {                                 /* the response: low-pass left of centre, high-pass right */
-        int v = pget(T_MST, 0, MST_DJF), x;
-        float reso = (float)pget(T_MST, 0, MST_RESO) / 127.0f, fc = v < 64 ? (float)v / 64.0f : (float)(v - 64) / 63.0f;
-        int32_t py = 0;
-        for (x = 0; x < 240; x++) {
-            float f = (float)x / 239.0f, d = v < 64 ? f - fc : fc - f, g;
-            int32_t y;
-            g = v == 64 ? 0.0f : d > 0.0f ? -d * 260.0f : 0.0f;
-            if (v != 64)
-                g += reso * 22.0f * fm_maxf(0.0f, 1.0f - fm_fabsf(d) * 9.0f);
-            y = 70 - (int32_t)g;
-            y = y < y0 + 4 ? y0 + 4 : y > 134 ? 134 : y;
-            cv_rect(x, y + 1, 1, 136 - y, dim(C_KNOB(0), 2));
-            if (x)
-                cv_line(x - 1, py, x, y, C_KNOB(0));
+    e = fm_sqrtf(e / 64.0f) * 2.2f;
+    fx_lvm = ease(fx_lvm, fm_minf(e, 1.0f), e > fx_lvm ? 40.0f : 8.0f);
+    fx_lvs = ease(fx_lvs, fx_lvm, 2.0f);
+}
+static float fx_p01(int t, int v, int i)              /* a pot, 0..1 of its range */
+{
+    const x0x_param_t *d = engine_param(t, v, i);
+    int m = d ? d->max : 127;
+    return m ? (float)pget(t, v, i) / (float)m : 0.0f;
+}
+#define FXP(k) fx_p01(T_FX, FX_VOICE(k), FX_INDEX(k))
+#define FXI(k) pget(T_FX, FX_VOICE(k), FX_INDEX(k))
+static float fx_k[4];                                 /* the slot's knobs, gliding */
+static void fx_knobs_run(void)
+{
+    knob_t k[4];
+    int j;
+    page_knobs(k);
+    for (j = 0; j < 4; j++) {
+        int m = kmax(&k[j]);
+        fx_k[j] = ease(fx_k[j], m ? (float)kget(&k[j]) / (float)m : 0.0f, 20.0f);
+    }
+}
+
+/* FILTER */
+static float fx_fdb[220] X0X_POOL;                    /* the curve, dB, column by column (gliding) */
+static float fx_fsm[240] X0X_POOL;
+static void fx_filter(float t)
+{
+    int ty = pget(T_MST, 0, MST_FTYPE), dj = pget(T_MST, 0, MST_DJF), mode, x;
+    float pos, q, res = fx_k[1];
+    static float mode_w[4] = {1.0f, 0.0f, 0.0f, 0.0f}, posg = 0.5f;
+    (void)t;
+    if (!ty) {                                        /* DJ: the knob's left low-pass, right high-pass */
+        mode = dj < 60 ? 1 : dj > 68 ? 3 : 0;
+        pos = dj < 60 ? (float)dj / 60.0f : dj > 68 ? (float)(dj - 69) / 58.0f : 0.5f;
+    } else {
+        mode = ty;
+        pos = (float)pget(T_MST, 0, MST_CUTOFF) / 127.0f;
+    }
+    posg = ease(posg, pos, 16.0f);
+    q = 0.7f + res * 7.0f;
+    for (x = 0; x < 4; x++)
+        mode_w[x] = ease(mode_w[x], x == mode ? 1.0f : 0.0f, 12.0f);
+    {                                                 /* the curve: 20 Hz .. 20 kHz across, gliding */
+        float px = 0.0f, py = 0.0f, fcx = 10.0f + posg * 220.0f;
+        int c;
+        for (c = 0; c < 220; c++) {
+            float w = fm_exp2f(((float)c - posg * 220.0f) / 22.0f), w2 = w * w;   /* f / fc: a decade a 73 px */
+            float den = (1.0f - w2) * (1.0f - w2) + w2 / (q * q);
+            float lp = 1.0f / den, hp = w2 * w2 / den, bp = w2 / (q * q) / den, db, y;
+            db = 10.0f * fm_log2f(fm_maxf(mode_w[0] + mode_w[1] * lp + mode_w[2] * bp * q * q * 0.5f + mode_w[3] * hp, 1e-6f)) * 0.30103f;
+            db = fm_clampf(db, -36.0f, 18.0f);
+            fx_fdb[c] = db;
+            y = 64.0f - db * 1.2f;
+            if (c) {
+                wcol(10 + c, y + 1.0f, 112.0f, 0.0f, kc(0), 0.18f);          /* under the curve */
+                wcol(10 + c, py, y, 2.2f * kz(0), kc(0), 1.0f);
+            }
+            px = (float)c;
             py = y;
         }
-        break;
+        (void)px;
+        if (mode) {                                   /* the cutoff, its resonance glowing */
+            float py2 = 64.0f - fx_fdb[(int)fm_clampf(posg * 220.0f, 0.0f, 219.0f)] * 1.2f;
+            kglow(fcx, py2, 6.0f + res * 8.0f, 1);
+            disc(fcx, py2, (2.0f + res * 4.0f) * kz(1), kc(1));
+            aline(fcx, py2 + 6.0f, fcx, 112.0f, kc(0), 0.5f);
+        }
     }
-    case FX_COLOR: {                                  /* a sine, and the same driven into clipping */
-        float g = 1.0f + (float)pget(T_FX, 0, FX_DRIVE) / 18.0f;
-        int32_t pa = 0, pb = 0, x;
-        for (x = 0; x < 240; x++) {
-            float s = fm_sinf((float)x * 0.0524f);
-            int32_t a = 80 - (int32_t)(s * 36.0f), b = 80 - (int32_t)(fm_tanhf(s * g) * 36.0f);
-            if (x) {
-                cv_line(x - 1, pa, x, a, C_LINE);
-                cv_line(x - 1, pb, x, b, C_KNOB(0));
+    {                                                 /* the sound's own wave, filtered as it is */
+        float a = 0.0f, b = 0.0f, ka = fm_clampf(0.05f + posg * 0.9f, 0.04f, 0.95f), kb = 0.5f, py = 0.0f;
+        int i;
+        for (i = 0; i < 240; i++) {
+            float s = fx_wave(i, 240) * 1.6f, y;
+            a += (s - a) * ka;                        /* low-passed, at the cutoff (on screen) */
+            b += (s - b) * kb;
+            fx_fsm[i] = mode_w[0] * s + mode_w[1] * a + mode_w[2] * (b - a) * 2.0f + mode_w[3] * (s - a);
+            y = 122.0f - fm_clampf(fx_fsm[i], -1.0f, 1.0f) * 12.0f;
+            if (i)
+                wcol(i, py, y, 1.3f, mixc(kneutral(C_GRAY), C_INK, fx_lvm), 1.0f);
+            py = y;
+        }
+    }
+    {                                                 /* TYPE: the curve's name at its foot */
+        static const char *const N[4] = {"DJ", "LP", "BP", "HP"};
+        text_c(216, 28, &FONT_XS, N[ty & 3], kc(2));
+    }
+}
+
+/* COLOR: a visual likeness of each character (fxbus's d9_shape and afx_tape) */
+static float fx_shape(int ty, float x, float k)
+{
+    switch (ty) {
+    case 0: return x;
+    case 1: return fm_tanhf(k * x) / fm_tanhf(k);
+    case 2: return (fm_tanhf(x * k + 0.35f) - 0.336f) * 0.958f / fm_maxf(1.0f, k * 0.6f);
+    case 3: { float u = x * k; return (u / (1.0f + fm_fabsf(u))) * (1.0f + 1.0f / k); }
+    case 4: { float u = x * k * 2.5f + 0.22f; return u / (1.0f + fm_fabsf(u)) - 0.18f; }
+    case 5: { float u = fm_clampf(x * k + 0.12f, -1.0f, 1.0f); return (u - u * u * u / 3.0f) * 1.3f; }
+    case 6: {
+        float v = x * k;
+        int i;
+        for (i = 0; i < 3; i++) {
+            if (v > 1.0f) v = 2.0f - v;
+            if (v < -1.0f) v = -2.0f - v;
+        }
+        return v;
+    }
+    case 7: { float lv = 1.5f + 9.0f / k; return fm_floorf(x * lv + 0.5f) / lv; }
+    default: return (fm_tanhf(x * k + 0.18f) - 0.178f) / (k * 0.97f) * fm_minf(k, 1.6f);
+    }
+}
+static void fx_reel(float cx, float cy, float r, float ang, uint16_t c)
+{
+    int s;
+    circle(cx, cy, r, c);
+    disc(cx, cy, 2.5f, c);
+    for (s = 0; s < 3; s++) {
+        float a = ang + (float)s * 2.0944f;
+        aline(cx + fm_cosf(a) * 3.0f, cy + fm_sinf(a) * 3.0f, cx + fm_cosf(a) * (r - 2.0f), cy + fm_sinf(a) * (r - 2.0f), c, 1.0f);
+    }
+}
+static void fx_color(float t)
+{
+    int ty = FXI(FX_DIST), i;
+    float k = 0.6f + fx_k[0] * 7.0f, wob = fx_k[2], comp = fx_k[3], gr = fm_minf(engine_comp_gr_db() / 12.0f, 1.0f);
+    float sq = 1.0f - comp * 0.35f - gr * 0.25f, py = 0.0f, pq = 0.0f;
+    static float reel;
+    if (ty == FX_DIST_TAPE || wob > 0.01f) {          /* the reels: TAPE's, wavering with WOBBLE */
+        float a = ty == FX_DIST_TAPE ? 1.0f : kvis(2, wob);
+        reel += sc_dt * (2.2f + wob * 1.2f * fm_sinf(t * 3.4f) + wob * 0.4f * fm_sinf(t * 37.0f) * 0.2f);
+        fx_reel(42.0f, 40.0f, 13.0f, reel, sfade(kc(ty == FX_DIST_TAPE ? 1 : 2), a));
+        fx_reel(198.0f, 40.0f, 13.0f, reel * 1.07f, sfade(kc(ty == FX_DIST_TAPE ? 1 : 2), a));
+        aline(42.0f, 27.0f, 198.0f, 27.0f + wob * 2.0f * fm_sinf(t * 2.0f), sfade(kc(2), a * 0.7f), 1.0f);
+    }
+    if (comp > 0.01f || kfoc[3] > 0.01f) {            /* COMP: pressing in from both sides */
+        float yt = 78.0f - 40.0f * sq, yb = 78.0f + 40.0f * sq;
+        fbox(10.0f, yt - 3.0f, 220.0f, 3.0f * kz(3), 1.5f, kc(3), kvis(3, comp));
+        fbox(10.0f, yb, 220.0f, 3.0f * kz(3), 1.5f, kc(3), kvis(3, comp));
+    }
+    for (i = 0; i < 220; i++) {                       /* the sound in (faint) and out (in DRIVE's colour) */
+        float u = (float)i + wob * 6.0f * fm_sinf((float)i * 0.03f + t * 2.5f), s, o, y, q;
+        int si = clampi((int)u, 0, 219);
+        s = fx_wave(si, 220) * 1.5f;
+        if (ty == 7) {                                /* CRUSH: held in steps */
+            int step = 1 + (int)(fx_k[0] * 7.0f);
+            s = fx_wave(si - si % step, 220) * 1.5f;
+        }
+        o = fx_shape(ty, s, k);
+        q = 78.0f - fm_clampf(s, -1.2f, 1.2f) * 30.0f * sq;
+        y = 78.0f - fm_clampf(o, -1.2f, 1.2f) * 30.0f * sq;
+        if (i) {
+            wcol(10 + i, pq, q, 0.8f, kneutral(C_LINE), 1.0f);
+            wcol(10 + i, py, y, 2.0f * kz(0), mixc(kc(0), C_INK, fx_lvm * 0.3f), 1.0f);
+        }
+        py = y;
+        pq = q;
+    }
+    {
+        static const char *const N[9] = {"OFF", "DIODE", "SOFT", "SAT", "FUZZ", "PDIST", "FOLD", "CRUSH", "TAPE"};
+        text_c(120, 118, &FONT_XS, N[ty % 9], kc(1));
+    }
+}
+
+/* DELAY */
+static float fx_echo[12];
+static void fx_delay(float t)
+{
+    float dl = engine_delay_ms(), fb = FXP(FX_DL_FDBK) * 0.85f, tone = fx_k[2], ping = fx_k[3];
+    float gap = fm_clampf(14.0f + dl * 0.09f, 14.0f, 110.0f), a = 1.0f, x = 22.0f;
+    float ph = (float)(plat_ms() % 600000u) / fm_maxf(dl, 20.0f);
+    int i, n = 0, cur;
+    static float gaps = 40.0f;
+    (void)t;
+    gaps = ease(gaps, gap, 10.0f);
+    for (i = 0; i < 12 && x < 234.0f && a > 0.03f; i++, n++) {
+        x += gaps;
+        a *= fb > 0.05f ? fb : 0.0f;
+    }
+    cur = (int)fm_floorf(ph) % (n + 1);
+    if (ping > 0.01f || kfoc[3] > 0.01f) {            /* PING: the left and right lanes */
+        float sp = 4.0f + ping * 26.0f;
+        aline(10.0f, 72.0f - sp, 230.0f, 72.0f - sp, kc(3), kvis(3, ping) * 0.5f);
+        aline(10.0f, 72.0f + sp, 230.0f, 72.0f + sp, kc(3), kvis(3, ping) * 0.5f);
+        text_c(8, (int32_t)(66.0f - sp), &FONT_XS, "L", sfade(kc(3), kvis(3, ping)));
+        text_c(8, (int32_t)(66.0f + sp), &FONT_XS, "R", sfade(kc(3), kvis(3, ping)));
+    }
+    fbox(22.0f, 112.0f, gaps, 3.0f * kz(0), 1.5f, kc(0), 1.0f);   /* TIME: the gap, measured */
+    a = 1.0f;
+    x = 22.0f;
+    for (i = 0; i <= n && i < 12; i++) {
+        float y = 72.0f + (i ? (i & 1 ? -1.0f : 1.0f) * ping * 30.0f : 0.0f), r = 3.0f + 10.0f * a * (0.8f + fx_lvm * 0.4f);
+        float dark = sat(1.0f - tone) * (float)i * 0.12f;
+        fx_echo[i] = i == cur ? 1.0f : ease(fx_echo[i], 0.0f, 6.0f);
+        if (i) {
+            disc(x, y, r + 3.0f + dark * 10.0f, sfade(kc(2), (0.15f + kfoc[2] * 0.3f) * a));   /* TONE: the blur */
+            disc(x, y, r * (1.0f + fx_echo[i] * 0.25f), mixc(mixc(kc(1), C_BG, sat(dark)), C_INK, fx_echo[i] * 0.5f));
+        } else
+            disc(x, y, r * (1.0f + fx_echo[0] * 0.25f), mixc(kc(0), C_INK, fx_echo[0] * 0.5f));
+        x += gaps;
+        a *= fb;
+    }
+}
+
+/* SPACE */
+#define FX_NRING 4
+static float fx_ring_t[FX_NRING] = {-1.0f, -1.0f, -1.0f, -1.0f};   /* the waves' ages, s (< 0: none) */
+static void fx_space(float t)
+{
+    static float w[3] = {1.0f, 0.0f, 0.0f}, cool;
+    int ty = FXI(FX_RV_TYPE), j;
+    float size = fx_k[1], tone = fx_k[2], mix = fx_k[3], life = 0.6f + size * 2.4f;
+    for (j = 0; j < 3; j++)
+        w[j] = ease(w[j], j == ty ? 1.0f : 0.0f, 10.0f);
+    cool -= sc_dt;
+    if (fx_lvm > fx_lvs * 1.35f + 0.03f && cool <= 0.0f) {   /* a hit: a new wave */
+        int o = 0;
+        for (j = 1; j < FX_NRING; j++)
+            if (fx_ring_t[j] > fx_ring_t[o])
+                o = j;
+        fx_ring_t[o] = 0.0f;
+        cool = 0.12f;
+    }
+    for (j = 0; j < FX_NRING; j++)
+        if (fx_ring_t[j] >= 0.0f) {
+            fx_ring_t[j] += sc_dt;
+            if (fx_ring_t[j] > life)
+                fx_ring_t[j] = -1.0f;
+        }
+    if (w[0] > 0.01f) {                               /* ROOM: a box seen from inside */
+        float s = 0.55f + size * 0.4f, bw = 70.0f * s, bh = 34.0f * s, a = w[0];
+        uint16_t c = sfade(kc(0), a);
+        aline(120.0f - bw, 72.0f - bh, 120.0f + bw, 72.0f - bh, c, 1.0f);
+        aline(120.0f - bw, 72.0f + bh, 120.0f + bw, 72.0f + bh, c, 1.0f);
+        aline(120.0f - bw, 72.0f - bh, 120.0f - bw, 72.0f + bh, c, 1.0f);
+        aline(120.0f + bw, 72.0f - bh, 120.0f + bw, 72.0f + bh, c, 1.0f);
+        aline(120.0f - bw, 72.0f - bh, 12.0f, 26.0f, c, 0.6f);
+        aline(120.0f + bw, 72.0f - bh, 228.0f, 26.0f, c, 0.6f);
+        aline(120.0f - bw, 72.0f + bh, 12.0f, 118.0f, c, 0.6f);
+        aline(120.0f + bw, 72.0f + bh, 228.0f, 118.0f, c, 0.6f);
+    }
+    if (w[1] > 0.01f) {                               /* HALL: arches receding */
+        int k;
+        for (k = 4; k >= 0; k--) {
+            float d = (float)k / 4.0f, hw = 18.0f - d * 8.0f, hh = 80.0f - d * 34.0f, gx = 46.0f - d * 16.0f, y0 = 118.0f - d * 16.0f;
+            uint16_t c = sfade(kc(0), w[1] * (1.0f - d * 0.6f));
+            int s2;
+            for (s2 = -1; s2 <= 1; s2 += 2) {
+                float cx = 120.0f + (float)s2 * gx * (1.0f + size * 0.5f);
+                aline(cx - hw, y0, cx - hw, y0 - hh + hw, c, 1.0f);
+                aline(cx + hw, y0, cx + hw, y0 - hh + hw, c, 1.0f);
+                {
+                    float pa = 0.0f, ppx = cx - hw, ppy = y0 - hh + hw;
+                    for (pa = 0.1f; pa <= 3.1416f; pa += 0.25f) {
+                        float nx = cx - fm_cosf(pa) * hw, ny = y0 - hh + hw - fm_sinf(pa) * hw;
+                        aline(ppx, ppy, nx, ny, c, 1.0f);
+                        ppx = nx;
+                        ppy = ny;
+                    }
+                }
             }
-            pa = a;
-            pb = b;
         }
-        break;
     }
-    case FX_DELAY: {                                  /* echoes: spaced by the time, fading by the feedback */
-        float fb = 0.3f + (float)pget(T_FX, 0, FX_DL_FDBK) / 127.0f * 0.6f, r = 13.0f;
-        int32_t gap = 16 + pget(T_FX, 0, FX_DL_TIME) * 3, x = 24;
-        for (i = 0; i < 12 && x < 236 && r > 1.0f; i++) {
-            disc((float)x + 0.5f, 80.5f, r, i ? dim(C_KNOB(1), 4 + (int)(r * 0.9f)) : C_KNOB(0));
-            x += gap;
-            r *= fb;
+    if (w[2] > 0.01f) {                               /* SPRING: a coil, shaken by the sound */
+        float px = 0.0f, py = 0.0f, len = 150.0f + size * 60.0f, x0 = 120.0f - len * 0.5f;
+        int k;
+        for (k = 0; k <= 160; k++) {
+            float u = (float)k / 160.0f, x = x0 + u * len, wave = 0.0f, y;
+            for (j = 0; j < FX_NRING; j++)
+                if (fx_ring_t[j] >= 0.0f) {
+                    float front = fx_ring_t[j] / life, dd = u - fm_fmodf_pos(front * 3.0f, 2.0f);
+                    wave += (1.0f - front) * 9.0f * fm_expf(-dd * dd * 60.0f);
+                }
+            y = 72.0f + fm_sinf(u * 18.0f * FM_TWO_PI + t * 1.5f) * 10.0f - wave * fm_sinf(u * 40.0f);
+            if (k)
+                aline(px, py, x, y, sfade(kc(0), w[2]), 1.0f);
+            px = x;
+            py = y;
         }
-        break;
+        fbox(x0 - 8.0f, 60.0f, 6.0f, 24.0f, 2.0f, sfade(kneutral(C_GRAY), w[2]), 1.0f);
+        fbox(x0 + len + 2.0f, 60.0f, 6.0f, 24.0f, 2.0f, sfade(kneutral(C_GRAY), w[2]), 1.0f);
     }
-    case FX_SPACE: {                                  /* rooms in rooms: the decay how many, the size how far */
-        int n = 1 + pget(T_FX, 0, FX_RV_DECAY) * 6 / 127;
-        for (i = n; i >= 1; i--) {
-            int32_t s = 12 + i * 14;
-            rframe(120 - s, 80 - s * 3 / 5, 2 * s, s * 6 / 5, 6, dim(C_KNOB(0), 16 - i * 12 / (n + 1)));
+    if (mix > 0.01f)                                  /* MIX: the room's air, filled */
+        fbox(16.0f, 30.0f, 208.0f, 86.0f, 10.0f, kc(3), mix * 0.06f + kfoc[3] * 0.05f);
+    for (j = 0; j < FX_NRING; j++)                    /* the waves: as far as SIZE, as bright as TONE */
+        if (fx_ring_t[j] >= 0.0f && w[2] < 0.99f) {
+            float f = fx_ring_t[j] / life, r = 6.0f + f * (40.0f + size * 60.0f);
+            uint16_t c = mixc(mixc(kc(1), C_BG, 0.5f - tone * 0.5f), kc(2), kfoc[2]);
+            ellipse(120.0f, 72.0f, r, r * (0.45f + w[1] * 0.35f), c, (1.0f - f) * (0.4f + mix * 0.6f) * (1.0f - w[2]));
         }
-        break;
+}
+
+/* PUMP */
+#define FX_PH 110
+static float fx_ph[FX_PH] X0X_POOL;
+static void fx_pump(float t)
+{
+    static float acc;
+    static uint8_t hw;
+    float amt = fx_k[0], depth = 24.0f * (float)pget(T_MST, 0, MST_PUMP) / 127.0f;
+    float px = 0.0f, py = 0.0f, prev = 0.0f;
+    int i;
+    (void)t;
+    for (acc += sc_dt; acc >= 0.02f; acc -= 0.02f) {   /* the duck, 50 a second */
+        fx_ph[hw % FX_PH] = engine_pump_db();
+        hw++;
     }
-    default: {                                        /* the pump: the mix ducking on every kick */
-        float amt = (float)pget(T_MST, 0, MST_PUMP) / 127.0f;
-        int ph = seq.playing ? eng_step[TRK_DRUM + kit()] : -1;
-        for (i = 0; i < 16; i++) {
-            float k = (float)(i & 3) / 4.0f, hgt = 1.0f - amt * (1.0f - k) * 0.85f;
-            int32_t hh = (int32_t)(hgt * 90.0f);
-            box(8 + i * 14 + (i >> 2) * 2, 132 - hh, 12, hh, i == ph ? C_ACT : dim(C_KNOB(0), 6 + (i & 3) * 3));
+    aline(10.0f, 34.0f, 230.0f, 34.0f, kneutral(C_LINE), 1.0f);
+    aline(10.0f, 34.0f + 72.0f * depth / 24.0f, 230.0f, 34.0f + 72.0f * depth / 24.0f, kc(0), 0.4f + kfoc[0] * 0.6f);   /* AMOUNT: how deep */
+    for (i = 0; i < FX_PH; i++) {                     /* oldest left; dips in AMOUNT's colour, recoveries RELEASE's */
+        float v = fx_ph[(uint8_t)(hw + (unsigned)i) % FX_PH], x = 10.0f + (float)i * 2.0f + (acc / 0.02f) * -2.0f + 2.0f;
+        float y = 34.0f + fm_minf(v, 24.0f) * 3.0f;
+        if (i) {
+            int down = v > prev + 0.05f;
+            wcol((int32_t)x, 34.0f, y, 0.0f, down ? kc(0) : kc(1), 0.16f);
+            aline(px, py, x, y, down ? kc(0) : kc(1), 1.0f);
+            if (v > prev + 1.5f)
+                disc(x, 30.0f, 2.0f, C_ACT);           /* a kick */
         }
-        break;
+        px = x;
+        py = y;
+        prev = v;
     }
+    (void)amt;
+    if (!seq.playing)
+        text_c(120, 112, &FONT_XS, "PLAY: THE KICK PUMPS THE MIX", kneutral(C_GRAY));
+}
+
+static void draw_fx(void)
+{
+    static float tabx;
+    int i;
+    sc_clock();
+    focus_run();
+    fx_level_run();
+    fx_knobs_run();
+    tabx = ease(tabx, (float)(ui.fx * 48), 18.0f);
+    fbox(tabx + 2.0f, 2.0f, 44.0f, 15.0f, 4.0f, mode_col(), 1.0f);   /* the tab, sliding */
+    for (i = 0; i < NFXSLOTS; i++) {
+        float near = sat(1.0f - fm_fabsf(tabx - (float)(i * 48)) / 48.0f);
+        text_c(i * 48 + 24, vc(&FONT_T, 2, 15), &FONT_T, FXSLOT_N[i], mixc(C_GRAY, C_ONFILL, near));
+    }
+    switch (ui.fx) {
+    case FX_FILTER: fx_filter(sc_t); break;
+    case FX_COLOR: fx_color(sc_t); break;
+    case FX_DELAY: fx_delay(sc_t); break;
+    case FX_SPACE: fx_space(sc_t); break;
+    default: fx_pump(sc_t); break;
     }
 }
 

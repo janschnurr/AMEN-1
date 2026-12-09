@@ -20,7 +20,9 @@ typedef struct {
     float lo, hi;
 } fx_pspec_t;
 
-static const char *const fx_dist_names[8] = { "Off", "Diode", "Clip", "SAT", "BFZ", "PDIST", "Fold", "Crush" };
+/* (AMEN-1: the names as the COLOR page shows them, and TAPE added) */
+static const char *const fx_dist_names[9] = { "OFF", "DIODE", "SOFT", "SAT", "FUZZ", "PDIST", "FOLD", "CRUSH", "TAPE" };
+static const char *const fx_rvtype_names[3] = { "ROOM", "HALL", "SPRING" };
 static const char *const fx_div_names[13] = {
     "1/32", "1/16T", "1/16", "1/8T", "1/16.", "1/8", "1/4T", "1/8.", "1/4", "1/2T", "1/4.", "1/2", "1/2."
 };
@@ -31,7 +33,7 @@ static const char *const fx_onoff_names[2] = { "OFF", "ON" };
  * starts on the exact defaults) */
 static const fx_pspec_t fx_p[FX_NPARAMS] = {
     [FX_VOLUME]   = { { "Volume", 127, 44, 0 }, CV_LIN, 0, 0.0f, 1.0f },
-    [FX_DIST]     = { { "Dist", 7, 0, fx_dist_names }, CV_SW, 0, 0.0f, 0.0f },
+    [FX_DIST]     = { { "Dist", 8, 0, fx_dist_names }, CV_SW, 0, 0.0f, 0.0f },
     [FX_DRIVE]    = { { "Drive", 127, 41, 0 }, CV_EXP, X0X_EXP_DRIVE, 0.0f, 0.0f },
     [FX_COMP]     = { { "Comp", 127, 0, 0 }, CV_LIN, 0, 0.0f, 1.0f },
     [FX_RV_DECAY] = { { "RvDec", 127, 73, 0 }, CV_LIN, 0, 0.2f, 0.93f },
@@ -52,6 +54,8 @@ static const fx_pspec_t fx_p[FX_NPARAMS] = {
      * left. It sets DlType and Wear, which are what the delay plays; it plays nothing itself. */
     [FX_DL_TAPE]  = { { "Tape", 127, 72, 0 }, CV_SW, 0, 0.0f, 0.0f },
     [FX_DL_WIDTH] = { { "Width", 127, 20, 0 }, CV_LIN, 0, 0.0f, 1.0f },  /* X0X: ping-pong, 0 = off */
+    [FX_RV_TYPE]  = { { "RvType", 2, 0, fx_rvtype_names }, CV_SW, 0, 0.0f, 0.0f },   /* AMEN-1 */
+    [FX_WOBBLE]   = { { "Wobble", 127, 0, 0 }, CV_LIN, 0, 0.0f, 1.0f },               /* AMEN-1 */
 };
 
 int fxbus_nparams(void) { return FX_NPARAMS; }
@@ -123,10 +127,17 @@ static void fx_apply(fxbus_t *f, int i, float v)
     case FX_DL_TYPE: f->dl_type = (int32_t)v; break;
     case FX_DL_WEAR: f->wear = v; break;
     case FX_DL_WIDTH: fx_dl_width(f, v); break;
+    case FX_RV_TYPE: f->rv_type = (int32_t)v; fx_room_coeffs(f); break;
+    case FX_WOBBLE: afx_set_wobble(&f->afx, v); break;
     default: break;
     }
-    if (i == FX_DIST || i == FX_DRIVE)
-        d9_shape_prep(&f->shape, f->drive, f->dist_mode - 1);
+    if (i == FX_DIST || i == FX_DRIVE) {
+        if (f->dist_mode < FX_DIST_TAPE)
+            d9_shape_prep(&f->shape, f->drive, f->dist_mode - 1);
+        afx_set_tape(&f->afx, f->drive);
+    }
+    if (i == FX_RV_DECAY || i == FX_RV_TONE || i == FX_RV_LEVEL || i == FX_RV_TYPE)   /* SPRING: SIZE, DAMP, MIX */
+        afx_set_spring(&f->afx, (float)f->pots[FX_RV_DECAY] / 127.0f, 1.0f - (float)f->pots[FX_RV_TONE] / 127.0f, f->rv_level);
 }
 
 void fxbus_set(fxbus_t *f, int i, int value)
@@ -146,6 +157,8 @@ void fxbus_set(fxbus_t *f, int i, int value)
         v = s->lo + (s->hi - s->lo) * ((float)value / 127.0f);
     fx_apply(f, i, v);
 }
+
+void fxbus_set_warm(fxbus_t *f, int on) { f->warm = (uint8_t)(on != 0); }
 
 void fxbus_set_bpm(fxbus_t *f, float bpm)
 {
@@ -168,6 +181,8 @@ void fxbus_init(fxbus_t *f, int16_t *dly_buf, int dly_len)
     f->rv_level = 0.8f;
     d9_biquad_set(&f->rv_hp, D9_HP, 150.0f, 0.7071f);
     fx_room_reset(f);
+    afx_init(&f->afx);
+    f->warm = 0;                          /* AMEN-1: off here (the port as 9W9's); the engine sets it from GLO */
 
     f->dl_div = 7;
     f->bpm = 120.0f;
@@ -420,7 +435,10 @@ static void fx_room_coeffs(fxbus_t *f)
     const float t_ny = fm_minf(t_dc, fm_expf(-2.0520f - 0.6055f * x - 0.1850f * y + 1.2173f * x * y
                                              + 0.2419f * y * y + 0.5170f * x * x));
     fx_room_t *const rm = fx_rm(f);
-    fx_room_times(rm, t_dc, t_ny);
+    if (f->rv_type == FX_RV_HALL)                       /* AMEN-1: HALL, the same network decaying longer and darker */
+        fx_room_times(rm, t_dc * 2.3f, fm_minf(t_dc * 2.3f, t_ny * 1.6f));
+    else
+        fx_room_times(rm, t_dc, t_ny);
     rm->out_gain = 1.8963f + 0.3712f * x + 0.1889f * y;
 }
 
@@ -797,14 +815,27 @@ void fxbus_process(fxbus_t *f, const float *dry, const float *rev, const float *
         out[i] = dry[i];
         discard[i] = 0.0f;
     }
-    fx_room(f, rev, out, discard, n);
+    {   /* AMEN-1: as fxbus_process_st's left side (each side's state is its own) */
+        static const float zero[256];
+        float *const pre = f->afx.pre;
+        const float *room_in = f->rv_type == FX_RV_SPRING ? zero : rev;
+        if (f->rv_type == FX_RV_HALL) {
+            afx_predelay(&f->afx, rev, pre, n);
+            room_in = pre;
+        }
+        fx_room(f, room_in, out, discard, n);
+        afx_spring(&f->afx, f->rv_type == FX_RV_SPRING ? rev : zero, out, discard, n);
+    }
     fx_delay(f, dly, out, 0, n);
 
-    if (f->dist_mode >= 1) {
+    if (f->dist_mode == FX_DIST_TAPE)
+        afx_tape(&f->afx, out, discard, n, f->drive);
+    else if (f->dist_mode >= 1) {
         const float k = f->drive;
         for (int i = 0; i < n; ++i)
             out[i] = d9_shape(&f->shape, out[i] * k, f->crush_st) * 0.7f;
     }
+    afx_wobble(&f->afx, out, discard, n);
     if (f->comp > 0.001f) {
         const float thr = f->c_thr, slope = f->c_slope, makeup = f->c_makeup;
         const float drel = f->c_drel, atk = f->c_atk, rel = f->c_rel;
@@ -828,6 +859,8 @@ void fxbus_process(fxbus_t *f, const float *dry, const float *rev, const float *
         f->comp_det = det;
         f->comp_env_db = env;
     }
+    if (f->warm)
+        afx_warm(&f->afx, out, discard, n);
     const float vol = f->volume;
     for (int i = 0; i < n; ++i)
         out[i] *= vol;
@@ -844,15 +877,28 @@ void fxbus_process_st(fxbus_t *f, const float *dry_l, const float *dry_r, const 
         out_l[i] = dry_l[i];
         out_r[i] = dry_r[i];
     }
-    fx_room(f, rev, out_l, out_r, n);
+    {   /* AMEN-1: SPACE's type. The type not chosen gets silence, so its tail rings out (and then idles) */
+        static const float zero[256];
+        float *const pre = f->afx.pre;                    /* (in the pool, off the interrupt's stack) */
+        const float *room_in = f->rv_type == FX_RV_SPRING ? zero : rev;
+        if (f->rv_type == FX_RV_HALL) {
+            afx_predelay(&f->afx, rev, pre, n);
+            room_in = pre;
+        }
+        fx_room(f, room_in, out_l, out_r, n);
+        afx_spring(&f->afx, f->rv_type == FX_RV_SPRING ? rev : zero, out_l, out_r, n);
+    }
     fx_delay(f, dly, out_l, out_r, n);
-    if (f->dist_mode >= 1) {
+    if (f->dist_mode == FX_DIST_TAPE)                     /* AMEN-1 */
+        afx_tape(&f->afx, out_l, out_r, n, f->drive);
+    else if (f->dist_mode >= 1) {
         const float k = f->drive;
         for (int i = 0; i < n; ++i) {
             out_l[i] = d9_shape(&f->shape, out_l[i] * k, f->crush_st) * 0.7f;
             out_r[i] = d9_shape(&f->shape, out_r[i] * k, f->crush_str) * 0.7f;
         }
     }
+    afx_wobble(&f->afx, out_l, out_r, n);                 /* AMEN-1: off (0) it does nothing */
     if (f->comp > 0.001f) {
         const float thr = f->c_thr, slope = f->c_slope, makeup = f->c_makeup;
         const float drel = f->c_drel, atk = f->c_atk, rel = f->c_rel;
@@ -878,9 +924,14 @@ void fxbus_process_st(fxbus_t *f, const float *dry_l, const float *dry_r, const 
         f->comp_det = det;
         f->comp_env_db = env;
     }
+    if (f->warm)                                          /* AMEN-1: the warm master */
+        afx_warm(&f->afx, out_l, out_r, n);
     const float vol = f->volume;
     for (int i = 0; i < n; ++i) {
         out_l[i] *= vol;
         out_r[i] *= vol;
     }
 }
+
+/* the AMEN-1 additions, built with this unit */
+#include "amen_fx.c"

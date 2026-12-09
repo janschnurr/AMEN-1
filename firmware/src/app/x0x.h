@@ -52,6 +52,7 @@ typedef struct {
                                           * LOCK); ARP's CHORD (0 OFF .. 4 11TH), ARP (0 OFF, UP, DOWN, UP/DN, RANDOM),
                                           * RATE ^ 3 (engine.h: 0 = 1/16), HOLD; GLO's KEY VELOCITY ^ 1 (0 MEDIUM). Older projects: C MINOR,
                                           * HINT, no chord, no arp, 1/16 */
+    uint8_t warm_off;                    /* AMEN-1: GLO's WARM MASTER, 1 = switched off. Older projects: 0, on */
 } settings_t;
 
 /* the song and the motion lanes: one blob, split across OBJ_SONG and OBJ_MOTION */

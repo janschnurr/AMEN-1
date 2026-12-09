@@ -22,6 +22,7 @@ static const float RATIO_V[] = {1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f, 12.0f,
 static const char *const SRC_N[] = {"909", "808", "BOTH"};
 static const char *const MODE_N[] = {"OFF", "LP", "BP", "HP"};
 static const char *const ONOFF_N[] = {"OFF", "ON"};
+static const char *const FTYPE_N[] = {"DJ", "LP", "BP", "HP"};
 static const x0x_param_t MST_P[MST_NPARAMS] = {
     {"THRESH", 127, 95, 0},           /* -48 .. 0 dB: 95 = -12 dB */
     {"RATIO", 9, 0, RATIO_N},         /* 1:1 = off */
@@ -37,6 +38,7 @@ static const x0x_param_t MST_P[MST_NPARAMS] = {
     {"LIMIT", 1, 1, ONOFF_N},
     {"COMP", 127, 0, 0},              /* X0X: one knob over THRESH, RATIO, MAKEUP (0 = off) */
     {"FILTER", 127, 64, 0},           /* X0X: one knob over MODE, CUTOFF (64 = off) */
+    {"TYPE", 3, 0, FTYPE_N},          /* AMEN-1: DJ (the knob above), LP, BP, HP (CUTOFF) */
 };
 
 int master_nparams(void) { return MST_NPARAMS; }
@@ -146,7 +148,18 @@ void master_set(master_t *m, int i, int v)
     }
     if (i == MST_DJF) {
         m->pot[i] = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v);
-        master_djf_pots(m->pot[i], &m->pot[MST_MODE], &m->pot[MST_CUTOFF]);
+        if (!m->pot[MST_FTYPE]) {                     /* (AMEN-1: only while TYPE is DJ) */
+            master_djf_pots(m->pot[i], &m->pot[MST_MODE], &m->pot[MST_CUTOFF]);
+            filt_coefs(m);
+        }
+        return;
+    }
+    if (i == MST_FTYPE) {                             /* AMEN-1: DJ follows its knob; LP, BP, HP the CUTOFF */
+        m->pot[i] = (uint8_t)(v < 0 ? 0 : v > 3 ? 3 : v);
+        if (!m->pot[i])
+            master_djf_pots(m->pot[MST_DJF], &m->pot[MST_MODE], &m->pot[MST_CUTOFF]);
+        else
+            m->pot[MST_MODE] = m->pot[i];             /* (MODE_N: 1 LP, 2 BP, 3 HP, as the types) */
         filt_coefs(m);
         return;
     }

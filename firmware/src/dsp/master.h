@@ -10,6 +10,8 @@ enum {
     MST_MAKEUP, MST_MIX, MST_PUMP, MST_PUMPSRC,         /* page COMP 2 */
     MST_MODE, MST_CUTOFF, MST_RESO, MST_LIMIT,          /* page FILTER (+ the limiter switch) */
     MST_COMP1, MST_DJF,                                 /* X0X: one-knob COMP and FILTER (set the pots above) */
+    MST_FTYPE,                                          /* AMEN-1: FILTER's TYPE: 0 DJ (MST_DJF plays), 1 LP, 2 BP, 3 HP
+                                                         * (MST_CUTOFF plays) */
     MST_NPARAMS
 };
 enum { PUMP_909, PUMP_808, PUMP_BOTH };

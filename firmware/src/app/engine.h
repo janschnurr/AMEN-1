@@ -71,6 +71,10 @@ const char *engine_voice_name(int target, int voice);
 
 /* main loop -> ISR */
 void engine_set(int target, int voice, int i, int value);   /* queued; the sound_t mirror is the caller's */
+void engine_warm(int on);              /* AMEN-1: the warm master (dsp/amen_fx.h) */
+float engine_pump_db(void);            /* AMEN-1: PUMP's duck now, dB (>= 0) */
+float engine_comp_gr_db(void);         /* AMEN-1: the master compressor's reduction, dB, peak-held */
+float engine_delay_ms(void);           /* AMEN-1: the delay's time now (the division at the tempo), ms */
 void engine_out_loud(int on);          /* 1: the output at the codec's full scale (6 dB hotter than Felucca's) */
 void engine_usb_full(int on);          /* 1: engine_render at full level, engine_volume the MASTER knob after */
 void engine_volume(int32_t *out_lr, uint32_t n);   /* ISR, after engine_render (and the USB tap) */

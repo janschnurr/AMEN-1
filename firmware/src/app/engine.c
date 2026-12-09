@@ -229,6 +229,11 @@ void engine_out_loud(int on)
 static volatile int usb_full;
 static float vol_after = -1.0f;
 void engine_usb_full(int on) { usb_full = on; }
+void engine_warm(int on) { fxbus_set_warm(&fx, on); }   /* (one byte the render reads) */
+/* AMEN-1, for the FX pictures (single floats the render writes: a read is whole) */
+float engine_pump_db(void) { return mst.pump; }
+float engine_comp_gr_db(void) { return mst.gr_view; }
+float engine_delay_ms(void) { return fx.dl_time_ms; }
 
 void engine_volume(int32_t *out_lr, uint32_t n)
 {
@@ -325,6 +330,7 @@ void engine_apply_sound(const sound_t *s)
             for (i = 0; i < engine_nparams(t, v) && i < NPARAMS_MAX; i++)
                 if (t != T_MST || i < MST_COMP1)
                     engine_set(t, v, i, s->v[t][v][i]);
+    engine_set(T_MST, 0, MST_FTYPE, s->v[T_MST][0][MST_FTYPE]);   /* AMEN-1: last, over MODE as saved */
 }
 
 void engine_drum(int kit, int voice, float vel)
