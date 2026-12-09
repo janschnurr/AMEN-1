@@ -2959,7 +2959,7 @@ static int scene_of(void)                             /* 1 REESE, 2 RHODES, 3 OR
     if (syn_acid())
         return 0;
     for (i = 0; i < 5; i++)
-        if (!strcmp(sflav()->name, N[i]))
+        if (same_ci(sflav()->name, N[i]))
             return i + 1;
     return 0;
 }
