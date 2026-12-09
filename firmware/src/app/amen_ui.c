@@ -93,7 +93,7 @@ typedef struct {
 } ui_t;
 static ui_t ui;
 #define TRANS_MS 220u                  /* the mode change's wipe (SPEC.md 9.3: under 250 ms) */
-#define PAGE_MS 140u                   /* a page's slide-in */
+#define PAGE_MS 180u                   /* a page turn (SPEC.md 9.3: under 250 ms) */
 
 /* something the project keeps changed: SAVE (or the autosave) has work to do */
 static void mark_dirty(void) { ui.dirty = 1; }
@@ -1470,8 +1470,13 @@ static void synth_restore(void)
     }
 }
 
+static int8_t page_dir = 1;            /* the page turn's direction: +1 forward (from the left), -1 back */
 static void page_set(int p)
 {
+    if (p != ui.page) {                                /* a page turn: the new page uncovered behind a lit edge */
+        page_dir = (int8_t)(p > ui.page ? 1 : -1);
+        ui.page_t = plat_ms() | 1u;
+    }
     if (p != ui.page && ui.page != P_GLO && ui.page != P_PERF)
         ui.prev_page = ui.page;
     ui.page = (uint8_t)p;
@@ -4617,6 +4622,21 @@ static int32_t ease_out(int32_t t, int32_t n)        /* 0..n -> 0..n, cubic ease
     int32_t u = n - t;
     return n - (int32_t)((int64_t)u * u * u / ((int64_t)n * n));
 }
+/* a page turn: the new page uncovered behind an edge in the mode's colour, from the left going forward
+ * (to a later page), from the right going back; what is not uncovered yet is plain background */
+static void draw_flip(uint32_t el)
+{
+    float u = fm_minf((float)el / (float)PAGE_MS, 1.0f);
+    int32_t e = (int32_t)(240.0f * u * u * (3.0f - 2.0f * u));   /* smoothstep: a turn, not a jump */
+    uint16_t c = mode_col();
+    if (page_dir > 0) {
+        cv_rect(e, 0, 240 - e, MAIN_H, C_BG);
+        cv_rect(e - 2, 0, 2, MAIN_H, c);
+    } else {
+        cv_rect(0, 0, 240 - e, MAIN_H, C_BG);
+        cv_rect(240 - e, 0, 2, MAIN_H, c);
+    }
+}
 static void draw_wipe(uint32_t el)
 {
     int32_t t2 = (int32_t)(el * 2u), n = (int32_t)TRANS_MS;
@@ -4631,7 +4651,7 @@ static void draw_wipe(uint32_t el)
     if (x0 < 50 && x1 > 190)
         text_c(120, vc(&FONT_M, 0, MAIN_H), &FONT_M, MODE_N[ui.mode], C_ONFILL);
 }
-int ui_animating(void) { return ui.trans_t != 0; }
+int ui_animating(void) { return ui.trans_t != 0 || ui.page_t != 0; }
 
 static void draw_main(void)
 {
@@ -4655,6 +4675,13 @@ static void draw_main(void)
     case P_FX: draw_fx(); break;
     case P_GLO: draw_glo(); break;
     default: break;
+    }
+    if (ui.page_t) {
+        uint32_t el = plat_ms() - ui.page_t;
+        if (el >= PAGE_MS || ui.trans_t)               /* the mode's wipe has the stage */
+            ui.page_t = 0;
+        else
+            draw_flip(el);
     }
     if (ui.trans_t) {
         uint32_t el = plat_ms() - ui.trans_t;
@@ -4961,7 +4988,7 @@ uint32_t ui_frame_ms(void)
         return 66u;
     if (load >= 70u)
         return 50u;
-    if (ui.trans_t || load < 50u)
+    if (ui.trans_t || ui.page_t || load < 50u)
         return 16u;
     return 33u;
 }
