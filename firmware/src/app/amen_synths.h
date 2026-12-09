@@ -65,7 +65,7 @@ typedef struct {
 #define SM_FMKEYS {SP_E2, SP_E1, SP_REL, SP_E4}, {SP_E3, SP_DEC, SP_SUS, SP_LDEPTH}
 #define NSINST 4
 static const sinstrument_t SINST[NSINST] = {
-    {"BASS", 4, {
+    {"BASS", 5, {
         {"SUB", SYN_ANALOG, {3, 0, 0, 0, 40, 0, 10, 0, 1, 60, 110, 25, 0, 1, 20, 0, 40, 0, 0, 110},
          {SP_E6, SP_GLIDE, SP_ATK, SP_REL}, {SP_E0, SP_E4, SP_DEC, SP_SUS}},
         {"REESE", SYN_ANALOG, {0, 22, 64, 0, 58, 25, 30, 40, 1, 60, 120, 30, 0, 1, 25, 10, 30, 25, 1, 100},

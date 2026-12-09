@@ -2977,6 +2977,15 @@ static int note_held(int n)
             return 1;
     return 0;
 }
+static float fm_fmodf_pos(float x, float m) { return x - fm_floorf(x / m) * m; }
+static void ellipse(float cx, float cy, float rx, float ry, uint16_t c, int a16)
+{
+    int k, n = 8 + (int)(rx * 0.8f);
+    for (k = 0; k < n; k++) {
+        float a = (float)k / (float)n * FM_TWO_PI;
+        px_blend((int32_t)(cx + fm_cosf(a) * rx), (int32_t)(cy + fm_sinf(a) * ry), c, (uint32_t)a16);
+    }
+}
 static float sc_time(void) { return (float)(plat_ms() % 100000u) / 1000.0f; }
 static float note_pos(int n) { return fm_clampf((float)(n - 29) / 60.0f, 0.0f, 1.0f); }   /* F1 .. F6 -> 0..1 */
 /* a key's centre on the mini keyboard (x), and the key a note sits on (-1: off the keys) */
@@ -3007,16 +3016,32 @@ static void kglow(float x, float y, float r, int j)        /* a halo round a par
         disc(x, y, r * (1.0f + kfoc[j] * 0.6f), dim(C_KNOB(j), (int)(kfoc[j] * 5.0f)));
 }
 
-static int scene_of(void)                             /* 1 REESE, 2 RHODES, 3 ORGAN, 4 STRINGS, 5 BELL; 0 none yet */
+/* knob parts by parameter: the play-page knob that turns SYNTH parameter sp (-1: none), its colour and size */
+static int kidx(int sp)
 {
-    static const char *const N[5] = {"REESE", "RHODES", "ORGAN", "STRINGS", "BELL"};
-    int i;
+    int j;
     if (syn_acid())
-        return 0;
-    for (i = 0; i < 5; i++)
+        return -1;
+    for (j = 0; j < 4; j++)
+        if (sflav()->macro[j] == sp)
+            return j;
+    return -1;
+}
+static uint16_t kcp(int sp, uint16_t other) { int j = kidx(sp); return j >= 0 ? kc(j) : kneutral(other); }
+static float kzp(int sp) { int j = kidx(sp); return j >= 0 ? kz(j) : 1.0f; }
+static void kglowp(float x, float y, float r, int sp) { int j = kidx(sp); if (j >= 0) kglow(x, y, r, j); }
+
+enum { SC_NONE, SC_REESE, SC_RHODES, SC_ORGAN, SC_STRINGS, SC_BELL, SC_SUB, SC_808, SC_ACID, SC_FMB, SC_WURLI,
+       SC_HORG, SC_HPNO, SC_WARM, SC_AIR, SC_PLUCK, SC_SLEAD };
+static int scene_of(void)                             /* the flavor's scene (by name: amen_synths.h) */
+{
+    static const char *const N[16] = {"REESE", "RHODES", "ORGAN", "STRINGS", "BELL", "SUB", "808 BASS", "ACID", "FM",
+                                      "WURLI", "HOUSE ORG", "HOUSE PNO", "WARM", "AIR", "PLUCK", "SOFT LEAD"};
+    int i;
+    for (i = 0; i < 16; i++)
         if (same_ci(sflav()->name, N[i]))
             return i + 1;
-    return 0;
+    return SC_NONE;
 }
 
 /* REESE: two strands, the detuned saws. Their shape is CUTOFF (more partials: sharper), where they cross
@@ -3058,19 +3083,21 @@ static void sc_reese(const float *v, float lv, float t)
     }
 }
 
-/* RHODES: the instrument opened, one tine over each key (the black keys' set higher): a key strikes its
- * own tine and it rings. BRIGHT the pickups (nearer the tines: brighter), FEEDBK the tonebars (they bark
- * and shake), RELEASE the dampers (lifted away: it rings longer), VIBRATO the tremolo running over them */
-static void sc_rhodes(const float *v, float lv, float t)
+/* RHODES, WURLI, HOUSE PIANO: the instrument opened, one sounding part over each key (the black keys' set
+ * higher), so a key always strikes its own: RHODES its tine (tonebar on top), WURLI its reed (a flat
+ * tongue), the PIANO its string (the bass ones longer). BRIGHT the pickups (or, on the piano, the hammers'
+ * hard felt), FEEDBK the tonebars / reed tips / string shimmer barking, RELEASE the dampers (lifted away: it
+ * rings longer), VIBRATO the tremolo running over them */
+enum { KS_TINE, KS_REED, KS_STRING };
+static void sc_keys(const float *v, float lv, float t, int style)
 {
     int k;
-    float trem = fm_sinf(t * 5.5f * FM_TWO_PI);
     {                                                    /* VIBRATO: the tremolo's wave over the top */
         int32_t x;
         float py = 0.0f;
         for (x = 6; x < 234; x++) {
             float y = 20.0f + v[3] * 4.0f * kz(3) * fm_sinf((float)x * 0.06f - t * 5.5f * FM_TWO_PI);
-            if (x > 6)
+            if (x > 6 && (v[3] > 0.02f || kfoc[3] > 0.05f))
                 thick((float)x - 1.0f, py, (float)x, y, 1.6f * kz(3), kc(3));
             py = y;
         }
@@ -3078,27 +3105,46 @@ static void sc_rhodes(const float *v, float lv, float t)
     for (k = 0; k < NKEYS; k++) {
         int n = knote(k), blk = KEY_BLACK[k] >= 0;
         float x = (float)key_x(k) + 0.5f, hit, ring = note_ring(n, 220.0f + v[2] * 1600.0f, &hit);
-        float top = blk ? 28.0f : 40.0f, len = blk ? 40.0f : 46.0f, amp, sw, jag, tx;
+        float top = blk ? 28.0f : 40.0f, len, amp, sw, jag, tx, end;
+        len = style == KS_STRING ? (blk ? 44.0f : 56.0f) - (float)k * 0.5f : style == KS_REED ? (blk ? 26.0f : 32.0f) : (blk ? 40.0f : 46.0f);
         if (note_held(n))
             ring = fm_maxf(ring, 0.25f);
         amp = ring * (0.5f + lv);
         sw = amp * 3.0f * fm_sinf(t * (55.0f + (float)k * 3.0f));
         jag = v[1] * amp * 2.5f * fm_sinf(t * 233.0f + (float)k);
         tx = x + sw + jag;
+        end = top + len;
         rbox((int32_t)x - 2, (int32_t)top - 9 - (int32_t)(v[2] * 7.0f * kz(2)), 5, 4, 1, kc(2));   /* the damper */
-        box((int32_t)x - 3, (int32_t)top - 4, 7, (int32_t)(4.0f * kz(1)), ring > 0.05f ? blend(kc(1), C_INK, 5) : kc(1));   /* the tonebar */
-        cv_line((int32_t)x, (int32_t)top, (int32_t)tx, (int32_t)(top + len), ring > 0.05f ? C_INK : kneutral(C_GRAY));   /* the tine */
-        disc(tx, top + len, ring > 0.05f ? 1.8f : 1.2f, ring > 0.05f ? C_INK : kneutral(C_GRAY));
-        kglow(x, top + len + 4.0f + (1.0f - v[0]) * 6.0f, 3.0f, 0);
-        disc(x, top + len + 4.0f + (1.0f - v[0]) * 6.0f, 1.8f * kz(0), kc(0));          /* the pickup */
-        if (hit > 0.05f)                                                                 /* the hammer, striking */
-            rbox((int32_t)x - 2, (int32_t)(top + len + 14.0f - hit * 8.0f), 5, 4, 1, C_SYNTH);
+        if (style == KS_TINE) {
+            box((int32_t)x - 3, (int32_t)top - 4, 7, (int32_t)(4.0f * kz(1)), ring > 0.05f ? blend(kc(1), C_INK, 5) : kc(1));
+            cv_line((int32_t)x, (int32_t)top, (int32_t)tx, (int32_t)end, ring > 0.05f ? C_INK : kneutral(C_GRAY));
+            disc(tx, end, ring > 0.05f ? 1.8f : 1.2f, ring > 0.05f ? C_INK : kneutral(C_GRAY));
+        } else if (style == KS_REED) {                     /* a flat reed, its tip (FEEDBK) in colour */
+            thick(x, top, tx, end, 3.6f, ring > 0.05f ? blend(kneutral(C_GRAY), C_INK, (int)(ring * 16.0f)) : kneutral(C_GRAY));
+            disc(tx, end, 2.2f * kz(1), ring > 0.05f ? blend(kc(1), C_INK, 5) : kc(1));
+        } else {                                           /* a string: shimmering (FEEDBK) while it rings */
+            cv_line((int32_t)x, (int32_t)top, (int32_t)tx, (int32_t)end, ring > 0.05f ? C_INK : kneutral(C_GRAY));
+            if (ring > 0.05f || kfoc[1] > 0.05f)
+                disc(x + sw * 0.5f, top + len * 0.5f, (1.0f + v[1] * 2.0f) * kz(1), kc(1));
+        }
+        if (style == KS_STRING) {                          /* the hammer: its felt hard (BRIGHT) */
+            float hy = end + 10.0f - hit * 8.0f;
+            kglow(x, hy, 4.0f, 0);
+            rbox((int32_t)x - 2, (int32_t)hy, 5, (int32_t)(4.0f * kz(0)), 1, hit > 0.05f ? blend(kc(0), C_INK, 6) : kc(0));
+        } else {
+            float py = end + 4.0f + (1.0f - v[0]) * 6.0f;
+            kglow(x, py, 3.0f, 0);
+            disc(x, py, 1.8f * kz(0), kc(0));                                            /* the pickup */
+            if (hit > 0.05f)
+                rbox((int32_t)x - 2, (int32_t)(end + 14.0f - hit * 8.0f), 5, 4, 1, C_SYNTH);   /* the hammer */
+        }
     }
-    (void)trem;
 }
 
-/* ORGAN: the drawbars (BARS: the registration, pulled out), PERC's switch and lamp, DRIVE's valve
- * glowing, the Leslie's horn turning (ROTOR: STOP, SLOW, FAST, easing as a real one does) */
+/* ORGAN, HOUSE ORG: the drawbars (BARS: the registration, pulled out), PERC's switch and lamp, DRIVE's
+ * valve glowing, the Leslie's horn turning (ROTOR: STOP, SLOW, FAST, easing as a real one does), RELEASE
+ * (HOUSE ORG) the key contacts' lamp, fading as long as the notes do. Each part in the colour of the knob
+ * that turns it on this flavor */
 static const uint8_t ORG_REG[16][9] = {{8,8,8,0,0,0,0,0,0},{8,8,0,0,0,0,0,0,0},{0,0,8,8,0,0,0,0,0},{8,8,8,8,0,0,0,0,0},
     {8,8,6,0,0,0,0,0,0},{8,6,8,8,0,0,0,0,8},{8,8,8,8,8,8,8,8,8},{0,0,8,0,0,0,0,0,0},{6,6,4,0,0,0,0,0,0},
     {8,8,8,8,6,4,2,1,0},{8,0,8,0,4,0,2,0,0},{8,4,8,6,4,6,0,0,0},{8,8,8,6,6,6,4,4,4},{8,8,4,0,0,0,0,0,0},
@@ -3116,41 +3162,47 @@ static void rotor_run(void)
 static void sc_organ(const float *v, float lv, float t)
 {
     int b, reg = clampi(ui.syn[SP_E0], 0, 15);
-    float hit;
+    float hit, drv = syn_p01(SP_E6);
     (void)t;
+    (void)v;
     rotor_run();
     cv_rect(8, 24, 134, 3, kneutral(C_LINE));
     for (b = 0; b < 9; b++) {                            /* BARS */
-        int32_t x = 12 + b * 14, h = (int32_t)((6.0f + (float)ORG_REG[reg][b] * 7.0f) * (b == 0 ? 1.0f : 1.0f));
-        uint16_t c = kc(0);
+        int32_t x = 12 + b * 14, h = (int32_t)(6.0f + (float)ORG_REG[reg][b] * 7.0f);
+        uint16_t c = kcp(SP_E0, C_GRAY);
         cv_rect(x + 3, 27, 4, h, blend(c, C_BG, 7));
-        rbox(x, 27 + h, 10, (int32_t)(12.0f * kz(0)), 3, (b == 2 || b == 3 || b == 5 || b == 8) ? c : blend(c, C_INK, 6));
+        rbox(x, 27 + h, 10, (int32_t)(12.0f * kzp(SP_E0)), 3, (b == 2 || b == 3 || b == 5 || b == 8) ? c : blend(c, C_INK, 6));
     }
-    {
-        uint32_t last = strike_age((strike_w + NSTRIKE - 1u) % NSTRIKE);
-        hit = fm_expf(-(float)last / 130.0f);
-    }
+    hit = fm_expf(-(float)strike_age((strike_w + NSTRIKE - 1u) % NSTRIKE) / 130.0f);
     {                                                    /* PERC: a rocker and its lamp, flashing on each note */
         int on = ui.syn[SP_E4] > 0;
-        kglow(156.0f, 40.0f, 9.0f, 1);
-        rbox(149, 30 + (on ? 0 : 6), 14, 14, 3, on ? kc(1) : blend(kc(1), C_BG, 9));
-        disc(156.0f, 54.0f, 2.5f * kz(1), on ? blend(kc(1), C_INK, (int)(hit * 16.0f)) : blend(kc(1), C_BG, 10));
+        uint16_t c = kcp(SP_E4, C_GRAY);
+        kglowp(156.0f, 40.0f, 9.0f, SP_E4);
+        rbox(149, 30 + (on ? 0 : 6), 14, 14, 3, on ? c : blend(c, C_BG, 9));
+        disc(156.0f, 54.0f, 2.5f * kzp(SP_E4), on ? blend(c, C_INK, (int)(hit * 16.0f)) : blend(c, C_BG, 10));
     }
     {                                                    /* DRIVE: the valve, glowing hotter */
-        float g = fm_clampf(v[2] * (0.4f + lv * 1.2f), 0.0f, 1.0f);
-        kglow(156.0f, 84.0f, 14.0f, 2);
+        float g = fm_clampf(drv * (0.4f + lv * 1.2f), 0.0f, 1.0f);
+        uint16_t c = kcp(SP_E6, C_GRAY);
+        kglowp(156.0f, 84.0f, 14.0f, SP_E6);
         rframe(148, 64, 17, 40, 8, kneutral(C_GRAY));
-        box(152, 74 - (int32_t)(v[2] * 6.0f), 9, 20 + (int32_t)(v[2] * 6.0f), blend(blend(kc(2), C_BG, 10), kc(2), (int)(g * 16.0f)));
+        box(152, 74 - (int32_t)(drv * 6.0f), 9, 20 + (int32_t)(drv * 6.0f), blend(blend(c, C_BG, 10), c, (int)(g * 16.0f)));
     }
     {                                                    /* ROTOR: the Leslie */
         float ca = fm_cosf(rotor_ph * FM_TWO_PI), hw = 23.0f * fm_fabsf(ca) + 2.0f;
+        uint16_t c = kcp(SP_E7, C_GRAY);
         int k;
         rframe(174, 26, 56, 82, 6, kneutral(C_LINE));
-        kglow(202.0f, 42.0f, 22.0f, 3);
-        box(202 - (int32_t)hw, 38, (int32_t)(2.0f * hw), (int32_t)(8.0f * kz(3)), ca > 0.0f ? kc(3) : blend(kc(3), C_BG, 6));
+        kglowp(202.0f, 42.0f, 22.0f, SP_E7);
+        box(202 - (int32_t)hw, 38, (int32_t)(2.0f * hw), (int32_t)(8.0f * kzp(SP_E7)), ca > 0.0f ? c : blend(c, C_BG, 6));
         disc(202.0f, 42.0f, 3.0f, C_INK);
         for (k = 0; k < 5; k++)
-            cv_rect(182, 62 + k * 8, 40, 2, blend(C_LINE, kc(3), (int)(lv * 10.0f)));
+            cv_rect(182, 62 + k * 8, 40, 2, blend(C_LINE, c, (int)(lv * 10.0f)));
+    }
+    if (kidx(SP_REL) >= 0) {                             /* RELEASE: the contacts' lamp, fading with the notes */
+        float rel = syn_p01(SP_REL), on = ui.keys ? 1.0f : fm_expf(-(float)(plat_ms() - ui.note_t) / (60.0f + rel * 1500.0f));
+        kglowp(156.0f, 22.0f, 5.0f, SP_REL);
+        disc(156.0f, 22.0f, 3.0f * kzp(SP_REL), blend(blend(kcp(SP_REL, C_GRAY), C_BG, 10), kcp(SP_REL, C_GRAY), (int)(on * 16.0f)));
     }
 }
 
@@ -3246,6 +3298,245 @@ static void sc_bell(const float *v, float lv, float t)
     (void)lv;
 }
 
+/* SUB: the pressure of a sub, a sphere rising from the floor with each note and swelling with the sound.
+ * DRIVE squares its edge (and heats it), GLIDE the ghost of the last pitch, ATTACK how slowly it rises,
+ * RELEASE how long its rings linger */
+static void sc_sub(const float *v, float lv, float t)
+{
+    static float rise, gy = 80.0f;
+    float atk = syn_p01(SP_ATK), rel = syn_p01(SP_REL), drv = syn_p01(SP_E6), gl = syn_p01(SP_GLIDE);
+    float target = ui.keys ? 1.0f : 0.0f, y = 96.0f - note_pos(ui.last_note ? ui.last_note : 36) * 40.0f, r;
+    int k, q;
+    (void)v;
+    rise += (target - rise) * (ui.keys ? 0.5f / (1.0f + atk * 25.0f) : 0.3f / (1.0f + rel * 25.0f));
+    gy += (y - gy) * (0.3f / (1.0f + gl * 14.0f));
+    for (k = 0; k < 4; k++) {                            /* the rings, lingering with RELEASE */
+        float ph = t * 0.6f + (float)k * 0.25f, f = ph - fm_floorf(ph), rr = 20.0f + f * 70.0f;
+        int a16 = (int)((1.0f - f) * 9.0f * rise);
+        if (a16 > 0)
+            ellipse(120.0f, gy, rr, rr * 0.45f, kcp(SP_REL, C_SYNTH), a16);
+    }
+    if (fm_fabsf(gy - y) > 1.0f || kfoc[1] > 0.05f)
+        circle(120.0f, y, 10.0f * kzp(SP_GLIDE), kcp(SP_GLIDE, C_GRAY));      /* GLIDE: where it is going */
+    r = (8.0f + rise * 18.0f) * (1.0f + lv * 0.4f) * (0.6f + 0.4f * (1.0f - fm_expf(-1.0f / (0.05f + atk))));
+    kglowp(120.0f, gy, r + 6.0f, SP_E6);
+    for (q = 0; q < 64; q++) {                           /* DRIVE: the edge squares and heats */
+        float a = (float)q / 64.0f * FM_TWO_PI, ca = fm_cosf(a), sa = fm_sinf(a), sq = 1.0f + drv * 0.35f * (fm_fabsf(ca) + fm_fabsf(sa) - 1.0f);
+        disc(120.0f + ca * r * sq, gy + sa * r * sq * 0.8f, 1.4f * kzp(SP_E6), kcp(SP_E6, C_SYNTH));
+    }
+    disc(120.0f, gy, r * 0.75f, blend(C_BG, C_SYNTH, (int)(4.0f + rise * 6.0f)));
+    cv_rect(10, 104, 220, 1, kneutral(C_LINE));
+    (void)kcp(SP_ATK, C_GRAY);
+    if (kidx(SP_ATK) >= 0) {                             /* ATTACK: the rise's slope, by the sphere */
+        float x0 = 176.0f, w = 8.0f + atk * 40.0f;
+        thick(x0, 104.0f, x0 + w, 72.0f, 2.0f * kzp(SP_ATK), kcp(SP_ATK, C_GRAY));
+    }
+}
+
+/* 808 BASS: the woofer it lives in, the cone pumping with the sound. DRIVE glows its surround and frays
+ * the edge, DECAY the ring of the cone fading round (as long as the note), GLIDE the pitch's arrow as it
+ * bends, RELEASE the dust cap's afterglow */
+static void sc_808(const float *v, float lv, float t)
+{
+    const float cx = 120.0f, cy = 64.0f;
+    float drv = syn_p01(SP_E6), dec = syn_p01(SP_DEC), rel = syn_p01(SP_REL), ex = lv * 7.0f, age;
+    int q;
+    (void)v;
+    (void)t;
+    age = (float)(plat_ms() - ui.note_t);
+    rframe(60, 18, 120, 92, 10, kneutral(C_LINE));
+    kglowp(cx, cy, 44.0f, SP_E6);
+    for (q = 0; q < 90; q++) {                           /* the surround: DRIVE */
+        float a = (float)q / 90.0f * FM_TWO_PI, fr = drv * 2.5f * fm_sinf(a * 13.0f + t * 20.0f) * lv;
+        disc(cx + fm_cosf(a) * (40.0f + fr), cy + fm_sinf(a) * (40.0f + fr), 2.0f * kzp(SP_E6), kcp(SP_E6, C_GRAY));
+    }
+    disc(cx, cy, 36.0f + ex * 0.4f, dim(C_INK, 2));
+    disc(cx, cy, 30.0f + ex * 0.6f, dim(C_INK, 3));
+    {                                                    /* DECAY: the arc round the cone, as long as the note sounds */
+        float left = fm_expf(-age / (80.0f + dec * 2000.0f)), a;
+        for (a = 0.0f; a < left; a += 0.01f) {
+            float an = (a - 0.25f) * FM_TWO_PI;
+            disc(cx + fm_cosf(an) * 47.0f, cy + fm_sinf(an) * 47.0f, 1.6f * kzp(SP_DEC), kcp(SP_DEC, C_SYNTH));
+        }
+    }
+    {                                                    /* RELEASE: the dust cap's glow, fading after the key */
+        float glow = ui.keys ? 1.0f : fm_expf(-age / (60.0f + rel * 1600.0f));
+        kglowp(cx, cy, 14.0f, SP_REL);
+        disc(cx, cy, 11.0f + ex, blend(dim(C_INK, 4), kcp(SP_REL, C_SYNTH), (int)(glow * 16.0f)));
+    }
+    if (kidx(SP_GLIDE) >= 0) {                           /* GLIDE: an arrow, the pitch bending */
+        float gl = syn_p01(SP_GLIDE), d = fm_minf(age / (40.0f + gl * 400.0f), 1.0f);
+        uint16_t c = kcp(SP_GLIDE, C_GRAY);
+        thick(196.0f, 40.0f, 196.0f, 40.0f + 40.0f * d, 2.0f * kzp(SP_GLIDE), c);
+        fill_tri(190.0f, 40.0f + 40.0f * d, 202.0f, 40.0f + 40.0f * d, 196.0f, 48.0f + 40.0f * d, c, 16);
+    }
+}
+
+/* ACID: a drop of liquid that squelches. CUTOFF its size, RESO the spikes on its skin, ENV MOD how hard
+ * it pops on each note, DECAY how fast it settles again */
+static void sc_acid(const float *v, float lv, float t)
+{
+    float age = (float)(plat_ms() - ui.note_t), pop = fm_expf(-age / (40.0f + v[3] * 600.0f)) * v[2];
+    float r0 = 14.0f + v[0] * 26.0f + pop * 18.0f + lv * 4.0f;
+    const float cx = 120.0f, cy = 64.0f;
+    int q;
+    if (kfoc[2] > 0.05f || pop > 0.05f)
+        circle(cx, cy, r0 + 6.0f + pop * 8.0f, kc(2));                    /* ENV MOD: the pop's ring */
+    kglow(cx, cy, r0, 0);
+    disc(cx, cy, r0, blend(C_BG, kc(0), 7));
+    for (q = 0; q < 96; q++) {
+        float a = (float)q / 96.0f * FM_TWO_PI, wob = 2.0f * fm_sinf(a * 3.0f + t * 4.0f) + 1.5f * fm_sinf(a * 5.0f - t * 3.0f);
+        float sp = v[1] * (6.0f + pop * 8.0f) * fm_maxf(0.0f, fm_sinf(a * 9.0f + t * 2.0f));
+        float rr = r0 + wob;
+        disc(cx + fm_cosf(a) * rr, cy + fm_sinf(a) * rr, 1.6f * kz(0), kc(0));
+        if (sp > 0.5f)                                                    /* RESO: the spikes */
+            cv_line((int32_t)(cx + fm_cosf(a) * rr), (int32_t)(cy + fm_sinf(a) * rr),
+                    (int32_t)(cx + fm_cosf(a) * (rr + sp)), (int32_t)(cy + fm_sinf(a) * (rr + sp)), kc(1));
+    }
+    {                                                                     /* DECAY: the ripple settling, under it */
+        int32_t x;
+        float py = 0.0f;
+        for (x = 40; x < 200; x++) {
+            float y = 104.0f - pop * 6.0f * fm_sinf((float)x * 0.2f - t * 12.0f) * fm_expf(-fm_fabsf((float)x - 120.0f) / (20.0f + v[3] * 60.0f));
+            if (x > 40)
+                thick((float)x - 1.0f, py, (float)x, y, 1.2f * kz(3), kc(3));
+            py = y;
+        }
+    }
+}
+
+/* FM bass: the carrier a planet, its modulators moons: BRIGHT how far out they circle, FEEDBK how they
+ * wobble, GLIDE the planet's ghost moving to the new pitch, RELEASE the moons' trails */
+static void sc_fmb(const float *v, float lv, float t)
+{
+    static float gy = 64.0f;
+    float y = 92.0f - note_pos(ui.last_note ? ui.last_note : 36) * 50.0f, orb = 16.0f + v[0] * 28.0f;
+    const float cx = 120.0f;
+    int m;
+    gy += (y - gy) * (0.3f / (1.0f + v[2] * 14.0f));
+    if (fm_fabsf(gy - y) > 1.0f || kfoc[2] > 0.05f)
+        circle(cx, y, 10.0f * kz(2), kc(2));
+    ellipse(cx, gy, orb, orb * 0.5f, kc(0), 8);
+    for (m = 0; m < 3; m++) {
+        float a = t * (1.2f + (float)m * 0.4f) + (float)m * 2.094f, wob = v[1] * 6.0f * fm_sinf(t * 11.0f + (float)m);
+        int k, tl = 2 + (int)(v[3] * 8.0f);
+        for (k = tl; k >= 1; k--)                        /* RELEASE: the trail */
+            disc(cx + fm_cosf(a - (float)k * 0.1f) * (orb + wob), gy + fm_sinf(a - (float)k * 0.1f) * (orb + wob) * 0.5f,
+                 2.6f - (float)k * 0.2f, blend(kc(3), C_BG, 4 + k));
+        kglow(cx + fm_cosf(a) * (orb + wob), gy + fm_sinf(a) * (orb + wob) * 0.5f, 5.0f, 1);
+        disc(cx + fm_cosf(a) * (orb + wob), gy + fm_sinf(a) * (orb + wob) * 0.5f, 4.0f * kz(0), kc(0));
+        if (v[1] > 0.02f || kfoc[1] > 0.05f)
+            disc(cx + fm_cosf(a) * (orb + wob), gy + fm_sinf(a) * (orb + wob) * 0.5f, 1.6f * kz(1), kc(1));
+    }
+    disc(cx, gy, 11.0f + lv * 6.0f, C_SYNTH);
+}
+
+/* WARM, AIR (pads): each held note a band at its pitch. WARM: soft clouds, AIR: wind streaks. CUTOFF how
+ * bright and large, RESO the bright rims (sparkles in the air), DETUNE more layers drifting apart, DEPTH
+ * (the LFO) their breathing */
+static void sc_pad(const float *v, float lv, float t, int air)
+{
+    uint8_t h[24];
+    int n = held_notes(h), i, c;
+    if (!n && ui.last_note) {
+        h[0] = ui.last_note;
+        n = 1;
+    }
+    for (i = 0; i < n && i < 6; i++) {
+        float y0 = 98.0f - note_pos(h[i]) * 66.0f, breath = v[3] * 8.0f * kz(3) * fm_sinf(t * 1.3f + (float)i);
+        int layers = 1 + (int)(v[2] * 3.0f);
+        for (c = 0; c < layers; c++) {
+            float off = (float)c * (6.0f + v[2] * 6.0f), drift = t * (6.0f + (float)c * 3.0f);
+            uint16_t col = c ? kc(2) : kc(0);
+            if (!air) {                                  /* clouds */
+                int b;
+                for (b = 0; b < 5; b++) {
+                    float x = fm_fmodf_pos((float)b * 52.0f + drift + (float)i * 17.0f, 260.0f) - 10.0f;
+                    float r = (7.0f + v[0] * 12.0f) * (1.0f + lv * 0.3f) * (c ? 0.7f : 1.0f);
+                    disc(x, y0 + off * 0.5f + breath, r, blend(C_BG, col, c ? 5 : 8));
+                    if (v[1] > 0.03f || kfoc[1] > 0.05f)
+                        circle(x, y0 + off * 0.5f + breath, r, blend(C_BG, kc(1), (int)(4.0f + v[1] * 10.0f)));
+                }
+            } else {                                     /* streaks */
+                int b;
+                for (b = 0; b < 11; b++) {
+                    float x = fm_fmodf_pos((float)b * 26.0f + drift * 4.0f + (float)i * 23.0f, 280.0f) - 20.0f;
+                    float len = 8.0f + v[0] * 30.0f, yy = y0 + off * 0.4f + breath * fm_sinf(x * 0.03f);
+                    thick(x, yy, x + len, yy - 1.0f, 2.2f * (c ? 1.0f : kz(0)), blend(C_BG, col, c ? 9 : 16));
+                    if ((v[1] > 0.03f || kfoc[1] > 0.05f) && ((b + i) & 1))
+                        disc(x + len + 3.0f, yy - 3.0f, (0.8f + v[1] * 1.6f) * kz(1), kc(1));
+                }
+            }
+        }
+        if (v[3] > 0.03f || kfoc[3] > 0.05f)             /* DEPTH: the breath's marker */
+            disc(228.0f, y0 + breath, 2.0f * kz(3), kc(3));
+    }
+}
+
+/* PLUCK: a string per held or struck note at its pitch, plucked and ringing out. CUTOFF how many bends it
+ * has (bright), ENV AMT how far the pick pulls it, DECAY how long it rings (the bar under it shrinking),
+ * RESO the body's glow behind */
+static void sc_pluck(const float *v, float lv, float t)
+{
+    int i;
+    float res = v[3];
+    if (res > 0.02f || kfoc[3] > 0.05f) {               /* RESO: the body's sound hole, glowing */
+        float g = res * (0.4f + lv);
+        disc(120.0f, 66.0f, 22.0f + g * 10.0f, blend(C_BG, kc(3), (int)(2.0f + g * 6.0f)));
+        circle(120.0f, 66.0f, (22.0f + g * 10.0f) * kz(3), kc(3));
+    }
+    for (i = 0; i < NSTRIKE; i++) {
+        uint32_t age = strike_age(i);
+        float tau = 120.0f + v[2] * 1500.0f, ring, y0, m, pull;
+        int32_t x;
+        float py = 0.0f;
+        if ((float)age > tau * 5.0f)
+            continue;
+        ring = fm_expf(-(float)age / tau);
+        y0 = 100.0f - note_pos(strike[i].n) * 72.0f;
+        m = 1.0f + fm_floorf(v[0] * 4.0f);
+        pull = (3.0f + v[1] * 14.0f * kz(1)) * ring;
+        for (x = 14; x < 226; x++) {
+            float u = (float)(x - 14) / 212.0f, y = y0 - pull * fm_sinf(u * FM_PI * m) * fm_cosf(t * 40.0f + (float)i);
+            if (x > 14)
+                thick((float)x - 1.0f, py, (float)x, y, 1.4f * kz(0), blend(blend(C_BG, kc(0), 6), kc(0), (int)(ring * 16.0f)));
+            py = y;
+        }
+        if (age < 120u)                                   /* the pick */
+            fill_tri(60.0f, y0 - pull - 6.0f, 68.0f, y0 - pull - 6.0f, 64.0f, y0 - pull + 2.0f, kc(1), 16);
+        box(14, (int32_t)y0 + 4, (int32_t)(212.0f * ring), (int32_t)(2.0f * kz(2)), kc(2));   /* DECAY */
+    }
+}
+
+/* SOFT LEAD: a comet following the melody (pitch high or low). CUTOFF its core (bigger, brighter), GLIDE
+ * how softly it curves to a new note, DEPTH its vibrato wiggle, DRIVE the halo's fire */
+static void sc_slead(const float *v, float lv, float t)
+{
+    static float hy[48], cy = 64.0f;
+    static uint8_t hw;
+    float target = 98.0f - note_pos(ui.last_note ? ui.last_note : 60) * 70.0f, on = ui.keys ? 1.0f : 0.3f;
+    int i;
+    cy += (target - cy) * (0.35f / (1.0f + v[1] * 14.0f));
+    hy[hw % 48u] = cy + v[2] * 5.0f * kz(2) * fm_sinf(t * 6.0f * FM_TWO_PI);
+    hw++;
+    for (i = 1; i < 48; i++) {                           /* the trail: GLIDE's curve, DEPTH's wiggle */
+        float y0 = hy[(hw - (unsigned)i) % 48u], y1 = hy[(hw - (unsigned)i - 1u) % 48u];
+        float x0 = 170.0f - (float)i * 3.2f, x1 = x0 - 3.2f;
+        uint16_t c = kfoc[2] > kfoc[1] ? kc(2) : kc(1);
+        thick(x0, y0, x1, y1, fm_maxf(0.6f, 4.0f * (1.0f - (float)i / 48.0f)) * on, blend(c, C_BG, i / 4));
+    }
+    if (v[3] > 0.03f || kfoc[3] > 0.05f) {               /* DRIVE: the halo's fire */
+        int q;
+        for (q = 0; q < 14; q++) {
+            float a = (float)q / 14.0f * FM_TWO_PI + t * 2.0f, rr = 10.0f + v[3] * 8.0f * (0.5f + 0.5f * fm_sinf(t * 17.0f + (float)q * 2.3f));
+            disc(170.0f + fm_cosf(a) * rr, hy[(hw - 1u) % 48u] + fm_sinf(a) * rr, 1.2f * kz(3), kc(3));
+        }
+    }
+    kglow(170.0f, hy[(hw - 1u) % 48u], 8.0f, 0);
+    disc(170.0f, hy[(hw - 1u) % 48u], (3.0f + v[0] * 6.0f + lv * 3.0f) * kz(0) * on, kc(0));
+    disc(170.0f, hy[(hw - 1u) % 48u], 2.0f, C_INK);
+}
+
 static void syn_scene(int variant)
 {
     float v[4], lv = syn_level(), t = sc_time();
@@ -3255,12 +3546,23 @@ static void syn_scene(int variant)
     for (j = 0; j < 4; j++)
         v[j] = syn_kv(j);
     switch (scene_of()) {
-    case 1: sc_reese(v, lv, t); break;
-    case 2: sc_rhodes(v, lv, t); break;
-    case 3: sc_organ(v, lv, t); break;
-    case 4: sc_strings(v, lv, t); break;
-    case 5: sc_bell(v, lv, t); break;
-    default: text_c(120, 60, &FONT_XS, "THIS SOUND'S PICTURE COMES NEXT", C_GRAY); break;
+    case SC_REESE: sc_reese(v, lv, t); break;
+    case SC_RHODES: sc_keys(v, lv, t, KS_TINE); break;
+    case SC_WURLI: sc_keys(v, lv, t, KS_REED); break;
+    case SC_HPNO: sc_keys(v, lv, t, KS_STRING); break;
+    case SC_ORGAN:
+    case SC_HORG: sc_organ(v, lv, t); break;
+    case SC_STRINGS: sc_strings(v, lv, t); break;
+    case SC_BELL: sc_bell(v, lv, t); break;
+    case SC_SUB: sc_sub(v, lv, t); break;
+    case SC_808: sc_808(v, lv, t); break;
+    case SC_ACID: sc_acid(v, lv, t); break;
+    case SC_FMB: sc_fmb(v, lv, t); break;
+    case SC_WARM: sc_pad(v, lv, t, 0); break;
+    case SC_AIR: sc_pad(v, lv, t, 1); break;
+    case SC_PLUCK: sc_pluck(v, lv, t); break;
+    case SC_SLEAD: sc_slead(v, lv, t); break;
+    default: break;
     }
     syn_info();
 }
