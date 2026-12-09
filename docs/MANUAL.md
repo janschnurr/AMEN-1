@@ -199,7 +199,13 @@ so your groove keeps playing on the new kit. Instrument and flavor are saved wit
 
 ## 5. SYNTH mode
 
-![SYNTH play: the sound's wave as it plays, the note name, and a small keyboard with the held keys lit.](img/amen-synth-play.png "SYNTH play")
+![SYNTH play: the RHODES scene, a tine over every key, the note name, and a small keyboard with the held keys lit.](img/amen-synth-play.png "SYNTH play")
+
+Every flavor has its own moving picture: the RHODES opened up with a tine over each key, the bells
+on their rail, the organ's drawbars and Leslie, the REESE's two drifting saws, and so on. The parts
+a knob changes are drawn in that knob's colour, and while you turn a knob its part lights up and the
+rest steps back. On RHODES, WURLI and HOUSE PNO each key strikes its own tine, reed or string; on
+BELL each note name rings its own tube.
 
 Turn SELECT to the right for SYNTH. All 27 keys play the instrument, every key its own voice (up to
 six at once). PRESETS picks the instrument, ALGORITHM its flavor:

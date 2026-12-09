@@ -2281,7 +2281,7 @@ static void stage_sp12(void)
 /* ---------------------------------------------- design variants (under review) --- */
 /* dev_home: 0 the M2 stages, 1 KIT, 2 ORBIT, 3 BAUHAUS; dev_mix: 0 the grid, 1 LED meters, 2 dot
  * matrix (on MUTE). The simulator's "variant H M" sets them; the one the user picks stays */
-static uint8_t dev_home, dev_mix = 1, dev_syn;     /* MIX: the LED meters (the user's pick, 2026-12-09); dev_syn: SYNTH play, 0 the scope, 1 the sounds' scenes */
+static uint8_t dev_home, dev_mix = 1, dev_syn = 1;     /* MIX: the LED meters (the user's pick, 2026-12-09); dev_syn: SYNTH play, 1 the sounds' scenes (the user's pick, 2026-12-09), 0 the scope */
 #define PORT_H 86                              /* a portrait's band: y 0..85 */
 
 typedef struct { float cx, h, ring, lv, tune, dec, tone; uint32_t age; int mu; } vstate_t;
@@ -2891,7 +2891,7 @@ static void mini_keys(int32_t y, int32_t h)
         }
 }
 
-/* ---- SYNTH scene variants under review (dev_syn). The OP-1 rule: what a knob turns is in the picture,
+/* ---- SYNTH scene helpers. The OP-1 rule: what a knob turns is in the picture,
  * in that knob's colour; the sound's level moves it; the held notes are there by pitch ---- */
 /* the play page's knob j: its value 0..1 (the flavor's macro; ACID: the 303's knob) */
 static float syn_kv(int j)
