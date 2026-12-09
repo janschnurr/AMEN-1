@@ -104,7 +104,7 @@ static float mix_pl[NPARTS] = {1, 1, 1, 1, 1}, mix_pr[NPARTS] = {1, 1, 1, 1, 1};
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR):
  * type:4 | a:8 | b:8 | c:12 */
 enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_BRK, C_NOP, C_SYN };
-enum { SY_ON, SY_OFF, SY_SET, SY_ENG, SY_ALLOFF };   /* C_SYN's a: what */
+enum { SY_ON, SY_OFF, SY_SET, SY_ENG, SY_ALLOFF, SY_ARP, SY_ARPADD, SY_ARPDEL, SY_ARPCLR };   /* C_SYN's a: what */
 #define CQ 1024u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -343,6 +343,145 @@ void engine_syn_off(int note) { cq_put(C_SYN, SY_OFF, (uint32_t)note & 127u, 0);
 void engine_syn_all_off(void) { cq_put(C_SYN, SY_ALLOFF, 0, 0); }
 void engine_syn_engine(int e) { cq_put(C_SYN, SY_ENG, (uint32_t)e, 0); }
 void engine_syn_set(int i, int v) { cq_put(C_SYN, SY_SET, (uint32_t)i, (uint32_t)(v + 2048) & 0xFFFu); }   /* signed */
+void engine_arp(int mode, int rate) { cq_put(C_SYN, SY_ARP, (uint32_t)mode, (uint32_t)rate); }
+void engine_arp_add(int note) { cq_put(C_SYN, SY_ARPADD, (uint32_t)note & 127u, 0); }
+void engine_arp_del(int note) { cq_put(C_SYN, SY_ARPDEL, (uint32_t)note & 127u, 0); }
+void engine_arp_clear(void) { cq_put(C_SYN, SY_ARPCLR, 0, 0); }
+
+/* ------------------------------------------------------------------ arp --- */
+/* AMEN-1's arpeggiator: the held notes (sorted) played one by one on the SYNTH part, in the audio ISR so
+ * its notes land on the sample: engine_render cuts its stretches at the arp's next note as at the
+ * sequencer's events. Its grid: RATE's share of a beat at the tempo in effect, restarted on every beat
+ * of the drums while the beat plays (so it sits on the drums), free-running while stopped. Each note
+ * sounds half its step. */
+enum { ARP_OFF, ARP_UP, ARP_DOWN, ARP_UPDN, ARP_RAND };
+#define ARP_MAX 24
+static const float ARP_PER_BEAT[ENGINE_NARPRATE] = {1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f};   /* 1/4 1/8 1/8T 1/16 1/16T 1/32 */
+static struct {
+    uint8_t mode, rate, n, pos, up, sounding, vel;
+    uint8_t note[ARP_MAX];                /* the held notes, low to high */
+    float to_next, to_off;                /* samples to the next note, to this one's end (<= 0: none) */
+    uint32_t rnd;
+    uint8_t just;                         /* it fired in this stretch's step: a beat there adds none */
+} arp X0X_POOL;
+volatile uint32_t eng_arp_notes;          /* the arp's notes so far (the simulator's tests) */
+static float arp_period(void)
+{
+    float bpm = seq_tempo(&seq);
+    return 44100.0f * 60.0f / (bpm < 30.0f ? 30.0f : bpm) / ARP_PER_BEAT[arp.rate % ENGINE_NARPRATE];
+}
+static void arp_stop_note(void)
+{
+    if (arp.sounding) {
+        synth_note_off(arp.sounding);
+        arp.sounding = 0;
+    }
+    arp.to_off = 0.0f;
+}
+static void arp_fire(void)
+{
+    int i;
+    float per = arp_period();
+    arp.to_next = per;
+    arp.just = 1;
+    arp_stop_note();
+    if (!arp.mode || !arp.n)
+        return;
+    switch (arp.mode) {
+    case ARP_UP: i = arp.pos % arp.n; arp.pos = (uint8_t)((i + 1) % arp.n); break;
+    case ARP_DOWN: i = arp.n - 1 - arp.pos % arp.n; arp.pos = (uint8_t)((arp.pos % arp.n + 1) % arp.n); break;
+    case ARP_UPDN:                                       /* up and down, the ends once each */
+        if (arp.n == 1) {
+            i = 0;
+            break;
+        }
+        if (arp.pos >= arp.n)
+            arp.pos = (uint8_t)(arp.n - 1);
+        i = arp.pos;
+        if (arp.up && arp.pos + 1 >= arp.n)
+            arp.up = 0;
+        else if (!arp.up && arp.pos == 0)
+            arp.up = 1;
+        arp.pos = (uint8_t)(arp.up ? arp.pos + 1 : arp.pos - 1);
+        break;
+    default:
+        arp.rnd = arp.rnd * 1664525u + 1013904223u;
+        i = (int)((arp.rnd >> 16) % arp.n);
+        break;
+    }
+    arp.sounding = arp.note[i];
+    eng_arp_notes++;
+    synth_note_on(arp.sounding, arp.vel ? arp.vel : 100);
+    arp.to_off = per * 0.5f;
+}
+static void arp_cmd(uint32_t a, uint32_t b, uint32_t v)
+{
+    int i, j;
+    switch (a) {
+    case SY_ARP:
+        if (!b && arp.mode)
+            arp_stop_note();
+        arp.mode = (uint8_t)b;
+        arp.rate = (uint8_t)((v & 7u) % ENGINE_NARPRATE);
+        arp.vel = (uint8_t)(v >> 3 & 127u);
+        break;
+    case SY_ARPADD:
+        for (i = 0; i < arp.n && arp.note[i] < b; i++)
+            ;
+        if ((i < arp.n && arp.note[i] == b) || arp.n >= ARP_MAX)
+            break;
+        for (j = arp.n; j > i; j--)
+            arp.note[j] = arp.note[j - 1];
+        arp.note[i] = (uint8_t)b;
+        if (!arp.n++ && !seq.playing)                   /* the first note while stopped: at once */
+            arp_fire();
+        break;
+    case SY_ARPDEL:
+        for (i = 0; i < arp.n && arp.note[i] != b; i++)
+            ;
+        if (i == arp.n)
+            break;
+        for (arp.n--; i < arp.n; i++)
+            arp.note[i] = arp.note[i + 1];
+        if (!arp.n) {
+            arp_stop_note();
+            arp.pos = 0;
+            arp.up = 1;
+        }
+        break;
+    default:
+        arp.n = 0;
+        arp.pos = 0;
+        arp.up = 1;
+        arp_stop_note();
+        break;
+    }
+}
+/* samples until the arp's next event (n when none comes in n) */
+static uint32_t arp_until(uint32_t n)
+{
+    float t = n;
+    if (!arp.mode)
+        return n;
+    if (arp.to_next < t)
+        t = arp.to_next;
+    if (arp.to_off > 0.0f && arp.to_off < t)
+        t = arp.to_off;
+    return t < 1.0f ? 1u : (uint32_t)(t + 0.999f) < n ? (uint32_t)(t + 0.999f) : n;
+}
+static void arp_advance(uint32_t k)
+{
+    if (!arp.mode)
+        return;
+    arp.to_next -= (float)k;
+    if (arp.to_off > 0.0f) {
+        arp.to_off -= (float)k;
+        if (arp.to_off <= 0.0f)
+            arp_stop_note();
+    }
+    if (arp.to_next <= 0.0f)
+        arp_fire();
+}
 
 /* ------------------------------------------------------- sequencer sink --- */
 /* probability: each part's (and drum track's) chance on the step playing now, set by its T_PROB lane
@@ -428,6 +567,8 @@ static void s_step(void *x, int t, int p)
 {
     (void)x;
     eng_step[t] = (uint8_t)p;
+    if (t == TRK_DRUM && arp.mode && (p & 3) == 0 && !arp.just)   /* a beat of the drums: the arp's grid again */
+        arp_fire();
     if (mot_on)
         motion_step(&mot, t, seq.ppat[t], p, seq_next_step(&seq, t, p), seq_part_len(&seq, t));
 }
@@ -776,7 +917,9 @@ static void drain(void)
         else if (type == C_BRK && !brk_hold)
             breaks_live(&brk, (int)a, (int)b);
         else if (type == C_SYN) {
-            if (a == SY_ON)
+            if (a >= SY_ARP)
+                arp_cmd(a, b, v);
+            else if (a == SY_ON)
                 synth_note_on((int)b, (int)v);
             else if (a == SY_OFF)
                 synth_note_off((int)b);
@@ -784,8 +927,10 @@ static void drain(void)
                 synth_set((int)b, (int)v - 2048);
             else if (a == SY_ENG)
                 synth_engine((int)b);
-            else
+            else {
                 synth_all_off();
+                arp_cmd(SY_ARPCLR, 0, 0);
+            }
         }
     }
     cq_r = r;
@@ -1029,10 +1174,12 @@ void engine_render(int32_t *out_lr, uint32_t n)
         PROF_ADD(7, pt);
     }
     while (done < n) {
-        uint32_t k = seq_until_event(&seq, n - done);
+        uint32_t k = arp_until(seq_until_event(&seq, n - done));
         render_sub(out_l + done, out_r + done, k);
         {
             PROF_T(pt);
+            arp.just = 0;
+            arp_advance(k);
             seq_advance(&seq, k, &SINK);
             PROF_ADD(7, pt);
         }

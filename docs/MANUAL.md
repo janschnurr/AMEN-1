@@ -237,7 +237,11 @@ stacked in thirds from SEL's scale (a key between scale tones takes the one belo
 only clashes). The screen names what you play in Ableton's spelling, chords too (D#m9, A#m11), also
 when you hold several keys yourself. Not on ACID (the 303 plays one note).
 
-The arpeggiator follows later in M3.
+**Arpeggiator (ARP).** ARP (OFF, UP, DOWN, UP/DN, RANDOM) plays the held notes one after another,
+RATE sets how fast (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 of the tempo). While the beat plays, the arp
+starts again on every beat, so it sits on the drums; stopped, it runs at the tempo by itself. With
+CHORD on, one key arpeggiates the whole chord. HOLD ON keeps the notes going after you let go; the
+next key you press starts a new set. Not on ACID.
 
 ---
 
@@ -275,6 +279,7 @@ nothing happens by accident. GLO again goes back.
 | SYNTH MIDI CH | The synth's MIDI channel, or OFF |
 | CLOCK OUT | Send MIDI clock and start/stop |
 | KEY LIGHTS | The key lights: ON, KEYS only, OFF |
+| KEY VELOCITY | How hard every played note sounds: SOFT, MEDIUM, HARD. The FM-1's keys are plain switches and cannot tell how hard they are struck; the FM sounds get brighter with HARD |
 | OUTPUT | NORMAL, or LOUD (6 dB hotter) |
 | USB AUDIO | Follows the MASTER knob, or always FULL |
 | 2ND CORE | The second processor core (from the next power-on) |

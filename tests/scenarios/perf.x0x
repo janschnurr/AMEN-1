@@ -12,10 +12,10 @@ expect page 3
 tapkey b2
 expect mute 25167871
 expect muted2 1
-# GLO > PERFORMANCE (the ninth row): a turn of knob 1 opens it
+# GLO > PERFORMANCE (the tenth row): a turn of knob 1 opens it
 tap GLO
-turn SELECT 8
-expect glosel 8
+turn SELECT 9
+expect glosel 9
 turn K1 1
 expect page 10
 tap PLAY
@@ -27,7 +27,7 @@ tap GLO
 expect page 3
 tap GLO
 turn SELECT 1
-expect glosel 9
+expect glosel 10
 turn K1 1
 expect page 10
 wait 300
@@ -51,7 +51,7 @@ expect step0.9 1
 # run it again and stop it halfway with HOME: everything back as well
 tap GLO
 tap GLO
-expect glosel 9
+expect glosel 10
 turn K1 1
 wait 300
 expect perftest 0

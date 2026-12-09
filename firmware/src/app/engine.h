@@ -87,6 +87,12 @@ void engine_syn_off(int note);
 void engine_syn_all_off(void);
 void engine_syn_engine(int e);
 void engine_syn_set(int i, int v);
+#define ENGINE_NARPRATE 6                /* 1/4 1/8 1/8T 1/16 1/16T 1/32 */
+void engine_arp(int mode, int rate);     /* AMEN-1: 0 off, 1 up, 2 down, 3 up/down, 4 random; rate | velocity << 3 */
+void engine_arp_add(int note);           /* a held note joins the arp (in place of engine_syn_on) */
+void engine_arp_del(int note);
+void engine_arp_clear(void);
+extern volatile uint32_t eng_arp_notes;
 void engine_brk_loops(void);                                /* (re)read the A / B loops of the current pattern */
 int engine_brk_slice(void);                                 /* slice sounding now, -1 none (UI) */
 void engine_brk_state(int *slice, int *bank, int *div, int *running);

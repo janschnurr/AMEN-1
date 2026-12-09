@@ -957,6 +957,8 @@ static int expect(const char *what, const char *val)
         got = ui.inst[M_DRUM];
     else if (!strcmp(what, "sinst"))                /* AMEN-1: the synth instrument (0 BASS, 1 KEYS, 2 PAD, 3 LEAD) */
         got = ui.inst[M_SYNTH];
+    else if (!strcmp(what, "arpn"))                 /* the arp's notes so far */
+        got = (int)eng_arp_notes;
     else if (!strcmp(what, "synsel"))               /* the saved SYNTH choice byte (settings_t.syn_sel) */
         got = proj.set.syn_sel;
     else if (!strcmp(what, "sflav"))

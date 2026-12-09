@@ -1116,10 +1116,10 @@ static void page_knobs(knob_t k[4])
         k[3] = syn_acid() ? KN(K_SOON, 0, 0, 0, 0, "VOICES") : KN(K_SYN, 0, 0, SP_MONO, 0, 0);
         break;
     case P_ARP:
-        k[0] = KN(K_SOON, 0, 0, 0, 0, "ARP");
-        k[1] = KN(K_SOON, 0, 0, 0, 0, "RATE");
+        k[0] = syn_acid() ? KN(K_SOON, 0, 0, 0, 0, "ARP") : KN(K_HARM, 0, 0, 4, 0, "ARP");
+        k[1] = syn_acid() ? KN(K_SOON, 0, 0, 0, 0, "RATE") : KN(K_HARM, 0, 0, 5, 0, "RATE");
         k[2] = syn_acid() ? KN(K_SOON, 0, 0, 0, 0, "CHORD") : KN(K_HARM, 0, 0, 3, 0, "CHORD");
-        k[3] = KN(K_SOON, 0, 0, 0, 0, "HOLD");
+        k[3] = syn_acid() ? KN(K_SOON, 0, 0, 0, 0, "HOLD") : KN(K_HARM, 0, 0, 6, 0, "HOLD");
         break;
     case P_SCALE:
         k[0] = KN(K_HARM, 0, 0, 0, 0, "KEY");
@@ -1162,13 +1162,19 @@ static void page_knobs(knob_t k[4])
 }
 
 /* ------------------------------------------------------------ settings --- */
-enum { G_CLEAR, G_DCH, G_SCH, G_CLK, G_LIGHTS, G_OUT, G_USB, G_CORE, G_PERF, G_TEST, G_RESET, G_ABOUT, NG };
-static const char *const GLO_N[NG] = {"CLEAR BEAT", "DRUM MIDI CH", "SYNTH MIDI CH", "CLOCK OUT", "KEY LIGHTS",
+enum { G_CLEAR, G_DCH, G_SCH, G_CLK, G_LIGHTS, G_VEL, G_OUT, G_USB, G_CORE, G_PERF, G_TEST, G_RESET, G_ABOUT, NG };
+static const char *const GLO_N[NG] = {"CLEAR BEAT", "DRUM MIDI CH", "SYNTH MIDI CH", "CLOCK OUT", "KEY LIGHTS", "KEY VELOCITY",
                                       "OUTPUT", "USB AUDIO", "2ND CORE", "PERFORMANCE", "PERF TEST",
                                       "FACTORY RESET", "ABOUT"};
 static const char *const ONOFF_N[] = {"OFF", "ON"};
 static const char *const LIGHTS_N[] = {"OFF", "ON", "KEYS"};
 static const char *const OUT_N[] = {"NORMAL", "LOUD"};
+/* KEY VELOCITY: the FM-1's keys are plain switches (hal/fm1_input.h: a diode matrix), so how hard a key is
+ * struck is not known; this is the velocity every played note gets (the FM sounds brighten with it) */
+static const char *const VEL_N[] = {"SOFT", "MEDIUM", "HARD"};
+static const uint8_t VEL_V[] = {64, 100, 127};
+static int key_vel(void) { return VEL_V[(proj.set.harm[7] ^ 1) % 3]; }   /* stored so that 0 is MEDIUM */
+static void arp_send(void);
 static const char *const USBA_N[] = {"FOLLOWS KNOB", "FULL"};
 static const char *const CORES_N[] = {"ON", "OFF"};
 static int glo_action(int g) { return g == G_CLEAR || g == G_PERF || g == G_TEST || g == G_RESET || g == G_ABOUT; }
@@ -1176,7 +1182,7 @@ static int glo_max(int g)
 {
     switch (g) {
     case G_DCH: case G_SCH: return 16;
-    case G_LIGHTS: return 2;
+    case G_LIGHTS: case G_VEL: return 2;
     default: return 1;
     }
 }
@@ -1188,6 +1194,7 @@ static int glo_get(int g)
     case G_SCH: return ch_get(PART_303A);
     case G_CLK: return seq.send_clock;
     case G_LIGHTS: return proj.set.keyled;
+    case G_VEL: return (proj.set.harm[7] ^ 1) % 3;
     case G_OUT: return proj.set.out_loud;
     case G_USB: return proj.set.usb_full;
     case G_CORE: return proj.set.one_core;
@@ -1207,6 +1214,7 @@ static void glo_value(int g, char *t)
         break;
     case G_CLK: put_s(t, ONOFF_N[v & 1]); break;
     case G_LIGHTS: put_s(t, LIGHTS_N[v % 3]); break;
+    case G_VEL: put_s(t, VEL_N[v % 3]); break;
     case G_OUT: put_s(t, OUT_N[v & 1]); break;
     case G_USB: put_s(t, USBA_N[v & 1]); break;
     case G_CORE: put_s(t, CORES_N[v & 1]); break;
@@ -1226,6 +1234,7 @@ static void glo_set(int g, int v)
     case G_SCH: seq.ch[PART_303A] = (uint8_t)(v ? v - 1 : (int)SEQ_CH_OFF); break;
     case G_CLK: seq.send_clock = (uint8_t)v; break;
     case G_LIGHTS: proj.set.keyled = (uint8_t)v; break;
+    case G_VEL: proj.set.harm[7] = (uint8_t)(v ^ 1); arp_send(); break;
     case G_OUT: proj.set.out_loud = (uint8_t)v; engine_out_loud(v); break;
     case G_USB: proj.set.usb_full = (uint8_t)v; engine_usb_full(v); break;
     case G_CORE:
@@ -1346,6 +1355,9 @@ static void drum_inst(int to)
     mark_dirty();
 }
 
+/* the arp's mode and rate to the engine (ARP's knobs, the flavor: none on ACID) */
+static void arp_send(void);
+static int arp_on(void);
 static void synth_release(void)
 {
     if (ui.note) {
@@ -1382,6 +1394,8 @@ static void synth_flavor_apply(void)
     }
 }
 
+static void arp_send(void) { engine_arp(arp_on() ? proj.set.harm[4] : 0, (proj.set.harm[5] ^ 3) | key_vel() << 3); }
+
 /* the saved SYNTH choice and sound (proj.set.syn_sel, syn[]), or BASS SUB as it comes */
 static void synth_restore(void)
 {
@@ -1389,6 +1403,7 @@ static void synth_restore(void)
     ui.inst[M_SYNTH] = (uint8_t)(in < NSINST ? in : 0);
     ui.flav[M_SYNTH] = (uint8_t)(fl < SINST[ui.inst[M_SYNTH]].nflav ? fl : 0);
     synth_flavor_apply();
+    arp_send();
     if (!(proj.set.syn_sel & 0x80u) || syn_acid())
         return;
     for (i = 0; i < SP_NUM; i++) {
@@ -1500,8 +1515,8 @@ static int kmax(const knob_t *k)
         return sp->hi - sp->lo;
     }
     case K_HARM: {
-        static const uint8_t HMAX[4] = {11, NSCALE - 1, 1, NCHORD - 1};
-        return HMAX[k->i & 3];
+        static const uint8_t HMAX[8] = {11, NSCALE - 1, 1, NCHORD - 1, 4, ENGINE_NARPRATE - 1, 1, 0};
+        return HMAX[k->i & 7];
     }
     default: return 0;
     }
@@ -1516,7 +1531,7 @@ static int kget(const knob_t *k)
     case K_GLO: return glo_get(ui.glo_sel);
     case K_STALLS: return perf.stalls_on;
     case K_SYN: return ui.syn[k->i] - sparam(sflav()->eng, k->i)->lo;
-    case K_HARM: return proj.set.harm[k->i & 3];
+    case K_HARM: return k->i == 5 ? proj.set.harm[5] ^ 3 : proj.set.harm[k->i & 7];
     default: return 0;
     }
 }
@@ -1553,9 +1568,13 @@ static void kset(const knob_t *k, int v)
         mark_dirty();
         break;
     case K_HARM:
-        if (proj.set.harm[k->i & 3] != v) {
-            synth_release();                           /* the held notes were built in the old key */
-            proj.set.harm[k->i & 3] = (uint8_t)v;
+        if (k->i == 5)
+            v ^= 3;                                    /* RATE: stored so that 0 is 1/16 */
+        if (proj.set.harm[k->i & 7] != v) {
+            if (k->i != 5)
+                synth_release();                       /* the held notes were built in the old key */
+            proj.set.harm[k->i & 7] = (uint8_t)v;
+            arp_send();
             mark_dirty();
         }
         break;
@@ -1584,8 +1603,12 @@ static void kvalue(const knob_t *k, int v, char *num, char *unit)
     case K_SOON: put_s(num, "-"); return;
     case K_HARM: {
         static const char *const HMODE_N[2] = {"HINT", "LOCK"};
+        static const char *const ARP_N[5] = {"OFF", "UP", "DOWN", "UP/DN", "RANDOM"};
+        static const char *const RATE_N[ENGINE_NARPRATE] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
+        static const char *const HOLD_N[2] = {"OFF", "ON"};
         put_s(num, k->i == 0 ? HNOTE_N[v % 12] : k->i == 1 ? SCALE_N[v % NSCALE] : k->i == 2 ? HMODE_N[v & 1]
-                                                                                          : CHORD_N[v % NCHORD]);
+                   : k->i == 3 ? CHORD_N[v % NCHORD] : k->i == 4 ? ARP_N[v % 5] : k->i == 5 ? RATE_N[v % ENGINE_NARPRATE]
+                   : HOLD_N[v & 1]);
         return;
     }
     case K_SYN: {
@@ -1661,6 +1684,7 @@ static int knote(int k) { return 41 + k + 12 * ui.oct; }   /* F2 on the lowest k
 /* SEL's key and scale: whether the note plays (LOCK: scale tones only) */
 static int in_key(int n) { return proj.set.harm[2] != 1 || scale_degree(n, proj.set.harm[0], proj.set.harm[1]) >= 0; }
 static int chord_mode(void) { return proj.set.harm[3] != 0 && !syn_acid(); }
+static int arp_on(void) { return proj.set.harm[4] != 0 && !syn_acid(); }
 /* the notes a key plays: its note, or in chord mode the chord on the scale tone at or below it */
 static int key_notes(int root, uint8_t *out)
 {
@@ -1695,10 +1719,15 @@ static void synth_key(int k, int down)
                 return;
             if (chord_mode())
                 n = scale_floor(n, proj.set.harm[0], proj.set.harm[1]);
+            if (arp_on() && proj.set.harm[6] && !(ui.keys & ~(1u << k)))
+                engine_arp_clear();                    /* HOLD: a new press after letting go starts afresh */
             ui.key_note[k] = (uint8_t)n;
             c = key_notes(n, t);
             for (i = 0; i < c; i++)
-                engine_syn_on(t[i], 100);
+                if (arp_on())
+                    engine_arp_add(t[i]);
+                else
+                    engine_syn_on(t[i], key_vel());
             ui.last_note = (uint8_t)n;
             ui.note_t = plat_ms();
             c = held_notes(h);
@@ -1709,6 +1738,8 @@ static void synth_key(int k, int down)
         } else if (ui.key_note[k]) {
             c = key_notes(ui.key_note[k], t);
             ui.key_note[k] = 0;
+            if (arp_on() && proj.set.harm[6])
+                return;                                /* HOLD: the arp keeps the notes */
             for (i = 0; i < c; i++) {                  /* a note another held key plays too keeps sounding */
                 int j, other = 0;
                 uint8_t o[6];
@@ -1720,7 +1751,11 @@ static void synth_key(int k, int down)
                     for (x = 0; x < oc; x++)
                         other |= o[x] == t[i];
                 }
-                if (!other)
+                if (other)
+                    continue;
+                if (arp_on())
+                    engine_arp_del(t[i]);
+                else
                     engine_syn_off(t[i]);
             }
         }
@@ -1878,6 +1913,7 @@ static void input(void)
                 ui.inst[M_SYNTH] = (uint8_t)n;
                 ui.flav[M_SYNTH] = 0;
                 synth_flavor_apply();
+                arp_send();
                 synth_store();
                 mark_dirty();
             }
@@ -1893,6 +1929,7 @@ static void input(void)
             else {
                 ui.flav[M_SYNTH] = (uint8_t)n;
                 synth_flavor_apply();
+                arp_send();
                 synth_store();
                 mark_dirty();
             }
@@ -2896,8 +2933,10 @@ static void draw_soon(void)
     if (syn_acid())
         text_c(120, vc(&FONT_XS, 112, 14), &FONT_XS, "NOT ON ACID: THE 303 HAS ITS OWN", C_GRAY);
     else if (ui.page == P_ARP)
-        text_c(120, vc(&FONT_XS, 112, 14), &FONT_XS, proj.set.harm[3] ? "CHORD: ONE KEY, A CHORD IN KEY"
-                                                                      : "THE ARP FOLLOWS LATER IN M3", C_GRAY);
+        text_c(120, vc(&FONT_XS, 112, 14), &FONT_XS, proj.set.harm[4] ? (proj.set.harm[6] ? "HOLD: THE NOTES PLAY ON"
+                                                                                           : "HOLD KEYS: THEIR NOTES IN TURN")
+                                                    : proj.set.harm[3] ? "CHORD: ONE KEY, A CHORD IN KEY"
+                                                                      : "ARP AND CHORDS: TURN ARP OR CHORD", C_GRAY);
 }
 
 /* FX: the slots as tabs, the slot's picture */
