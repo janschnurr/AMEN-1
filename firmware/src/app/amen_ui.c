@@ -2245,7 +2245,7 @@ static void stage_sp12(void)
 /* ---------------------------------------------- design variants (under review) --- */
 /* dev_home: 0 the M2 stages, 1 KIT, 2 ORBIT, 3 BAUHAUS; dev_mix: 0 the grid, 1 LED meters, 2 dot
  * matrix (on MUTE). The simulator's "variant H M" sets them; the one the user picks stays */
-static uint8_t dev_home, dev_mix = 1;               /* MIX: the LED meters (the user's pick, 2026-12-09) */
+static uint8_t dev_home, dev_mix = 1, dev_syn;     /* MIX: the LED meters (the user's pick, 2026-12-09); dev_syn: SYNTH play, 0 the scope, 1 PETALS, 2 RING, 3 ENGINE */
 #define PORT_H 86                              /* a portrait's band: y 0..85 */
 
 typedef struct { float cx, h, ring, lv, tune, dec, tone; uint32_t age; int mu; } vstate_t;
@@ -2855,6 +2855,272 @@ static void mini_keys(int32_t y, int32_t h)
         }
 }
 
+/* ---- SYNTH scene variants under review (dev_syn). The OP-1 rule: what a knob turns is in the picture,
+ * in that knob's colour; the sound's level moves it; the held notes are there by pitch ---- */
+/* the play page's knob j: its value 0..1 (the flavor's macro; ACID: the 303's knob) */
+static float syn_kv(int j)
+{
+    if (!syn_acid()) {
+        const sflavor_t *f = sflav();
+        const sparam_t *sp = sparam(f->eng, f->macro[j & 3]);
+        int m = sp->hi - sp->lo;
+        return m ? (float)(ui.syn[f->macro[j & 3]] - sp->lo) / (float)m : 0.0f;
+    } else {
+        knob_t k[4];
+        uint8_t pg = ui.page;
+        int m;
+        ui.page = P_HOME;
+        page_knobs(k);
+        ui.page = pg;
+        m = kmax(&k[j & 3]);
+        return m ? (float)kget(&k[j & 3]) / (float)m : 0.0f;
+    }
+}
+/* the colour of a SYNTH parameter in the picture: its knob's, when a play-page knob turns it */
+static uint16_t syn_pcol(int sp, uint16_t other)
+{
+    int j;
+    if (syn_acid())
+        return other;
+    for (j = 0; j < 4; j++)
+        if (sflav()->macro[j] == sp)
+            return C_KNOB(j);
+    return other;
+}
+static float syn_p01(int sp)
+{
+    const sparam_t *q = sparam(sflav()->eng, sp);
+    int m = q->hi - q->lo;
+    return m ? (float)(ui.syn[sp] - q->lo) / (float)m : 0.0f;
+}
+static float syn_level(void) { return fm_minf((float)eng_peak[syn_acid() ? PART_303A : PART_BRK] / 20000.0f, 1.0f); }
+/* the pitch classes the held keys sound (bit i = C + i) */
+static uint32_t syn_held_pcs(void)
+{
+    uint8_t h[24];
+    uint32_t m = 0;
+    int n = held_notes(h), i;
+    for (i = 0; i < n; i++)
+        m |= 1u << (h[i] % 12);
+    if (syn_acid() && ui.note)
+        m |= 1u << (ui.note % 12);
+    return m;
+}
+static void syn_info(void)                            /* the info layer: note or chord, octave */
+{
+    char t[16];
+    if (ui.last_note && (ui.keys || ui.note || plat_ms() - ui.note_t < 2500u)) {
+        if (ui.chord_n[0])
+            put_s(t, ui.chord_n);
+        else
+            put_note(t, ui.last_note);
+        box(4, 4, tw(&FONT_M, t) + 12, 28, ui.note || ui.keys ? C_SYNTH : dim(C_SYNTH, 6));
+        cv_text(10, vc(&FONT_M, 4, 28), &FONT_M, t, C_ONFILL);
+    } else
+        cv_text(6, 6, &FONT_XS, flav_name(M_SYNTH), C_GRAY);
+    put_i(put_s(t, "OCT "), ui.oct);
+    text_r(234, 6, &FONT_XS, t, ui.oct ? C_HI : C_DIM);
+}
+
+/* 1 PETALS: a flower of four petals, one per knob in its colour, as long as the knob is turned; its
+ * heart beats with the sound; the held notes sit round it by pitch (C on top), the scale as ticks */
+static void syn_petals(void)
+{
+    const float cx = 120.5f, cy = 62.5f;
+    float lv = syn_level(), spin = (float)(plat_ms() % 24000u) / 24000.0f * FM_TWO_PI;
+    uint32_t held = syn_held_pcs();
+    int j, i;
+    for (i = 0; i < 12; i++) {
+        float a = (float)i * 0.5236f - 1.5708f, ca = fm_cosf(a), sa = fm_sinf(a);
+        int dg = scale_degree(i, proj.set.harm[0], proj.set.harm[1]);
+        if (held >> i & 1u)
+            disc(cx + ca * 54.0f, cy + sa * 54.0f, 4.5f + lv * 2.0f, C_SYNTH);
+        else if (dg >= 0)
+            disc(cx + ca * 54.0f, cy + sa * 54.0f, dg == 0 ? 2.6f : 1.6f, dim(C_SYNTH, dg == 0 ? 10 : 6));
+    }
+    for (j = 0; j < 4; j++) {
+        float v = syn_kv(j), a = spin + (float)j * 1.5708f - 0.7854f, ca = fm_cosf(a), sa = fm_sinf(a);
+        float len = 10.0f + v * 34.0f * (0.92f + lv * 0.08f), w = 9.0f + v * 5.0f;
+        thick(cx + ca * 6.0f, cy + sa * 6.0f, cx + ca * 44.0f, cy + sa * 44.0f, 3.0f, dim(C_KNOB(j), 3));
+        thick(cx + ca * 6.0f, cy + sa * 6.0f, cx + ca * len, cy + sa * len, w, C_KNOB(j));
+    }
+    disc(cx, cy, 7.0f + lv * 9.0f, C_INK);
+    disc(cx, cy, 4.0f + lv * 6.0f, C_SYNTH);
+}
+
+/* 2 RING: the twelve notes as a ring (C on top): the scale lit, the key's note largest, the held notes
+ * glowing and joined into the chord's shape; its name in the middle. Round it, four arcs: the knobs */
+static void syn_ring(void)
+{
+    const float cx = 120.5f, cy = 60.5f, rr = 36.0f;
+    float lv = syn_level();
+    uint32_t held = syn_held_pcs();
+    float px[12], py[12];
+    int i, j, n = 0, first = -1;
+    char t[16];
+    for (j = 0; j < 4; j++) {                          /* the knobs: a quarter each, outside */
+        float v = syn_kv(j), a0 = (float)j * 0.25f - 0.125f + 0.015f, a1 = a0 + 0.22f * v, a;
+        for (a = a0; a < a0 + 0.22f; a += 0.006f) {
+            float ang = a * FM_TWO_PI - 1.5708f;
+            disc(cx + fm_cosf(ang) * 47.0f, cy + fm_sinf(ang) * 47.0f, a < a1 ? 2.3f : 0.9f,
+                 a < a1 ? C_KNOB(j) : dim(C_KNOB(j), 4));
+        }
+    }
+    for (i = 0; i < 12; i++) {
+        float a = (float)i * 0.5236f - 1.5708f;
+        px[i] = cx + fm_cosf(a) * rr;
+        py[i] = cy + fm_sinf(a) * rr;
+    }
+    for (i = 0; i < 12; i++)                           /* the chord's shape */
+        if (held >> i & 1u) {
+            if (first < 0)
+                first = i;
+            n++;
+        }
+    if (n >= 3) {
+        int a = first, b;
+        for (b = first + 1; b < 12; b++)
+            if (held >> b & 1u) {
+                int c;
+                for (c = b + 1; c < 12 && !(held >> c & 1u); c++)
+                    ;
+                if (c < 12)
+                    fill_tri(px[a], py[a], px[b], py[b], px[c], py[c], C_SYNTH, (uint32_t)(4 + lv * 5.0f));
+            }
+    }
+    for (i = 0; i < 12; i++) {
+        int k, dg = scale_degree(i, proj.set.harm[0], proj.set.harm[1]);
+        if (!(held >> i & 1u))
+            continue;
+        for (k = i + 1; k <= i + 12; k++)
+            if (held >> (k % 12) & 1u) {
+                if (n >= 2 && k % 12 != i)
+                    cv_line((int32_t)px[i], (int32_t)py[i], (int32_t)px[k % 12], (int32_t)py[k % 12], C_SYNTH);
+                break;
+            }
+        (void)dg;
+    }
+    for (i = 0; i < 12; i++) {
+        int dg = scale_degree(i, proj.set.harm[0], proj.set.harm[1]), on = held >> i & 1u;
+        if (on) {
+            disc(px[i], py[i], 7.0f + lv * 3.0f, dim(C_SYNTH, 6));
+            disc(px[i], py[i], 5.0f, C_SYNTH);
+        } else
+            disc(px[i], py[i], dg == 0 ? 4.0f : dg > 0 ? 2.8f : 1.4f, dg == 0 ? dim(C_SYNTH, 12) : dg > 0 ? dim(C_SYNTH, 7) : C_LINE);
+    }
+    if (ui.chord_n[0] && (ui.keys || plat_ms() - ui.note_t < 2500u))
+        put_s(t, ui.chord_n);
+    else if (ui.last_note && (ui.keys || ui.note || plat_ms() - ui.note_t < 2500u))
+        put_note(t, ui.last_note);
+    else
+        put_s(t, HNOTE_N[proj.set.harm[0] % 12]);
+    text_c(120, vc(&FONT_M, (int32_t)cy - 14, 28), &FONT_M, t, n ? C_INK : C_GRAY);
+    text_c(120, (int32_t)cy + 12, &FONT_T, n ? flav_name(M_SYNTH) : SCALE_N[proj.set.harm[1] % NSCALE], C_GRAY);
+    cv_text(6, 6, &FONT_XS, inst_name(M_SYNTH), C_GRAY);
+    put_i(put_s(t, "OCT "), ui.oct);
+    text_r(234, 6, &FONT_XS, t, ui.oct ? C_HI : C_DIM);
+}
+
+/* 3 ENGINE: the engine itself. ANALOG: its wave (and the detuned second one) through the filter's
+ * window: past the cutoff the wave fades, the resonance a spike there, drive squares it. FM: the
+ * carrier a planet, its modulators moons: farther out the brighter, wobbling with the feedback,
+ * the detune splits the planet. WHEEL: the drawbars and the rotor turning. ACID: the 303's knobs as
+ * the same filter window */
+static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static float syn_wave(int w, float ph)               /* -1..1, ph in cycles */
+{
+    float f = ph - fm_floorf(ph);
+    switch (w) {
+    case 1: return f < 0.5f ? 0.8f : -0.8f;
+    case 2: return f < 0.5f ? 4.0f * f - 1.0f : 3.0f - 4.0f * f;
+    case 3: return fm_sinf(f * FM_TWO_PI);
+    case 4: return f < 0.3f ? 0.8f : -0.8f;
+    default: return 1.0f - 2.0f * f;
+    }
+}
+static void syn_engine(void)
+{
+    float lv = syn_level(), t = (float)(plat_ms() % 60000u) / 1000.0f;
+    int eng = syn_acid() ? -1 : sflav()->eng, i;
+    if (eng == SYN_FM) {
+        const float cx = 120.5f, cy = 64.5f;
+        float bright = syn_p01(SP_E2), fb = syn_p01(SP_E1), det = syn_p01(SP_E3);
+        uint16_t cb = syn_pcol(SP_E2, dim(C_SYNTH, 10)), cf = syn_pcol(SP_E1, dim(C_SYNTH, 10)), cd = syn_pcol(SP_E3, C_SYNTH);
+        float orb = 22.0f + bright * 22.0f;
+        int m;
+        circle(cx, cy, orb, dim(cb, 5));
+        for (m = 0; m < 3; m++) {
+            float a = t * (0.9f + (float)m * 0.35f) + (float)m * 2.094f, k;
+            float wob = fb * 6.0f * fm_sinf(t * 9.0f + (float)m), rr = orb + wob;
+            for (k = 1.0f; k <= 6.0f; k += 1.0f)          /* the trail */
+                disc(cx + fm_cosf(a - k * 0.09f) * rr, cy + fm_sinf(a - k * 0.09f) * rr, 3.2f - k * 0.4f, dim(cf, 8 - (int)k));
+            disc(cx + fm_cosf(a) * rr, cy + fm_sinf(a) * rr, 5.0f + lv * 2.0f, cb);
+        }
+        disc(cx - det * 9.0f, cy, 13.0f + lv * 6.0f, dim(cd, 10));
+        disc(cx + det * 9.0f, cy, 13.0f + lv * 6.0f, cd);
+    } else if (eng == SYN_WHEEL) {
+        static const uint8_t REG[16][9] = {{8,8,8,0,0,0,0,0,0},{8,8,0,0,0,0,0,0,0},{0,0,8,8,0,0,0,0,0},{8,8,8,8,0,0,0,0,0},
+            {8,8,6,0,0,0,0,0,0},{8,6,8,8,0,0,0,0,8},{8,8,8,8,8,8,8,8,8},{0,0,8,0,0,0,0,0,0},{6,6,4,0,0,0,0,0,0},
+            {8,8,8,8,6,4,2,1,0},{8,0,8,0,4,0,2,0,0},{8,4,8,6,4,6,0,0,0},{8,8,8,6,6,6,4,4,4},{8,8,4,0,0,0,0,0,0},
+            {8,8,8,0,0,0,0,0,8},{8,8,8,8,8,8,8,8,8}};
+        int reg = clampi(ui.syn[SP_E0], 0, 15), b, rot = clampi(ui.syn[SP_E7], 0, 2);
+        uint16_t cr = syn_pcol(SP_E0, C_SYNTH);
+        for (b = 0; b < 9; b++) {
+            int g = b < 2 ? SP_E1 : b < 5 ? SP_E2 : SP_E3;
+            float h = (float)REG[reg][b] + (float)ui.syn[g] * 0.5f;
+            int32_t hh = (int32_t)(fm_clampf(h, 0.0f, 8.0f) * 9.0f), x = 14 + b * 15;
+            box(x, 26, 10, 80, dim(C_LINE, 10));
+            box(x, 26, 10, 8 + hh, b < 2 ? syn_pcol(SP_E1, cr) : b < 5 ? syn_pcol(SP_E2, cr) : syn_pcol(SP_E3, cr));
+        }
+        {                                               /* the rotor */
+            float sp = rot == 0 ? 0.0f : rot == 1 ? 0.7f : 5.0f, a = t * sp * FM_TWO_PI * 0.25f, ca = fm_cosf(a);
+            uint16_t cc = syn_pcol(SP_E7, dim(C_SYNTH, 10));
+            float hw = 26.0f * fm_fabsf(ca) + 3.0f;
+            box(196 - (int32_t)hw, 40, (int32_t)(2.0f * hw), 10, cc);
+            box(186, 52, 20, 40, dim(cc, 6));
+            disc(196.5f, 45.5f, 3.0f + lv * 4.0f, ca > 0.0f ? C_INK : dim(C_INK, 6));
+        }
+    } else {                                            /* ANALOG or ACID: the wave through the filter */
+        float cut, res, det, drv;
+        uint16_t cc, crs, cw;
+        int wv;
+        int32_t py = 0, py2 = 0, x;
+        if (eng < 0) {
+            cut = syn_kv(0); res = syn_kv(1); det = 0.0f; drv = syn_kv(2) * 0.5f; wv = 0;
+            cc = C_KNOB(0); crs = C_KNOB(1); cw = C_SYNTH;
+        } else {
+            cut = syn_p01(SP_E4); res = syn_p01(SP_E5); det = syn_p01(SP_E1); drv = syn_p01(SP_E6);
+            wv = clampi(ui.syn[SP_E0], 0, 6);
+            cc = syn_pcol(SP_E4, C_GRAY); crs = syn_pcol(SP_E5, C_GRAY); cw = syn_pcol(SP_E0, C_SYNTH);
+        }
+        {
+            int32_t xc = 16 + (int32_t)(cut * 206.0f);
+            float amp = 22.0f + lv * 14.0f;
+            for (x = 16; x < 224; x++) {
+                float ph = (float)(x - 16) / 70.0f + t * 0.5f, k = x < xc ? 1.0f : fm_maxf(0.0f, 1.0f - (float)(x - xc) / 40.0f);
+                float y1 = syn_wave(wv, ph), y2 = syn_wave(wv, ph * (1.0f + det * 0.06f) + det * 0.25f);
+                int32_t a, b;
+                y1 = fm_clampf(y1 * (1.0f + drv * 2.5f), -1.0f, 1.0f);
+                a = 62 - (int32_t)(y1 * amp * (0.25f + 0.75f * k));
+                b = 62 - (int32_t)(y2 * amp * 0.8f * (0.25f + 0.75f * k));
+                if (x > 16) {
+                    if (det > 0.02f)
+                        cv_line(x - 1, py2, x, b, dim(syn_pcol(SP_E1, C_SYNTH), 6));
+                    cv_line(x - 1, py, x, a, k > 0.99f ? cw : dim(cw, 4 + (int)(k * 10.0f)));
+                }
+                py = a;
+                py2 = b;
+            }
+            cv_rect(xc, 22, 1, 82, cc);
+            thick((float)xc + 0.5f, 104.0f, (float)xc + 0.5f, 104.0f - 8.0f - res * 60.0f, 5.0f, crs);
+            if (xc < 222)
+                cv_rect(xc + 1, 103, 222 - xc, 1, dim(cc, 5));
+        }
+    }
+    (void)i;
+    syn_info();
+}
+
 /* SYNTH: the sound's wave as it plays, the note, the keyboard */
 static void draw_synth_play(void)
 {
@@ -2862,6 +3128,17 @@ static void draw_synth_play(void)
     int32_t py = 0;
     uint32_t w = eng_scope_w;
     char t[16];
+    if (dev_syn) {
+        if (dev_syn == 1) {
+            syn_petals();
+            syn_info();
+        } else if (dev_syn == 2)
+            syn_ring();
+        else
+            syn_engine();
+        mini_keys(112, 24);
+        return;
+    }
     cv_rect(0, 50, 240, 1, C_LINE);
     for (i = 0; i < 240; i++) {
         int s = eng_scope[(w - 240u + (uint32_t)i) & (SCOPE_N - 1u)];
