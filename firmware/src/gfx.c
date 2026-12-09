@@ -149,10 +149,11 @@ static void cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 }
 
 /* glyph index of a character: lower case folds to upper case when the font
- * has none, anything missing (and C1 controls) draws as '?' */
+ * has none (or, AMEN-1, not that one: M keeps only the chord names' few),
+ * anything missing (and C1 controls) draws as '?' */
 static uint32_t glyph(const felucca_font_t *f, uint32_t ch)
 {
-    if (ch >= 'a' && ch <= 'z' && f->last < 'a')
+    if (ch >= 'a' && ch <= 'z' && (f->last < ch || !f->adv[ch - f->first]))
         ch -= 32u;
     if (ch < f->first || ch > f->last || (ch >= 127u && ch < 160u))
         ch = '?';

@@ -42,6 +42,7 @@ static const char *const FXSLOT_N[NFXSLOTS] = {"FILTER", "COLOR", "DELAY", "SPAC
 /* instruments and their flavors (SPEC.md 6, 7): the drums' in amen_kits.h; the synth's come in M3 */
 #include "amen_kits.h"
 #include "amen_synths.h"
+#include "amen_harmony.h"
 
 /* the drum voices by role, one per black key, left to right: the hand finds kick, snare and clap
  * together, the hats beside them, then the toms, then rim, cymbal, ride / cowbell */
@@ -63,7 +64,9 @@ typedef struct {
     uint8_t mode, page, prev_page;
     uint8_t inst[2], flav[2];          /* each mode's instrument and flavor (DRUM's are saved: proj.set.amen) */
     int16_t syn[SP_NUM];               /* the SYNTH part's parameters, as set (the engine has its own copy) */
-    uint8_t key_note[NKEYS];           /* SYNTH: the note each held key plays (its note off, whatever OCT did since) */
+    uint8_t key_note[NKEYS];           /* SYNTH: the note each held key plays (its note off, whatever OCT did since);
+                                        * in chord mode the chord's root */
+    char chord_n[16];                  /* SYNTH: the chord last played, by name ("" = none) */
     uint8_t voice;                     /* the drum voice (role) the knobs and the steps are */
     uint8_t fx;                        /* the FX slot */
     uint8_t glo_sel, glo_top;          /* GLO: the row */
@@ -1035,7 +1038,7 @@ static int find_param(int t, int v, const char *const *names, uint32_t *used)
 }
 
 /* ------------------------------------------------------------- the knobs --- */
-enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS, K_SYN };
+enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS, K_SYN, K_HARM };
 typedef struct {
     uint8_t kind, t, v, i, i2;         /* K_SEND: i the reverb send, i2 the delay send */
     const char *label;                 /* 0: the parameter's own name */
@@ -1115,13 +1118,13 @@ static void page_knobs(knob_t k[4])
     case P_ARP:
         k[0] = KN(K_SOON, 0, 0, 0, 0, "ARP");
         k[1] = KN(K_SOON, 0, 0, 0, 0, "RATE");
-        k[2] = KN(K_SOON, 0, 0, 0, 0, "CHORD");
+        k[2] = syn_acid() ? KN(K_SOON, 0, 0, 0, 0, "CHORD") : KN(K_HARM, 0, 0, 3, 0, "CHORD");
         k[3] = KN(K_SOON, 0, 0, 0, 0, "HOLD");
         break;
     case P_SCALE:
-        k[0] = KN(K_SOON, 0, 0, 0, 0, "KEY");
-        k[1] = KN(K_SOON, 0, 0, 0, 0, "SCALE");
-        k[2] = KN(K_SOON, 0, 0, 0, 0, "MODE");
+        k[0] = KN(K_HARM, 0, 0, 0, 0, "KEY");
+        k[1] = KN(K_HARM, 0, 0, 1, 0, "SCALE");
+        k[2] = KN(K_HARM, 0, 0, 2, 0, "MODE");
         break;
     case P_FX:
         switch (ui.fx) {
@@ -1350,6 +1353,7 @@ static void synth_release(void)
         ui.note = 0;
     }
     engine_syn_all_off();
+    memset(ui.key_note, 0, sizeof ui.key_note);
 }
 
 /* the SYNTH flavor: its engine and every parameter of the part */
@@ -1495,6 +1499,10 @@ static int kmax(const knob_t *k)
         const sparam_t *sp = sparam(sflav()->eng, k->i);
         return sp->hi - sp->lo;
     }
+    case K_HARM: {
+        static const uint8_t HMAX[4] = {11, NSCALE - 1, 1, NCHORD - 1};
+        return HMAX[k->i & 3];
+    }
     default: return 0;
     }
 }
@@ -1508,6 +1516,7 @@ static int kget(const knob_t *k)
     case K_GLO: return glo_get(ui.glo_sel);
     case K_STALLS: return perf.stalls_on;
     case K_SYN: return ui.syn[k->i] - sparam(sflav()->eng, k->i)->lo;
+    case K_HARM: return proj.set.harm[k->i & 3];
     default: return 0;
     }
 }
@@ -1543,6 +1552,13 @@ static void kset(const knob_t *k, int v)
         synth_store();
         mark_dirty();
         break;
+    case K_HARM:
+        if (proj.set.harm[k->i & 3] != v) {
+            synth_release();                           /* the held notes were built in the old key */
+            proj.set.harm[k->i & 3] = (uint8_t)v;
+            mark_dirty();
+        }
+        break;
     default: break;
     }
 }
@@ -1566,6 +1582,12 @@ static void kvalue(const knob_t *k, int v, char *num, char *unit)
     case K_GLO: glo_value(ui.glo_sel, num); return;
     case K_STALLS: put_s(num, ONOFF_N[v & 1]); return;
     case K_SOON: put_s(num, "-"); return;
+    case K_HARM: {
+        static const char *const HMODE_N[2] = {"HINT", "LOCK"};
+        put_s(num, k->i == 0 ? HNOTE_N[v % 12] : k->i == 1 ? SCALE_N[v % NSCALE] : k->i == 2 ? HMODE_N[v & 1]
+                                                                                          : CHORD_N[v % NCHORD]);
+        return;
+    }
     case K_SYN: {
         const sparam_t *sp = sparam(sflav()->eng, k->i);
         if (sp->names)
@@ -1636,23 +1658,78 @@ static void step_key(int s)
 }
 
 static int knote(int k) { return 41 + k + 12 * ui.oct; }   /* F2 on the lowest key, at octave 0 */
+/* SEL's key and scale: whether the note plays (LOCK: scale tones only) */
+static int in_key(int n) { return proj.set.harm[2] != 1 || scale_degree(n, proj.set.harm[0], proj.set.harm[1]) >= 0; }
+static int chord_mode(void) { return proj.set.harm[3] != 0 && !syn_acid(); }
+/* the notes a key plays: its note, or in chord mode the chord on the scale tone at or below it */
+static int key_notes(int root, uint8_t *out)
+{
+    if (!chord_mode()) {
+        out[0] = (uint8_t)root;
+        return 1;
+    }
+    return chord_build(root, proj.set.harm[0], proj.set.harm[1], proj.set.harm[3], out);
+}
+/* every note the held keys play (the chord's name) */
+static int held_notes(uint8_t *out)
+{
+    int n = 0, i, j, c;
+    uint8_t t[6];
+    for (i = 0; i < NKEYS; i++) {
+        if (!ui.key_note[i])
+            continue;
+        c = key_notes(ui.key_note[i], t);
+        for (j = 0; j < c && n < 24; j++)
+            out[n++] = t[j];
+    }
+    return n;
+}
 static void synth_key(int k, int down)
 {
-    if (!syn_acid()) {                                 /* the SYNTH part: every key its own note */
+    if (!syn_acid()) {                                 /* the SYNTH part: every key its own note (or chord) */
+        uint8_t t[6], h[24];
+        int c, i;
         if (down) {
             int n = knote(k);
+            if (!in_key(n))
+                return;
+            if (chord_mode())
+                n = scale_floor(n, proj.set.harm[0], proj.set.harm[1]);
             ui.key_note[k] = (uint8_t)n;
-            engine_syn_on(n, 100);
+            c = key_notes(n, t);
+            for (i = 0; i < c; i++)
+                engine_syn_on(t[i], 100);
             ui.last_note = (uint8_t)n;
             ui.note_t = plat_ms();
+            c = held_notes(h);
+            if (c >= 2)
+                chord_name(ui.chord_n, h, c);
+            else
+                ui.chord_n[0] = 0;
         } else if (ui.key_note[k]) {
-            engine_syn_off(ui.key_note[k]);
+            c = key_notes(ui.key_note[k], t);
             ui.key_note[k] = 0;
+            for (i = 0; i < c; i++) {                  /* a note another held key plays too keeps sounding */
+                int j, other = 0;
+                uint8_t o[6];
+                for (j = 0; j < NKEYS && !other; j++) {
+                    int oc, x;
+                    if (!ui.key_note[j])
+                        continue;
+                    oc = key_notes(ui.key_note[j], o);
+                    for (x = 0; x < oc; x++)
+                        other |= o[x] == t[i];
+                }
+                if (!other)
+                    engine_syn_off(t[i]);
+            }
         }
         return;
     }
     if (down) {
         int n = knote(k);
+        if (!in_key(n))
+            return;
         engine_bass_on(0, n, 0, ui.note != 0);        /* a key held: glide into this one */
         ui.note = (uint8_t)n;
         ui.note_key = (uint8_t)k;
@@ -2759,11 +2836,14 @@ static void draw_synth_play(void)
         py = y;
     }
     if (ui.last_note && plat_ms() - ui.note_t < 2500u) {
-        put_note(t, ui.last_note);
-        box(4, 4, tw(&FONT_M, t) + 12, 28, ui.note ? C_SYNTH : dim(C_SYNTH, 6));
+        if (ui.chord_n[0])                             /* a chord: its name; one note: the note */
+            put_s(t, ui.chord_n);
+        else
+            put_note(t, ui.last_note);
+        box(4, 4, tw(&FONT_M, t) + 12, 28, ui.note || ui.keys ? C_SYNTH : dim(C_SYNTH, 6));
         cv_text(10, vc(&FONT_M, 4, 28), &FONT_M, t, C_ONFILL);
     } else
-        cv_text(6, 6, &FONT_XS, "ACID 303", C_GRAY);
+        cv_text(6, 6, &FONT_XS, flav_name(M_SYNTH), C_GRAY);
     put_i(put_s(t, "OCT "), ui.oct);
     text_r(234, 6, &FONT_XS, t, ui.oct ? C_HI : C_DIM);
     mini_keys(104, 32);
@@ -2797,15 +2877,27 @@ static void draw_soon(void)
             box(44 + i * 20, 62 - (i % 4) * 14, 14, 8, c);
         break;
     default:                                          /* the twelve keys round, a scale's lit */
-        for (i = 0; i < 12; i++) {
+        for (i = 0; i < 12; i++) {                    /* SEL: the twelve notes round (C on top), the scale lit */
             float a = (float)i * 0.5236f - 1.5708f;
-            int on = i == 0 || i == 2 || i == 3 || i == 5 || i == 7 || i == 8 || i == 10;
-            disc(120.5f + fm_cosf(a) * 28.0f, 42.5f + fm_sinf(a) * 28.0f, on ? 5.0f : 3.0f, on ? c : C_LINE);
+            int dg = scale_degree(i, proj.set.harm[0], proj.set.harm[1]);
+            disc(120.5f + fm_cosf(a) * 28.0f, 42.5f + fm_sinf(a) * 28.0f, dg == 0 ? 6.5f : dg > 0 ? 5.0f : 3.0f,
+                 dg == 0 ? C_SYNTH : dg > 0 ? c : C_LINE);
         }
-        break;
+        {
+            char t[24];
+            put_s(put_s(put_s(t, HNOTE_N[proj.set.harm[0] % 12]), " "), SCALE_N[proj.set.harm[1] % NSCALE]);
+            text_c(120, vc(&FONT_M, 82, 26), &FONT_M, t, C_INK);
+            text_c(120, vc(&FONT_XS, 112, 14), &FONT_XS, proj.set.harm[2] == 1 ? "LOCK: ONLY THE LIT KEYS PLAY"
+                                                                                   : "HINT: THE SCALE LIGHTS THE KEYS", C_GRAY);
+        }
+        return;
     }
     text_c(120, vc(&FONT_M, 82, 26), &FONT_M, PAGE_N[ui.page], C_INK);
-    text_c(120, vc(&FONT_XS, 112, 14), &FONT_XS, "ARRIVES WITH THE SYNTH ENGINES (M3)", C_GRAY);
+    if (syn_acid())
+        text_c(120, vc(&FONT_XS, 112, 14), &FONT_XS, "NOT ON ACID: THE 303 HAS ITS OWN", C_GRAY);
+    else if (ui.page == P_ARP)
+        text_c(120, vc(&FONT_XS, 112, 14), &FONT_XS, proj.set.harm[3] ? "CHORD: ONE KEY, A CHORD IN KEY"
+                                                                      : "THE ARP FOLLOWS LATER IN M3", C_GRAY);
 }
 
 /* FX: the slots as tabs, the slot's picture */
@@ -3039,7 +3131,7 @@ static void knob_tag(char *t)
         if (ui.mode == M_DRUM)
             put_s(put_s(put_s(t, ROLE_N[kit()][ui.voice]), "  "), ui.page == P_HOME ? "MIX" : "SOUND");
         else
-            put_s(t, ui.page == P_HOME ? "ACID  MACROS" : "ACID  SOUND");
+            put_s(put_s(put_s(t, flav_name(M_SYNTH)), "  "), ui.page == P_HOME ? "MACROS" : "SOUND");
         break;
     case P_SEQ: put_s(t, "BEAT"); break;
     case P_MUTE: put_s(t, "BEAT  MUTE"); break;
@@ -3190,9 +3282,13 @@ static void leds(void)
                     d |= 1u << BLACK_KEY[i];
             }
         } else {
-            for (i = 0; i < NKEYS; i++)                /* the keyboard: its Cs dim, to find your place */
-                if (i % 12u == 7u)
+            for (i = 0; i < NKEYS; i++) {              /* the keyboard: SEL's scale dim, its key bright */
+                int dg = scale_degree(knote((int)i), proj.set.harm[0], proj.set.harm[1]);
+                if (dg == 0)
+                    k |= 1u << i;
+                else if (dg > 0)
                     d |= 1u << i;
+            }
         }
     }
     k |= ui.keys;

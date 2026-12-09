@@ -48,6 +48,8 @@ typedef struct {
     uint8_t syn_sel;                     /* AMEN-1: the SYNTH instrument (bits 0-2) and flavor (3-5); bit 7: syn[]
                                           * holds the sound as played. Older projects: 0, BASS SUB as it comes */
     int8_t syn[20];                      /* AMEN-1: the SYNTH part's parameters (dsp/synth.h SP_*, SP_NUM of them) */
+    uint8_t harm[4];                     /* AMEN-1: SEL's KEY (0 = C), SCALE (amen_harmony.h SCALE_N), MODE (0 HINT, 1
+                                          * LOCK), ARP's CHORD (0 OFF .. 4 11TH). Older projects: C MINOR, HINT, OFF */
 } settings_t;
 
 /* the song and the motion lanes: one blob, split across OBJ_SONG and OBJ_MOTION */

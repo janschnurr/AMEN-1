@@ -872,6 +872,14 @@ static int sim_restore(const char *path)
 static int expect(const char *what, const char *val)
 {
     int got;
+    if (!strcmp(what, "chord")) {                    /* AMEN-1: the chord name SYNTH shows ("-" = none) */
+        const char *g = ui.chord_n[0] ? ui.chord_n : "-";
+        if (strcmp(g, val)) {
+            printf("FAIL expect chord == %s, got %s\n", val, g);
+            return 1;
+        }
+        return 0;
+    }
     if (!strcmp(what, "playing"))
         got = seq.playing;
     else if (!strcmp(what, "restore_rc"))          /* the last restore: 0 done, 10 playing (STOP FIRST), else refused */

@@ -33,7 +33,7 @@ FONTSETS = {
                ("XS", "BarlowSemiCondensed-SemiBold.ttf", 12, 1, False, 32, 126),
                ("S", "BarlowSemiCondensed-Medium.ttf", 15, 1, False, 32, 126),
                ("B", "BarlowSemiCondensed-Bold.ttf", 15, 1, False, 32, 126),
-               ("M", "BarlowSemiCondensed-SemiBold.ttf", 23, 1, False, 32, 95),
+               ("M", "BarlowSemiCondensed-SemiBold.ttf", 23, 1, False, 32, 117),
                ("L", "BarlowSemiCondensed-Bold.ttf", 31, 1, False, 32, 57)],
     "inter": [("T", "Inter[opsz,wght].ttf@wght=600", 9, 1, False, 32, 95),
               ("XS", "Inter[opsz,wght].ttf@wght=600", 11, 1, False, 32, 126),
@@ -166,7 +166,8 @@ def render(ttf, px, scale, pixel, first, last):
 
 # X0X: the characters a face is ever drawn with, where that is fewer than its range: the others are
 # empty (no width, no bitmap). M shows knob values that are words (OFF, C#3, FWD, 1/16, LP 40%).
-KEEP = {"M": " #%+-./0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ"}
+# AMEN-1: M also has the lower case of the chord names (D#m9, Bmaj7, Bdim, Dsus4, Cadd9, Bm7b5) and their brackets
+KEEP = {"M": " #%+-./0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ()abdgijmsu"}
 
 
 def main(out):

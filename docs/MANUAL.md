@@ -226,7 +226,18 @@ SLIDE, SEND).
 **Saved.** The instrument, the flavor and every knob as you left it are saved with the settings
 (autosave) and come back after power-off. A new flavor starts from its own sound again.
 
-ARP and SEL (key and scale, chords) come later in M3.
+**Key and scale (SEL).** KEY (C to B), SCALE (MINOR, MAJOR, DORIAN, PHRYGIAN, LYDIAN, MIXOLYD,
+HARM MIN) and MODE: **HINT** lights the scale on the keys (the key's own notes bright, the others
+dim) and every key still plays; **LOCK** plays only the lit keys. The page shows the twelve notes
+round, the scale's lit, the key largest. Saved with the settings.
+
+**Chords (ARP > CHORD).** OFF, TRIAD, 7TH, 9TH, 11TH: one key plays the chord on that scale tone,
+stacked in thirds from SEL's scale (a key between scale tones takes the one below). In D# MINOR with
+9TH, D# plays D#m9, B Bmaj9, F# F#maj9; with 11TH, A# plays A#m11 (11TH leaves out a minor ninth, it
+only clashes). The screen names what you play in Ableton's spelling, chords too (D#m9, A#m11), also
+when you hold several keys yourself. Not on ACID (the 303 plays one note).
+
+The arpeggiator follows later in M3.
 
 ---
 
