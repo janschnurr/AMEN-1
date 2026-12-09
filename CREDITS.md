@@ -10,6 +10,8 @@ maps the same origins to files.
 |---|---|---|---|
 | [X0X](https://github.com/charlesvestal/fm1-x0x) | Charles Vestal and contributors | GPL-3.0-only | The whole firmware AMEN-1 is forked from (at upstream commit `37dbb02`): app, sequencer, engines, simulator, browser emulator, tests, installer, backup and breaks pages, build and release tools |
 | [Felucca](https://github.com/hugelton/Felucca) | Leo Kuroshita (@kurogedelic), Hügelton Instruments | GPL-3.0-only | Through X0X: the hardware layer, USB (MIDI, audio), update loader, flash storage, web installer, package tools |
+| [Felucca-Engines](https://github.com/hugelton/Felucca-Engines) (commit 9a304aa) | Leo Kuroshita (@kurogedelic), Hügelton Instruments | MIT | AMEN-1's SYNTH engines ANALOG and WHEEL, their DSP helpers and table generator (`firmware/src/felucca/`, licence in `firmware/src/felucca/LICENSE`; WHEEL's state marked for the pool) |
+| [Felucca](https://github.com/hugelton/Felucca) `voice.c` (commit a099e11) | Leo Kuroshita (@kurogedelic), Hügelton Instruments | GPL-3.0-only | The SYNTH part's voice handling, envelope and per-block modulation, cut down (`firmware/src/dsp/synth.c`) |
 
 ## Sound engines and DSP (through X0X)
 

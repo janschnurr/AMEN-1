@@ -6,6 +6,7 @@
 #include "../dsp/drum808.h"
 #include "../dsp/bass303.h"
 #include "../dsp/breaks.h"
+#include "../dsp/synth.h"
 #include "../dsp/fxbus.h"
 #include "../dsp/master.h"
 #include "../dsp/fastmath.h"
@@ -102,7 +103,8 @@ static float mix_pl[NPARTS] = {1, 1, 1, 1, 1}, mix_pr[NPARTS] = {1, 1, 1, 1, 1};
 /* ------------------------------------------------------- command queue --- */
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR):
  * type:4 | a:8 | b:8 | c:12 */
-enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_BRK, C_NOP };
+enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_BRK, C_NOP, C_SYN };
+enum { SY_ON, SY_OFF, SY_SET, SY_ENG, SY_ALLOFF };   /* C_SYN's a: what */
 #define CQ 1024u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -335,6 +337,12 @@ void engine_bass_on(int part, int note, int accent, int slide)
 }
 void engine_bass_off(int part) { cq_put(C_BOFF, (uint32_t)part, 0, 0); }
 void engine_brk_live(int key, int down) { cq_put(C_BRK, (uint32_t)key, (uint32_t)(down != 0), 0); }
+/* AMEN-1 SYNTH part (dsp/synth.c): played and set through the queue, like the rest */
+void engine_syn_on(int note, int vel) { cq_put(C_SYN, SY_ON, (uint32_t)note & 127u, (uint32_t)vel & 127u); }
+void engine_syn_off(int note) { cq_put(C_SYN, SY_OFF, (uint32_t)note & 127u, 0); }
+void engine_syn_all_off(void) { cq_put(C_SYN, SY_ALLOFF, 0, 0); }
+void engine_syn_engine(int e) { cq_put(C_SYN, SY_ENG, (uint32_t)e, 0); }
+void engine_syn_set(int i, int v) { cq_put(C_SYN, SY_SET, (uint32_t)i, (uint32_t)(v + 2048) & 0xFFFu); }   /* signed */
 
 /* ------------------------------------------------------- sequencer sink --- */
 /* probability: each part's (and drum track's) chance on the step playing now, set by its T_PROB lane
@@ -767,6 +775,18 @@ static void drain(void)
             bass303_note_off(&b303[a]);
         else if (type == C_BRK && !brk_hold)
             breaks_live(&brk, (int)a, (int)b);
+        else if (type == C_SYN) {
+            if (a == SY_ON)
+                synth_note_on((int)b, (int)v);
+            else if (a == SY_OFF)
+                synth_note_off((int)b);
+            else if (a == SY_SET)
+                synth_set((int)b, (int)v - 2048);
+            else if (a == SY_ENG)
+                synth_engine((int)b);
+            else
+                synth_all_off();
+        }
     }
     cq_r = r;
     while (guard-- && plat_midi_in(&pkt))
@@ -880,10 +900,8 @@ static void core2_job(uint32_t arg)
         PROF_ADD(PR_808, pt);
         pt = plat_cycles();
     }
-    if (!brk_hold) {
-        brk_silent_now = breaks_silent(&brk);             /* the render writes zeros: nothing to mix */
-        breaks_render(&brk, kbuf, (int)n);
-    }
+    /* AMEN-1: the SYNTH part plays here, in the retired break player's place (and its mix slot) */
+    brk_silent_now = !synth_render(kbuf, (int)n);
     if (timed)
         PROF_ADD(PR_BRK, pt);
 }
@@ -969,7 +987,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         add_glide(dly, bb[b], &mix_glide[p][GL_DLY], n);
         meter(p, bb[b], mix_level[p], n);
     }
-    if (!brk_hold && !brk_silent_now) {
+    if (!brk_silent_now) {
         float g = mix_level[PART_BRK];
         mix_targets(PART_BRK, g);
         add_glide(dry_l, kbuf, &mix_glide[PART_BRK][GL_L], n);
@@ -1215,6 +1233,7 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     bass303_init(&b303[0]);
     bass303_init(&b303[1]);
     breaks_init(&brk);
+    synth_init();
     fxbus_init(&fx, dly_buf, DLY_LEN);
     master_init(&mst);
     seq_init(&seq, patterns);

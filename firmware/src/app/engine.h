@@ -81,6 +81,12 @@ void engine_drum(int kit, int voice, float vel);            /* play now (keys) *
 void engine_bass_on(int part, int note, int accent, int slide);
 void engine_bass_off(int part);
 void engine_brk_live(int key, int down);
+/* AMEN-1 SYNTH part (dsp/synth.h: SP_* parameters, SYN_* engines) */
+void engine_syn_on(int note, int vel);
+void engine_syn_off(int note);
+void engine_syn_all_off(void);
+void engine_syn_engine(int e);
+void engine_syn_set(int i, int v);
 void engine_brk_loops(void);                                /* (re)read the A / B loops of the current pattern */
 int engine_brk_slice(void);                                 /* slice sounding now, -1 none (UI) */
 void engine_brk_state(int *slice, int *bank, int *div, int *running);

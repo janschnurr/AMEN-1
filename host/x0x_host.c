@@ -947,6 +947,12 @@ static int expect(const char *what, const char *val)
         got = kit();
     else if (!strcmp(what, "inst"))                 /* AMEN-1: the drum instrument (0 808, 1 909, 2 707, 3 606, 4 SP-12) */
         got = ui.inst[M_DRUM];
+    else if (!strcmp(what, "sinst"))                /* AMEN-1: the synth instrument (0 BASS, 1 KEYS, 2 PAD, 3 LEAD) */
+        got = ui.inst[M_SYNTH];
+    else if (!strcmp(what, "sflav"))
+        got = ui.flav[M_SYNTH];
+    else if (!strcmp(what, "synv"))                 /* the SYNTH part's sounding voices */
+        got = synth_voices();
     else if (!strcmp(what, "flav"))                 /* AMEN-1: the drum flavor */
         got = ui.flav[M_DRUM];
     else if (!strcmp(what, "fx"))                   /* the FX slot */

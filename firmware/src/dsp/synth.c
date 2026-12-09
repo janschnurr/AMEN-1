@@ -8,6 +8,13 @@
 #define NVOICE 6
 #define NPART 1
 
+/* the part's state lives in the .pool RAM region on the device (the .data/.bss RAM is full) */
+#ifdef X0X_HOST
+#define FE_POOL
+#else
+#define FE_POOL __attribute__((section(".pool")))
+#endif
+
 /* the host's names for the engines (felucca_engine.h, "what the host provides") */
 #define P_E0 SP_E0
 #define P_E1 SP_E1
@@ -28,7 +35,7 @@ typedef struct track {
     int16_t p[SP_NUM];
     voice_t v[NVOICE];
 } track_t;
-static track_t trk[NPART];
+static track_t trk[NPART] FE_POOL;
 
 #include "../felucca/dsp.c"
 #include "../felucca/eng_analog.c"
@@ -44,7 +51,7 @@ static struct {
     int32_t acc[CTL];
     int32_t pos;                              /* samples of acc[] not yet handed out */
     float level;
-} sy;
+} sy FE_POOL;
 
 #define T (&trk[0])
 

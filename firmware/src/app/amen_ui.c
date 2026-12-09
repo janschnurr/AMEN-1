@@ -41,6 +41,7 @@ static const char *const FXSLOT_N[NFXSLOTS] = {"FILTER", "COLOR", "DELAY", "SPAC
 
 /* instruments and their flavors (SPEC.md 6, 7): the drums' in amen_kits.h; the synth's come in M3 */
 #include "amen_kits.h"
+#include "amen_synths.h"
 
 /* the drum voices by role, one per black key, left to right: the hand finds kick, snare and clap
  * together, the hats beside them, then the toms, then rim, cymbal, ride / cowbell */
@@ -61,6 +62,8 @@ static const char *const ROLE_S[NKIT][NROLE] = {
 typedef struct {
     uint8_t mode, page, prev_page;
     uint8_t inst[2], flav[2];          /* each mode's instrument and flavor (DRUM's are saved: proj.set.amen) */
+    int16_t syn[SP_NUM];               /* the SYNTH part's parameters, as set (the engine has its own copy) */
+    uint8_t key_note[NKEYS];           /* SYNTH: the note each held key plays (its note off, whatever OCT did since) */
     uint8_t voice;                     /* the drum voice (role) the knobs and the steps are */
     uint8_t fx;                        /* the FX slot */
     uint8_t glo_sel, glo_top;          /* GLO: the row */
@@ -121,10 +124,12 @@ static struct {
 } perf = {.test = PT_IDLE};
 
 static int kit(void) { return DINST[ui.inst[M_DRUM]].kit; }   /* the drum engine: 0 = 909, 1 = 808 */
-static int inst_num(int m) { return m == M_DRUM ? NDINST : 1; }
-static int flav_num(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].nflav : 1; }
-static const char *inst_name(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].name : "BASS"; }
-static const char *flav_name(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].flav[ui.flav[M_DRUM]].name : "ACID"; }
+static int inst_num(int m) { return m == M_DRUM ? NDINST : NSINST; }
+static int flav_num(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].nflav : SINST[ui.inst[M_SYNTH]].nflav; }
+static const char *inst_name(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].name : SINST[ui.inst[M_SYNTH]].name; }
+static const sflavor_t *sflav(void) { return &SINST[ui.inst[M_SYNTH]].flav[ui.flav[M_SYNTH]]; }
+static int syn_acid(void) { return sflav()->eng == SYN_ACID; }
+static const char *flav_name(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].flav[ui.flav[M_DRUM]].name : sflav()->name; }
 static int kit_target(void) { return kit() ? T_808 : T_909; }
 static int veng(int role) { return ROLE_ENG[kit()][role]; }    /* a role's voice in the engine */
 static pattern_t *beat(void) { return &proj.pat[0]; }          /* one beat per project */
@@ -1030,7 +1035,7 @@ static int find_param(int t, int v, const char *const *names, uint32_t *used)
 }
 
 /* ------------------------------------------------------------- the knobs --- */
-enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS };
+enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS, K_SYN };
 typedef struct {
     uint8_t kind, t, v, i, i2;         /* K_SEND: i the reverb send, i2 the delay send */
     const char *label;                 /* 0: the parameter's own name */
@@ -1065,6 +1070,9 @@ static void page_knobs(knob_t k[4])
             if (r >= 0 && d >= 0)
                 k[2] = KN(K_SEND, t, v, r, d, "SEND");
             k[3] = KN(K_TEMPO, 0, 0, 0, 0, "TEMPO");
+        } else if (!syn_acid()) {
+            for (i = 0; i < 4; i++)
+                k[i] = KN(K_SYN, 0, 0, sflav()->macro[i], 0, 0);
         } else {
             k[0] = KN(K_PARAM, T_303, 0, 0, 0, "CUTOFF");
             k[1] = KN(K_PARAM, T_303, 0, 1, 0, "RESO");
@@ -1078,6 +1086,10 @@ static void page_knobs(knob_t k[4])
             voice_knob(&k[1], t, v, DECAY, &used, 0);
             voice_knob(&k[2], t, v, TONE, &used, 0);
             voice_knob(&k[3], t, v, CHAR, &used, 0);
+        } else if (!syn_acid()) {
+            for (i = 0; i < 3; i++)
+                k[i] = KN(K_SYN, 0, 0, sflav()->edit[i], 0, 0);
+            k[3] = KN(K_SEND, T_MIX, PART_BRK, MX_REV, MX_DLY, "SEND");
         } else {
             k[0] = KN(K_PARAM, T_303, 0, 4, 0, "ACCENT");
             k[1] = KN(K_PARAM, T_303, 0, 8, 0, "DRIVE");
@@ -1091,16 +1103,14 @@ static void page_knobs(knob_t k[4])
         k[3] = KN(K_TEMPO, 0, 0, 0, 0, "TEMPO");
         break;
     case P_ENV:
-        k[0] = KN(K_SOON, 0, 0, 0, 0, "ATTACK");
-        k[1] = KN(K_SOON, 0, 0, 0, 0, "DECAY");
-        k[2] = KN(K_SOON, 0, 0, 0, 0, "SUSTAIN");
-        k[3] = KN(K_SOON, 0, 0, 0, 0, "RELEASE");
+        for (i = 0; i < 4; i++)
+            k[i] = syn_acid() ? KN(K_SOON, 0, 0, 0, 0, SP_HOST[i].label) : KN(K_SYN, 0, 0, SP_ATK + i, 0, 0);
         break;
     case P_LFO:
-        k[0] = KN(K_SOON, 0, 0, 0, 0, "RATE");
-        k[1] = KN(K_SOON, 0, 0, 0, 0, "DEPTH");
-        k[2] = KN(K_SOON, 0, 0, 0, 0, "TARGET");
-        k[3] = KN(K_SOON, 0, 0, 0, 0, "SHAPE");
+        k[0] = syn_acid() ? KN(K_SOON, 0, 0, 0, 0, "RATE") : KN(K_SYN, 0, 0, SP_LRATE, 0, 0);
+        k[1] = syn_acid() ? KN(K_SOON, 0, 0, 0, 0, "DEPTH") : KN(K_SYN, 0, 0, SP_LDEPTH, 0, 0);
+        k[2] = syn_acid() ? KN(K_SOON, 0, 0, 0, 0, "TARGET") : KN(K_SYN, 0, 0, SP_LDEST, 0, 0);
+        k[3] = syn_acid() ? KN(K_SOON, 0, 0, 0, 0, "VOICES") : KN(K_SYN, 0, 0, SP_MONO, 0, 0);
         break;
     case P_ARP:
         k[0] = KN(K_SOON, 0, 0, 0, 0, "ARP");
@@ -1339,6 +1349,22 @@ static void synth_release(void)
         engine_bass_off(0);
         ui.note = 0;
     }
+    engine_syn_all_off();
+}
+
+/* the SYNTH flavor: its engine and every parameter of the part */
+static void synth_flavor_apply(void)
+{
+    const sflavor_t *f = sflav();
+    int i;
+    synth_release();
+    if (f->eng == SYN_ACID)
+        return;
+    engine_syn_engine(f->eng);
+    for (i = 0; i < SP_NUM; i++) {
+        ui.syn[i] = f->p[i];
+        engine_syn_set(i, f->p[i]);
+    }
 }
 
 static void page_set(int p)
@@ -1434,6 +1460,10 @@ static int kmax(const knob_t *k)
     case K_SWING: return 100;
     case K_GLO: return glo_max(ui.glo_sel);
     case K_STALLS: return 1;
+    case K_SYN: {
+        const sparam_t *sp = sparam(sflav()->eng, k->i);
+        return sp->hi - sp->lo;
+    }
     default: return 0;
     }
 }
@@ -1446,6 +1476,7 @@ static int kget(const knob_t *k)
     case K_SWING: return beat()->swing;
     case K_GLO: return glo_get(ui.glo_sel);
     case K_STALLS: return perf.stalls_on;
+    case K_SYN: return ui.syn[k->i] - sparam(sflav()->eng, k->i)->lo;
     default: return 0;
     }
 }
@@ -1475,6 +1506,10 @@ static void kset(const knob_t *k, int v)
         plat_stalls_enable(v);
         perf.have = 0;
         break;
+    case K_SYN:
+        ui.syn[k->i] = (int16_t)(v + sparam(sflav()->eng, k->i)->lo);
+        engine_syn_set(k->i, ui.syn[k->i]);
+        break;
     default: break;
     }
 }
@@ -1483,6 +1518,8 @@ static const char *klabel(const knob_t *k)
     const x0x_param_t *d;
     if (k->label)
         return k->label;
+    if (k->kind == K_SYN)
+        return sparam(sflav()->eng, k->i)->label;
     d = engine_param(k->t, k->v, k->i);
     return d ? caps_of(d->name) : "";
 }
@@ -1496,6 +1533,14 @@ static void kvalue(const knob_t *k, int v, char *num, char *unit)
     case K_GLO: glo_value(ui.glo_sel, num); return;
     case K_STALLS: put_s(num, ONOFF_N[v & 1]); return;
     case K_SOON: put_s(num, "-"); return;
+    case K_SYN: {
+        const sparam_t *sp = sparam(sflav()->eng, k->i);
+        if (sp->names)
+            put_s(num, sp->names[v]);
+        else
+            put_i(num, v + sp->lo);
+        return;
+    }
     default: break;
     }
     if (!d) {
@@ -1560,6 +1605,19 @@ static void step_key(int s)
 static int knote(int k) { return 41 + k + 12 * ui.oct; }   /* F2 on the lowest key, at octave 0 */
 static void synth_key(int k, int down)
 {
+    if (!syn_acid()) {                                 /* the SYNTH part: every key its own note */
+        if (down) {
+            int n = knote(k);
+            ui.key_note[k] = (uint8_t)n;
+            engine_syn_on(n, 100);
+            ui.last_note = (uint8_t)n;
+            ui.note_t = plat_ms();
+        } else if (ui.key_note[k]) {
+            engine_syn_off(ui.key_note[k]);
+            ui.key_note[k] = 0;
+        }
+        return;
+    }
     if (down) {
         int n = knote(k);
         engine_bass_on(0, n, 0, ui.note != 0);        /* a key held: glide into this one */
@@ -1706,19 +1764,24 @@ static void input(void)
         if (n != ui.inst[ui.mode]) {
             if (ui.mode == M_DRUM)
                 drum_inst(n);
-            else
-                ui.inst[ui.mode] = (uint8_t)n;
+            else {
+                ui.inst[M_SYNTH] = (uint8_t)n;
+                ui.flav[M_SYNTH] = 0;
+                synth_flavor_apply();
+            }
             say_mode_inst();
-        } else if (ui.mode == M_SYNTH)
-            say("MORE SOUNDS COME IN M3", 0);
+        }
     }
     if ((e = enc(EN_ALGO)) != 0) {                     /* ALGORITHM: the flavor */
         int n = ui.flav[ui.mode] + (e > 0 ? 1 : -1);
         n = n < 0 ? 0 : n >= flav_num(ui.mode) ? flav_num(ui.mode) - 1 : n;
-        if (ui.mode == M_SYNTH)
-            say("FLAVORS COME IN M3", 0);
-        else if (n != ui.flav[M_DRUM]) {
-            drum_flavor(n);
+        if (n != ui.flav[ui.mode]) {
+            if (ui.mode == M_DRUM)
+                drum_flavor(n);
+            else {
+                ui.flav[M_SYNTH] = (uint8_t)n;
+                synth_flavor_apply();
+            }
             say_mode_inst();
         }
     }
@@ -3121,6 +3184,7 @@ void ui_init(void)
     for (i = 0; i < 4; i++)
         blit_hash[i] = 0;
     amen_apply();
+    synth_flavor_apply();
 }
 
 /* AUTOSAVE: changes are saved by themselves while the beat is stopped and nothing has been touched

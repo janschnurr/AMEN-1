@@ -114,8 +114,11 @@ typedef struct {                 /* per voice */
     uint8_t gate, init;
 } drw_vc_t;
 
-static drw_trk_t drw_t[NPART];
-static drw_vc_t drw_v[NPART][NVOICE];
+#ifndef FE_POOL                       /* AMEN-1: where the host keeps big state (its .pool); else plain */
+#define FE_POOL
+#endif
+static drw_trk_t drw_t[NPART] FE_POOL;
+static drw_vc_t drw_v[NPART][NVOICE] FE_POOL;
 
 static uint32_t drw_part(const track_t *t) { return (uint32_t)(t - trk) % NPART; }
 
