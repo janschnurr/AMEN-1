@@ -1,10 +1,12 @@
 # M5: MIDI notes. SYNTH MIDI CH (2) plays the synth's own flavor (not only ACID's 303), and what is
 # played by hand goes out on its part's channel when GLO's NOTES OUT is on.
 wait 300
-turn SELECT 1
+turn PRESET 5
+wait 350
 expect mode 1
 # PAD WARM: a three-note chord from the computer, three voices
 turn PRESET 2
+wait 350
 expect sinst 2
 midi 91 3C 64
 midi 91 3F 64
@@ -30,7 +32,8 @@ tapkey 5
 wait 100
 expect noteons 1
 # DRUM: a pad goes out too (the drum channel, a GM note)
-turn SELECT -1
+turn PRESET -20
+wait 350
 expect mode 0
 tapkey b8
 wait 100

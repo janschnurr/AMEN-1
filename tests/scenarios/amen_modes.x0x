@@ -58,12 +58,14 @@ tap HOME
 expect page 0
 # PRESETS: the 909, the beat moves over
 turn PRESET 1
+wait 350
 expect kit 0
 expect step1.13 1
 expect step3.3 1
 wait 400
 shot drum_909.png
 turn PRESET -1
+wait 350
 expect kit 1
 expect step0.9 1
 # FX, again: the next slot
@@ -88,8 +90,9 @@ tap FX
 expect fx 5
 wait 100
 shot fx_pump.png
-# SELECT: SYNTH, with a wipe
-turn SELECT 1
+# PRESETS past the kits: the synths (BASS), with a page turn
+turn PRESET 5
+wait 350
 wait 60
 shot wipe_a.png
 wait 60

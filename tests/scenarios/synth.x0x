@@ -1,7 +1,8 @@
 # M3: SYNTH plays the SYNTH part (Felucca's engines): PRESETS the instrument, ALGORITHM the flavor,
 # every key its own voice; ACID is still X0X's 303. A WAV of each to listen to.
 wait 300
-turn SELECT 1
+turn PRESET 5
+wait 350
 expect mode 1
 expect sinst 0
 expect sflav 0
@@ -17,6 +18,7 @@ key 5 up
 wait 600
 # PAD WARM: a chord, three voices
 turn PRESET 2
+wait 350
 expect sinst 2
 key 12 down
 key 16 down
@@ -31,6 +33,7 @@ wait 2500
 expect synv 0
 # KEYS RHODES (FM)
 turn PRESET -1
+wait 350
 expect sinst 1
 key 12 down
 key 16 down
@@ -42,6 +45,7 @@ key 19 up
 wait 600
 # BASS REESE, its macros on the knobs
 turn PRESET -1
+wait 350
 turn ALGO 1
 expect sflav 1
 key 5 down
@@ -56,6 +60,7 @@ turn ALGO 2
 expect sflav 3
 # FM: RHODES, WURLI, ORGAN (WHEEL), HOUSE PIANO, then BELL on LEAD; they ring out by themselves
 turn PRESET 1
+wait 350
 expect sinst 1
 expect sflav 0
 wav synth_keys.wav
@@ -100,6 +105,7 @@ key 16 up
 key 19 up
 wait 900
 turn PRESET 2
+wait 350
 expect sinst 3
 expect sflav 0
 key 19 down

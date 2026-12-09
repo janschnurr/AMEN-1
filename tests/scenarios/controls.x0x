@@ -1,0 +1,36 @@
+# The three encoders without a mode: PRESETS one row of instruments (808 909 707 606 SP-12, then BASS
+# KEYS PAD LEAD) that changes when the knob rests; ALGORITHM the flavor; SELECT what the page holds
+# (the voice, the FX slot, the GLO row).
+wait 300
+expect inst 0
+expect mode 0
+# SELECT on DRUM home: the voice, silently
+expect voice 0
+turn SELECT 2
+expect voice 2
+turn SELECT -5
+expect voice 0
+# PRESETS: while turning only the header points; the kit stays
+turn PRESET 2
+expect inst 0
+shot preset_pending.png
+wait 350
+expect inst 2
+# past the kits to the synths: the beat's kit is not changed on the way
+turn PRESET 4
+wait 350
+expect mode 1
+expect sinst 1
+expect inst 2
+# and back: the kit it lands on
+turn PRESET -3
+wait 350
+expect mode 0
+expect inst 3
+# SELECT on FX: the slot
+tap FX
+expect fx 0
+turn SELECT 3
+expect fx 3
+turn SELECT 9
+expect fx 6

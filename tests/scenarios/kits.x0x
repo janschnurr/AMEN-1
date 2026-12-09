@@ -27,11 +27,13 @@ expect sound1.0.2 87
 expect sound1.0.6 0
 # the 909 (kit 0); then the SP-12: the 909 engine through the crusher (909 BD: DRIVE 0.0.6, DIST 0.0.7)
 turn PRESET 1
+wait 350
 expect inst 1
 expect kit 0
 expect flav 0
 expect sound0.0.7 0
 turn PRESET 3
+wait 350
 expect inst 4
 expect kit 0
 expect flav 0
@@ -41,6 +43,7 @@ wait 300
 shot sp12.png
 # the 606 on the 808 engine: a short kick, tuned up
 turn PRESET -1
+wait 350
 expect inst 3
 expect kit 1
 expect sound1.0.2 44

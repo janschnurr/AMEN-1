@@ -1,8 +1,10 @@
 # M3 acceptance in the simulator: key & scale on SEL, chord mode on ARP; Rhodes chords in D# minor
 # (D#m9 - Bmaj9 - F#maj9 - A#m11), one key each; LOCK keeps the keys out of the scale silent.
 wait 300
-turn SELECT 1
+turn PRESET 5
+wait 350
 turn PRESET 1
+wait 350
 expect sflav 0
 # SEL: D# MINOR, LOCK
 tap SEL

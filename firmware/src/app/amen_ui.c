@@ -1329,6 +1329,45 @@ static void amen_apply(void)
     engine_set(T_MST, 0, MST_PUMPSRC, proj.sound.v[T_MST][0][MST_PUMPSRC]);
 }
 
+/* PRESETS: one row of instruments, the kits then the synths (no mode switch: the instrument's kind is
+ * the mode). Turning only points; the instrument changes when the knob has rested INST_REST_MS, so
+ * turning past the kits to a synth does not change the beat's kit on the way */
+#define NINST (NDINST + NSINST)
+#define INST_REST_MS 300u
+static int8_t inst_pend = -1;          /* where PRESETS points while it turns, -1 at rest */
+static uint32_t inst_pend_t;
+static int inst_pos(void) { return ui.mode == M_DRUM ? ui.inst[M_DRUM] : NDINST + ui.inst[M_SYNTH]; }
+static const char *inst_name_at(int p) { return p < NDINST ? DINST[p].name : SINST[p - NDINST].name; }
+static void say_mode_inst(void);
+static void drum_inst(int to);
+static void mode_set(int m);
+static void synth_flavor_apply(void);
+static void arp_send(void);
+static void synth_store(void);
+static void inst_apply(void)
+{
+    int p = inst_pend;
+    inst_pend = -1;
+    if (p < 0 || p == inst_pos())
+        return;
+    if (p < NDINST) {
+        mode_set(M_DRUM);
+        if (p != ui.inst[M_DRUM])
+            drum_inst(p);
+    } else {
+        mode_set(M_SYNTH);
+        if (p - NDINST != ui.inst[M_SYNTH]) {
+            ui.inst[M_SYNTH] = (uint8_t)(p - NDINST);
+            ui.flav[M_SYNTH] = 0;
+            synth_flavor_apply();
+            arp_send();
+            synth_store();
+            mark_dirty();
+        }
+    }
+    say_mode_inst();
+}
+
 static void say_mode_inst(void)
 {
     char t[24];
@@ -1495,8 +1534,9 @@ static void mode_set(int m)
     ui.page = P_HOME;
     ui.prev_page = P_HOME;
     ui.touched = -1;
-    ui.trans_t = plat_ms() | 1u;
-    ann_say(MODE_N[m], 0, ANN_NOW);                    /* to a screen reader: the wipe and the tab show it */
+    page_dir = (int8_t)(m == M_SYNTH ? 1 : -1);        /* a page turn: the synths come after the kits */
+    ui.page_t = plat_ms() | 1u;
+    ann_say(MODE_N[m], 0, ANN_NOW);                    /* to a screen reader: the turn and the tab show it */
 }
 
 static void clear_beat(void)
@@ -1999,31 +2039,32 @@ static void input(void)
             enc((int)i);
         return;
     }
-    if ((e = enc(EN_SELECT)) != 0) {                   /* SELECT: the mode (GLO: the row) */
-        if (ui.page == P_GLO) {
-            int s = ui.glo_sel + (e > 0 ? 1 : -1);
+    if ((e = enc(EN_SELECT)) != 0) {                   /* SELECT: picks what the page holds */
+        int d = e > 0 ? 1 : -1, s;
+        if (ui.page == P_GLO) {                        /* the row */
+            s = ui.glo_sel + d;
             ui.glo_sel = (uint8_t)(s < 0 ? 0 : s >= NG ? NG - 1 : s);
             ui.arm_t = 0;
-        } else
-            mode_set(e > 0 ? M_SYNTH : M_DRUM);
-    }
-    if ((e = enc(EN_PRESET)) != 0) {                   /* PRESETS: the instrument */
-        int n = ui.inst[ui.mode] + (e > 0 ? 1 : -1);
-        n = n < 0 ? 0 : n >= inst_num(ui.mode) ? inst_num(ui.mode) - 1 : n;
-        if (n != ui.inst[ui.mode]) {
-            if (ui.mode == M_DRUM)
-                drum_inst(n);
-            else {
-                ui.inst[M_SYNTH] = (uint8_t)n;
-                ui.flav[M_SYNTH] = 0;
-                synth_flavor_apply();
-                arp_send();
-                synth_store();
-                mark_dirty();
+        } else if (ui.page == P_FX) {                  /* the slot */
+            s = ui.fx + d;
+            s = s < 0 ? 0 : s >= NFXSLOTS ? NFXSLOTS - 1 : s;
+            if (s != ui.fx) {
+                ui.fx = (uint8_t)s;
+                ui.touched = -1;
             }
-            say_mode_inst();
+        } else if (ui.mode == M_DRUM && ui.page <= P_MUTE) {   /* the voice, without playing it */
+            s = ui.voice + d;
+            ui.voice = (uint8_t)(s < 0 ? 0 : s >= NROLE ? NROLE - 1 : s);
+            ui.touched = -1;
         }
     }
+    if ((e = enc(EN_PRESET)) != 0) {                   /* PRESETS: the instrument, the kits then the synths; */
+        int n = (inst_pend >= 0 ? inst_pend : inst_pos()) + (e > 0 ? 1 : -1);   /* it changes when the knob rests */
+        inst_pend = (int8_t)(n < 0 ? 0 : n >= NINST ? NINST - 1 : n);
+        inst_pend_t = plat_ms();
+    }
+    if (inst_pend >= 0 && plat_ms() - inst_pend_t >= INST_REST_MS)
+        inst_apply();
     if ((e = enc(EN_ALGO)) != 0) {                     /* ALGORITHM: the flavor */
         int n = ui.flav[ui.mode] + (e > 0 ? 1 : -1);
         n = n < 0 ? 0 : n >= flav_num(ui.mode) ? flav_num(ui.mode) - 1 : n;
@@ -4585,11 +4626,22 @@ static void draw_header(void)
         return;
     }
     ui.msg_until = 0;
-    w = tw(&FONT_T, MODE_N[ui.mode]) + 8;
-    box(0, 2, w, 15, mode_col());
-    cv_text(4, vc(&FONT_T, 2, 15), &FONT_T, MODE_N[ui.mode], C_ONFILL);
-    x = cv_text(w + 5, vc(&FONT_B, 1, 17), &FONT_B, inst_name(ui.mode), C_INK) + 5;
-    cv_text(x, vc(&FONT_XS, 1, 17), &FONT_XS, flav_name(ui.mode), C_GRAY);
+    if (inst_pend >= 0) {                              /* PRESETS turning: where it points, in a row of dots */
+        int pm = inst_pend < NDINST ? M_DRUM : M_SYNTH, i;
+        uint16_t pc = pm == M_SYNTH ? C_SYNTH : C_DRUM;
+        w = tw(&FONT_T, MODE_N[pm]) + 8;
+        box(0, 2, w, 15, pc);
+        cv_text(4, vc(&FONT_T, 2, 15), &FONT_T, MODE_N[pm], C_ONFILL);
+        x = cv_text(w + 5, vc(&FONT_B, 1, 17), &FONT_B, inst_name_at(inst_pend), C_INK) + 8;
+        for (i = 0; i < NINST; i++)
+            dot(x + i * 7 + (i >= NDINST ? 4 : 0), 10, i == inst_pend ? 2 : 1, i == inst_pend ? pc : C_LINE);
+    } else {
+        w = tw(&FONT_T, MODE_N[ui.mode]) + 8;
+        box(0, 2, w, 15, mode_col());
+        cv_text(4, vc(&FONT_T, 2, 15), &FONT_T, MODE_N[ui.mode], C_ONFILL);
+        x = cv_text(w + 5, vc(&FONT_B, 1, 17), &FONT_B, inst_name(ui.mode), C_INK) + 5;
+        cv_text(x, vc(&FONT_XS, 1, 17), &FONT_XS, flav_name(ui.mode), C_GRAY);
+    }
     {   /* following an external clock, the measured tempo wanders a little from clock to clock: the
          * display averages it over about a second, and moves only when that is half a BPM away */
         static float avg;

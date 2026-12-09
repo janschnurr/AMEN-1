@@ -1,8 +1,10 @@
 # M3: the arpeggiator on the SYNTH part (ARP page: ARP, RATE, CHORD, HOLD). Stopped it runs on its own
 # grid; playing, it starts again on every beat of the drums. HOLD keeps the notes after the keys let go.
 wait 300
-turn SELECT 1
+turn PRESET 5
+wait 350
 turn PRESET 3
+wait 350
 turn ALGO 1
 expect sflav 1
 tap ARP

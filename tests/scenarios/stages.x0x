@@ -26,15 +26,19 @@ tap PLAY
 wait 1100
 shot s808.png
 turn PRESET 1
+wait 350
 wait 1130
 shot s909.png
 turn PRESET 1
+wait 350
 wait 1160
 shot s707.png
 turn PRESET 1
+wait 350
 wait 1190
 shot s606.png
 turn PRESET 1
+wait 350
 wait 1210
 shot ssp12.png
 turn ALGO 2
