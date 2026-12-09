@@ -765,14 +765,29 @@ static void frame(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { rfra
 /* an anti-aliased disc of radius r (float) at (cx, cy) */
 static void disc(float cx, float cy, float r, uint16_t c)
 {
-    int32_t x0 = (int32_t)fm_floorf(cx - r - 1.0f), x1 = (int32_t)(cx + r + 1.0f);
+    /* row by row: inside (r - 0.5) a pixel is covered, outside (r + 0.5) it is not, so only the rim
+     * needs its distance (the same pixels as measuring every one, at a fraction of the square roots) */
     int32_t y0 = (int32_t)fm_floorf(cy - r - 1.0f), y1 = (int32_t)(cy + r + 1.0f), x, y;
-    for (y = y0; y <= y1; y++)
+    float ri = r - 0.5f, ro = r + 0.5f, ri2 = ri > 0.0f ? ri * ri : -1.0f, ro2 = ro * ro;
+    for (y = y0; y <= y1; y++) {
+        float dy = (float)y + 0.5f - cy, dy2 = dy * dy, xo, xi;
+        int32_t x0, x1;
+        if (dy2 >= ro2)
+            continue;
+        xo = fm_sqrtf(ro2 - dy2);
+        xi = ri2 > dy2 ? fm_sqrtf(ri2 - dy2) : -1.0f;
+        x0 = (int32_t)fm_floorf(cx - xo);
+        x1 = (int32_t)fm_floorf(cx + xo);
         for (x = x0; x <= x1; x++) {
-            float dx = (float)x + 0.5f - cx, dy = (float)y + 0.5f - cy, d = fm_sqrtf(dx * dx + dy * dy);
-            float a = fm_clampf(r - d + 0.5f, 0.0f, 1.0f);
-            px_blend(x, y, c, (uint32_t)(a * 16.0f + 0.5f));
+            float dx = (float)x + 0.5f - cx;
+            if (dx < xi && dx > -xi)
+                px_blend(x, y, c, 16u);
+            else {
+                float a = fm_clampf(r - fm_sqrtf(dx * dx + dy2) + 0.5f, 0.0f, 1.0f);
+                px_blend(x, y, c, (uint32_t)(a * 16.0f + 0.5f));
+            }
         }
+    }
 }
 static void dot(int32_t x, int32_t y, int32_t r, uint16_t c) { disc((float)x + 0.5f, (float)y + 0.5f, (float)r + 0.3f, c); }
 
@@ -1953,17 +1968,35 @@ static void input(void)
 #define MAIN_H (2 * BAND_H)
 
 /* a 1.2 px anti-aliased circle */
+static void circle_px(int32_t x, int32_t y, float cx, float dy2, float r, uint16_t c)
+{
+    float dx = (float)x + 0.5f - cx, a = fm_clampf(1.1f - fm_fabsf(fm_sqrtf(dx * dx + dy2) - r), 0.0f, 1.0f);
+    if (a > 0.0f)
+        px_blend(x, y, c, (uint32_t)(a * 16.0f + 0.5f));
+}
 static void circle(float cx, float cy, float r, uint16_t c)
 {
-    int32_t x0 = (int32_t)(cx - r - 2.0f), x1 = (int32_t)(cx + r + 2.0f), y0 = (int32_t)(cy - r - 2.0f),
-            y1 = (int32_t)(cy + r + 2.0f), x, y;
-    for (y = y0; y <= y1; y++)
-        for (x = x0; x <= x1; x++) {
-            float dx = (float)x + 0.5f - cx, dy = (float)y + 0.5f - cy, d = fm_sqrtf(dx * dx + dy * dy);
-            float a = fm_clampf(1.1f - fm_fabsf(d - r), 0.0f, 1.0f);
-            if (a > 0.0f)
-                px_blend(x, y, c, (uint32_t)(a * 16.0f + 0.5f));
-        }
+    /* only the ring's pixels (within 1.1 of r), found row by row: the same as testing the whole square */
+    int32_t y0 = (int32_t)(cy - r - 2.0f), y1 = (int32_t)(cy + r + 2.0f), x, y;
+    float ro = r + 1.1f, ri = r - 1.1f, ro2 = ro * ro, ri2 = ri > 0.0f ? ri * ri : 0.0f;
+    for (y = y0; y <= y1; y++) {
+        float dy = (float)y + 0.5f - cy, dy2 = dy * dy, xo, xi;
+        int32_t l0, l1, r0, r1;
+        if (dy2 >= ro2)
+            continue;
+        xo = fm_sqrtf(ro2 - dy2) + 1.0f;
+        xi = ri2 > dy2 ? fm_sqrtf(ri2 - dy2) - 1.0f : 0.0f;
+        l0 = (int32_t)fm_floorf(cx - xo);
+        r1 = (int32_t)fm_floorf(cx + xo);
+        l1 = (int32_t)fm_floorf(cx - xi);
+        r0 = (int32_t)fm_floorf(cx + xi);
+        if (r0 <= l1)
+            r0 = l1 + 1;                                 /* the spans meet: no pixel twice */
+        for (x = l0; x <= l1; x++)
+            circle_px(x, y, cx, dy2, r, c);
+        for (x = r0; x <= r1; x++)
+            circle_px(x, y, cx, dy2, r, c);
+    }
 }
 
 /* a voice's shape (the same everywhere it is drawn): the kick a disc, the snare a square, the clap a
@@ -2941,17 +2974,26 @@ static float syn_wave(int w, float ph)               /* -1..1, ph in cycles */
  * 2026-12-09: REESE and STRINGS pictured as what they do, RHODES, ORGAN and BELL as the instrument).
  * The knobs are in the picture: each knob's part is drawn in its colour, and while a knob turns its part
  * lights up and grows and the rest steps back, so what it changes is plain. Keyed instruments are coupled
- * one to one: a key always moves its own tine, a note always its own bell. Dev: dev_syn 1 shows them ---- */
+ * one to one: a key always moves its own tine, a note always its own bell.
+ * Smoothness rules (the frame rate falls from 60 to 15 a second as the audio gets busy): everything moves
+ * by the clock, not by the frame (sc_dt, ease); nothing snaps to whole pixels (antialiased, subpixel
+ * primitives); nothing pops in or out (parts fade); knob values and the level glide; and nothing moves
+ * faster than a few times a second, so no frame rate can alias it: a vibration is drawn as its blur.
+ * Dev: dev_syn 1 shows them ---- */
 #define NSTRIKE 8
-static struct { uint16_t t; uint8_t n; } strike[NSTRIKE];   /* the notes last struck: when (ms, low 16 bits), which */
+static struct { uint32_t t; uint8_t n; } strike[NSTRIKE];   /* the notes last struck: when (ms), which */
 static uint8_t strike_w;
 static void strike_note(int n)
 {
-    strike[strike_w % NSTRIKE].t = (uint16_t)(plat_ms() | 1u);
+    strike[strike_w % NSTRIKE].t = plat_ms() | 1u;
     strike[strike_w % NSTRIKE].n = (uint8_t)n;
     strike_w++;
 }
-static uint32_t strike_age(int i) { return strike[i].t ? (uint16_t)((uint16_t)plat_ms() - strike[i].t) : 60000u; }
+static uint32_t strike_age(int i)
+{
+    uint32_t a = plat_ms() - strike[i].t;
+    return strike[i].t && a < 60000u ? a : 60000u;
+}
 /* how much note n rings now (0..1): its strikes, each fading over tau ms; hit: the strike's first moment */
 static float note_ring(int n, float tau, float *hit)
 {
@@ -2962,7 +3004,7 @@ static float note_ring(int n, float tau, float *hit)
         if (strike[i].n != n || age > 9000u)
             continue;
         r = fm_maxf(r, fm_expf(-(float)age / tau));
-        h = fm_maxf(h, fm_expf(-(float)age / 70.0f));
+        h = fm_maxf(h, fm_expf(-(float)age / 90.0f));
     }
     if (hit)
         *hit = h;
@@ -2977,20 +3019,103 @@ static int note_held(int n)
             return 1;
     return 0;
 }
-static float fm_fmodf_pos(float x, float m) { return x - fm_floorf(x / m) * m; }
-static void ellipse(float cx, float cy, float rx, float ry, uint16_t c, int a16)
+
+/* the clock: seconds since the last frame (capped), a continuous time (wraps once an hour), easing */
+static float sc_dt = 0.016f, sc_t;
+static void sc_clock(void)
 {
-    int k, n = 8 + (int)(rx * 0.8f);
-    for (k = 0; k < n; k++) {
-        float a = (float)k / (float)n * FM_TWO_PI;
-        px_blend((int32_t)(cx + fm_cosf(a) * rx), (int32_t)(cy + fm_sinf(a) * ry), c, (uint32_t)a16);
+    static uint32_t last;
+    uint32_t now = plat_ms();
+    sc_dt = last ? fm_clampf((float)(now - last) / 1000.0f, 0.0f, 0.1f) : 0.016f;
+    last = now;
+    sc_t = (float)(now % 3600000u) / 1000.0f;
+}
+static float ease(float x, float to, float rate) { return x + (to - x) * (1.0f - fm_expf(-rate * sc_dt)); }
+static float fm_fmodf_pos(float x, float m) { return x - fm_floorf(x / m) * m; }
+static float sc_ceil(float x) { return -fm_floorf(-x); }
+static float sat(float x) { return fm_clampf(x, 0.0f, 1.0f); }
+static uint16_t sfade(uint16_t c, float a) { return blend(C_BG, c, (int)(sat(a) * 16.0f + 0.5f)); }
+static uint16_t mixc(uint16_t a, uint16_t b, float t) { return blend(a, b, (int)(sat(t) * 16.0f + 0.5f)); }
+
+/* subpixel primitives. A rounded box at float coordinates (coverage from its distance field); a thin
+ * antialiased line; one column of a wave (from ya to yb, w thick: cheap, for curves drawn x by x) */
+static void fbox(float x, float y, float w, float h, float r, uint16_t c, float a)
+{
+    int32_t px, py, x0 = (int32_t)fm_floorf(x), x1 = (int32_t)fm_floorf(x + w), y0 = (int32_t)fm_floorf(y), y1 = (int32_t)fm_floorf(y + h);
+    float hx = w * 0.5f, hy = h * 0.5f, cx = x + hx, cy = y + hy;
+    r = fm_minf(r, fm_minf(hx, hy));
+    if (a <= 0.0f || w <= 0.0f || h <= 0.0f)
+        return;
+    for (py = y0; py <= y1; py++)
+        for (px = x0; px <= x1; px++) {
+            float dx = fm_fabsf((float)px + 0.5f - cx) - (hx - r), dy = fm_fabsf((float)py + 0.5f - cy) - (hy - r), d;
+            if (dx > 0.0f && dy > 0.0f)
+                d = fm_sqrtf(dx * dx + dy * dy) - r;
+            else
+                d = fm_maxf(dx, dy) - r;
+            px_blend(px, py, c, (uint32_t)(sat(0.5f - d) * a * 16.0f + 0.5f));
+        }
+}
+static void aline(float x0, float y0, float x1, float y1, uint16_t c, float a)
+{
+    float dx = x1 - x0, dy = y1 - y0, L = fm_maxf(fm_fabsf(dx), fm_fabsf(dy));
+    int n = (int)L + 1, k;
+    if (a <= 0.0f)
+        return;
+    for (k = 0; k <= n; k++) {
+        float t = (float)k / (float)n, x = x0 + dx * t, y = y0 + dy * t;
+        if (fm_fabsf(dx) >= fm_fabsf(dy)) {
+            float f = y - 0.5f - fm_floorf(y - 0.5f);
+            int32_t iy = (int32_t)fm_floorf(y - 0.5f);
+            px_blend((int32_t)x, iy, c, (uint32_t)((1.0f - f) * a * 16.0f + 0.5f));
+            px_blend((int32_t)x, iy + 1, c, (uint32_t)(f * a * 16.0f + 0.5f));
+        } else {
+            float f = x - 0.5f - fm_floorf(x - 0.5f);
+            int32_t ix = (int32_t)fm_floorf(x - 0.5f);
+            px_blend(ix, (int32_t)y, c, (uint32_t)((1.0f - f) * a * 16.0f + 0.5f));
+            px_blend(ix + 1, (int32_t)y, c, (uint32_t)(f * a * 16.0f + 0.5f));
+        }
     }
 }
-static float sc_time(void) { return (float)(plat_ms() % 100000u) / 1000.0f; }
+static void wcol(int32_t x, float ya, float yb, float w, uint16_t c, float a)
+{
+    float lo = fm_minf(ya, yb) - w * 0.5f, hi = fm_maxf(ya, yb) + w * 0.5f;
+    int32_t y;
+    if (a <= 0.0f)
+        return;
+    for (y = (int32_t)fm_floorf(lo); (float)y < hi; y++) {
+        float cov = fm_minf((float)y + 1.0f, hi) - fm_maxf((float)y, lo);
+        px_blend(x, y, c, (uint32_t)(sat(cov) * a * 16.0f + 0.5f));
+    }
+}
+/* a mostly upright bar w wide from (x0, y0) to (x1, y1): one antialiased span a row, round ends */
+static void tube(float x0, float y0, float x1, float y1, float w, uint16_t c)
+{
+    int32_t y, x;
+    float hw = w * 0.5f, k = (y1 > y0 + 0.5f) ? (x1 - x0) / (y1 - y0) : 0.0f;
+    for (y = (int32_t)fm_floorf(y0); (float)y < y1; y++) {
+        float xc = x0 + ((float)y + 0.5f - y0) * k, lo = xc - hw, hi = xc + hw;
+        for (x = (int32_t)fm_floorf(lo); (float)x < hi; x++) {
+            float cov = fm_minf((float)x + 1.0f, hi) - fm_maxf((float)x, lo);
+            px_blend(x, y, c, (uint32_t)(sat(cov) * 16.0f + 0.5f));
+        }
+    }
+    disc(x1, y1, hw, c);
+}
+static void ellipse(float cx, float cy, float rx, float ry, uint16_t c, float a)
+{
+    int k, n = 12 + (int)(rx * 1.2f);
+    float px = cx + rx, py = cy;
+    for (k = 1; k <= n; k++) {
+        float an = (float)k / (float)n * FM_TWO_PI, x = cx + fm_cosf(an) * rx, y = cy + fm_sinf(an) * ry;
+        aline(px, py, x, y, c, a);
+        px = x;
+        py = y;
+    }
+}
 static float note_pos(int n) { return fm_clampf((float)(n - 29) / 60.0f, 0.0f, 1.0f); }   /* F1 .. F6 -> 0..1 */
-/* a key's centre on the mini keyboard (x), and the key a note sits on (-1: off the keys) */
+/* a key's centre on the mini keyboard (x) */
 static int32_t key_x(int k) { return KEY_WHITE[k] >= 0 ? KEY_WHITE[k] * 15 + 7 : black_x(KEY_BLACK[k]); }
-static int key_of_note(int n) { int k = n - knote(0); return k >= 0 && k < NKEYS ? k : -1; }
 
 /* the knob focus: 1 while knob j turns (easing in and out), the others step back */
 static float kfoc[4];
@@ -2998,22 +3123,22 @@ static void focus_run(void)
 {
     int j, on = ui.touched >= 0 && ui.touched < 4 && (int32_t)(ui.touch_until - plat_ms()) > 0;
     for (j = 0; j < 4; j++)
-        kfoc[j] += ((on && ui.touched == j ? 1.0f : 0.0f) - kfoc[j]) * 0.35f;
+        kfoc[j] = ease(kfoc[j], on && ui.touched == j ? 1.0f : 0.0f, on && ui.touched == j ? 22.0f : 6.0f);
 }
 static float kany(void) { return fm_maxf(fm_maxf(kfoc[0], kfoc[1]), fm_maxf(kfoc[2], kfoc[3])); }
 /* knob j's colour in the picture: full, brighter while it turns, dimmed while another turns */
 static uint16_t kc(int j)
 {
-    float back = kany() - kfoc[j];
-    uint16_t c = blend(C_KNOB(j), C_INK, (int)(kfoc[j] * 5.0f));
-    return back > 0.05f ? blend(c, C_BG, (int)(back * 9.0f)) : c;
+    float back = sat(kany() - kfoc[j]);
+    return mixc(mixc(C_KNOB(j), C_INK, kfoc[j] * 0.35f), C_BG, back * 0.55f);
 }
 static float kz(int j) { return 1.0f + kfoc[j] * 0.5f; }   /* its size while it turns */
-static uint16_t kneutral(uint16_t c) { return kany() > 0.05f ? blend(c, C_BG, (int)(kany() * 8.0f)) : c; }
+static uint16_t kneutral(uint16_t c) { return mixc(c, C_BG, kany() * 0.5f); }
+static float kvis(int j, float v) { return sat(fm_maxf(v * 14.0f, kfoc[j])); }   /* a part that is gone at 0 */
 static void kglow(float x, float y, float r, int j)        /* a halo round a part while its knob turns */
 {
-    if (kfoc[j] > 0.05f)
-        disc(x, y, r * (1.0f + kfoc[j] * 0.6f), dim(C_KNOB(j), (int)(kfoc[j] * 5.0f)));
+    if (kfoc[j] > 0.01f)
+        disc(x, y, r * (1.0f + kfoc[j] * 0.6f), sfade(C_KNOB(j), kfoc[j] * 0.32f));
 }
 
 /* knob parts by parameter: the play-page knob that turns SYNTH parameter sp (-1: none), its colour and size */
@@ -3030,6 +3155,62 @@ static int kidx(int sp)
 static uint16_t kcp(int sp, uint16_t other) { int j = kidx(sp); return j >= 0 ? kc(j) : kneutral(other); }
 static float kzp(int sp) { int j = kidx(sp); return j >= 0 ? kz(j) : 1.0f; }
 static void kglowp(float x, float y, float r, int sp) { int j = kidx(sp); if (j >= 0) kglow(x, y, r, j); }
+/* a parameter's value, gliding (by the parameter, for the scenes that draw parts of other knobs) */
+static float sv[SP_NUM];
+static float svp(int sp) { return sv[sp]; }
+
+/* the notes on show, each with how much it shows: held ones at once, released ones fading as the sound
+ * does (rel: how fast), the last note staying faintly when nothing sounds */
+#define NSHOW 6
+static struct { uint8_t n; float a; } shown[NSHOW];
+static int show_run(float rel)
+{
+    uint8_t h[24];
+    int c = held_notes(h), i, j, cnt = 0;
+    for (j = 0; j < NSHOW; j++)
+        if (shown[j].a > 0.0f) {
+            int held = 0;
+            for (i = 0; i < c; i++)
+                held |= h[i] == shown[j].n;
+            if (!held)
+                shown[j].a = ease(shown[j].a, shown[j].n == ui.last_note && !c ? 0.35f : 0.0f, rel);
+            if (shown[j].a < 0.02f)
+                shown[j].a = 0.0f;
+        }
+    for (i = 0; i < c; i++) {
+        int f = -1, low = 0;
+        for (j = 0; j < NSHOW; j++)
+            if (shown[j].a > 0.0f && shown[j].n == h[i])
+                f = j;
+        if (f < 0) {
+            for (j = 1; j < NSHOW; j++)
+                if (shown[j].a < shown[low].a)
+                    low = j;
+            f = low;
+            shown[f].n = h[i];
+        }
+        shown[f].a = 1.0f;
+    }
+    if (!c && ui.last_note) {                            /* rest: the last note, faint */
+        int f = -1;
+        for (j = 0; j < NSHOW; j++)
+            if (shown[j].n == ui.last_note && shown[j].a > 0.0f)
+                f = j;
+        if (f < 0) {
+            int low = 0;
+            for (j = 1; j < NSHOW; j++)
+                if (shown[j].a < shown[low].a)
+                    low = j;
+            shown[low].n = ui.last_note;
+            shown[low].a = 0.02f;
+            f = low;
+        }
+        shown[f].a = ease(shown[f].a, 0.35f, 4.0f);
+    }
+    for (j = 0; j < NSHOW; j++)
+        cnt += shown[j].a > 0.0f;
+    return cnt;
+}
 
 enum { SC_NONE, SC_REESE, SC_RHODES, SC_ORGAN, SC_STRINGS, SC_BELL, SC_SUB, SC_808, SC_ACID, SC_FMB, SC_WURLI,
        SC_HORG, SC_HPNO, SC_WARM, SC_AIR, SC_PLUCK, SC_SLEAD };
@@ -3043,41 +3224,48 @@ static int scene_of(void)                             /* the flavor's scene (by 
             return i + 1;
     return SC_NONE;
 }
+static float pitch_y(float top, float span, int dflt) { return top + span - note_pos(ui.last_note ? ui.last_note : dflt) * span; }
 
 /* REESE: two strands, the detuned saws. Their shape is CUTOFF (more partials: sharper), where they cross
  * DETUNE (the faster they drift, the more crossings), RESO the sparks on their crests, GLIDE the ghost
  * they leave sliding to a new note */
 static void sc_reese(const float *v, float lv, float t)
 {
-    static float cy = 64.0f, gy = 64.0f;
-    float target = 98.0f - note_pos(ui.last_note ? ui.last_note : 48) * 66.0f, amp = 9.0f + lv * 20.0f;
+    static float cy = 64.0f, gy = 64.0f, dph;
+    float target = pitch_y(32.0f, 66.0f, 48), amp = 9.0f + lv * 20.0f, hf = 1.0f + v[1] * 5.0f, w = 2.4f * kz(1);
+    float p1 = 0.0f, p2 = 0.0f, ga;
     int32_t x;
-    float p1 = 0, p2 = 0;
-    int harm = 1 + (int)(v[1] * 5.0f), k;
-    cy += (target - cy) * (0.3f / (1.0f + v[3] * 14.0f));
-    gy += (cy - gy) * 0.08f;
-    if (fm_fabsf(gy - cy) > 1.0f || kfoc[3] > 0.05f)    /* GLIDE: the ghost behind */
+    int k, harm = (int)sc_ceil(hf);
+    cy = ease(cy, target, 18.0f / (1.0f + v[3] * 14.0f));
+    gy = ease(gy, cy, 5.0f);
+    dph += sc_dt * (0.25f + v[0] * 4.5f);
+    ga = sat(fm_maxf(fm_fabsf(gy - cy) / 6.0f, kfoc[3]));
+    if (ga > 0.01f)                                      /* GLIDE: the ghost behind */
         for (x = 12; x < 228; x += 3)
-            disc((float)x, gy + 9.0f * fm_sinf((float)x * 0.045f - t * 3.0f), 1.2f * kz(3), kc(3));
+            disc((float)x, gy + 9.0f * fm_sinf((float)x * 0.045f - t * 3.0f), 1.2f * kz(3), sfade(kc(3), ga));
     for (x = 12; x < 228; x++) {
-        float th = (float)x * 0.045f - t * 3.0f, dph = t * (0.25f + v[0] * 4.5f), y1 = 0.0f, y2 = 0.0f;
+        float th = (float)x * 0.045f - t * 3.0f, y1 = 0.0f, y2 = 0.0f;
         for (k = 1; k <= harm; k++) {
-            y1 += fm_sinf(th * (float)k) / (float)k;
-            y2 += fm_sinf((th + dph) * (float)k) / (float)k;
+            float wk = fm_minf(1.0f, hf - (float)(k - 1)) / (float)k;   /* the top partial fades in */
+            y1 += fm_sinf(th * (float)k) * wk;
+            y2 += fm_sinf((th + dph) * (float)k) * wk;
         }
         y1 = cy - y1 * amp * 0.7f;
         y2 = cy - y2 * amp * 0.7f;
         if (x > 12) {
-            float w = 2.4f * kz(1);
-            thick((float)x - 1.0f, p1, (float)x, y1, w, kc(1));
-            thick((float)x - 1.0f, p2, (float)x, y2, w, blend(kc(1), C_BG, 6));
+            wcol(x, p2, y2, w, mixc(kc(1), C_BG, 0.4f), 1.0f);
+            wcol(x, p1, y1, w, kc(1), 1.0f);
             if ((p1 - p2) * (y1 - y2) <= 0.0f) {         /* DETUNE: where the strands cross */
-                kglow((float)x, y1, 6.0f, 0);
-                disc((float)x, y1, 3.6f * kz(0), kc(0));
+                float fx = (float)x - 0.5f, fy = (y1 + p1) * 0.5f;
+                kglow(fx, fy, 6.0f, 0);
+                disc(fx, fy, 3.6f * kz(0), kc(0));
             }
         }
-        if (fm_sinf(th) > 0.993f && (v[2] > 0.03f || kfoc[2] > 0.05f))   /* RESO: sparks on the crests */
-            disc((float)x, y1 - 2.0f, (1.5f + v[2] * 4.0f) * kz(2), kc(2));
+        {
+            float cr = fm_sinf(th);                      /* RESO: sparks on the crests */
+            if (cr > 0.985f)
+                disc((float)x, y1 - 2.0f, (1.5f + v[2] * 4.0f) * kz(2), sfade(kc(2), kvis(2, v[2]) * (cr - 0.985f) / 0.015f));
+        }
         p1 = y1;
         p2 = y2;
     }
@@ -3085,172 +3273,200 @@ static void sc_reese(const float *v, float lv, float t)
 
 /* RHODES, WURLI, HOUSE PIANO: the instrument opened, one sounding part over each key (the black keys' set
  * higher), so a key always strikes its own: RHODES its tine (tonebar on top), WURLI its reed (a flat
- * tongue), the PIANO its string (the bass ones longer). BRIGHT the pickups (or, on the piano, the hammers'
- * hard felt), FEEDBK the tonebars / reed tips / string shimmer barking, RELEASE the dampers (lifted away: it
- * rings longer), VIBRATO the tremolo running over them */
+ * tongue), the PIANO its string (the bass ones longer). A part rings as a blur, wide as it swings, never
+ * a jitter. BRIGHT the pickups (or, on the piano, the hammers' hard felt), FEEDBK the tonebars / reed tips /
+ * string shimmer barking, RELEASE the dampers (lifted away: it rings longer), VIBRATO the tremolo */
 enum { KS_TINE, KS_REED, KS_STRING };
+static float key_ring[NKEYS];
 static void sc_keys(const float *v, float lv, float t, int style)
 {
     int k;
-    {                                                    /* VIBRATO: the tremolo's wave over the top */
+    float vib = kvis(3, v[3]);
+    if (vib > 0.01f) {                                   /* VIBRATO: the tremolo's wave over the top */
         int32_t x;
         float py = 0.0f;
         for (x = 6; x < 234; x++) {
-            float y = 20.0f + v[3] * 4.0f * kz(3) * fm_sinf((float)x * 0.06f - t * 5.5f * FM_TWO_PI);
-            if (x > 6 && (v[3] > 0.02f || kfoc[3] > 0.05f))
-                thick((float)x - 1.0f, py, (float)x, y, 1.6f * kz(3), kc(3));
+            float y = 20.0f + v[3] * 4.0f * kz(3) * fm_sinf((float)x * 0.06f - t * 4.0f);
+            if (x > 6)
+                wcol(x, py, y, 1.6f * kz(3), kc(3), vib);
             py = y;
         }
     }
     for (k = 0; k < NKEYS; k++) {
         int n = knote(k), blk = KEY_BLACK[k] >= 0;
-        float x = (float)key_x(k) + 0.5f, hit, ring = note_ring(n, 220.0f + v[2] * 1600.0f, &hit);
-        float top = blk ? 28.0f : 40.0f, len, amp, sw, jag, tx, end;
+        float x = (float)key_x(k) + 0.5f, hit, want = note_ring(n, 220.0f + v[2] * 1600.0f, &hit);
+        float top = blk ? 28.0f : 40.0f, len, ring, amp, end, sway, lift = v[2] * 7.0f * kz(2), bark;
+        uint16_t body;
         len = style == KS_STRING ? (blk ? 44.0f : 56.0f) - (float)k * 0.5f : style == KS_REED ? (blk ? 26.0f : 32.0f) : (blk ? 40.0f : 46.0f);
         if (note_held(n))
-            ring = fm_maxf(ring, 0.25f);
-        amp = ring * (0.5f + lv);
-        sw = amp * 3.0f * fm_sinf(t * (55.0f + (float)k * 3.0f));
-        jag = v[1] * amp * 2.5f * fm_sinf(t * 233.0f + (float)k);
-        tx = x + sw + jag;
+            want = fm_maxf(want, 0.25f);
+        key_ring[k] = want > key_ring[k] ? want : ease(key_ring[k], want, 12.0f);
+        ring = key_ring[k];
+        amp = ring * (0.6f + lv) * 3.2f;                 /* how wide it swings */
+        sway = amp * 0.35f * fm_sinf(t * 3.0f + (float)k * 1.7f);   /* slow, so it never strobes */
+        bark = v[1] * ring;
         end = top + len;
-        rbox((int32_t)x - 2, (int32_t)top - 9 - (int32_t)(v[2] * 7.0f * kz(2)), 5, 4, 1, kc(2));   /* the damper */
+        body = mixc(kneutral(C_GRAY), C_INK, ring * 1.4f);
+        fbox(x - 2.5f, top - 9.0f - lift, 5.0f, 4.0f, 1.5f, kc(2), 1.0f);                  /* the damper */
         if (style == KS_TINE) {
-            box((int32_t)x - 3, (int32_t)top - 4, 7, (int32_t)(4.0f * kz(1)), ring > 0.05f ? blend(kc(1), C_INK, 5) : kc(1));
-            cv_line((int32_t)x, (int32_t)top, (int32_t)tx, (int32_t)end, ring > 0.05f ? C_INK : kneutral(C_GRAY));
-            disc(tx, end, ring > 0.05f ? 1.8f : 1.2f, ring > 0.05f ? C_INK : kneutral(C_GRAY));
-        } else if (style == KS_REED) {                     /* a flat reed, its tip (FEEDBK) in colour */
-            thick(x, top, tx, end, 3.6f, ring > 0.05f ? blend(kneutral(C_GRAY), C_INK, (int)(ring * 16.0f)) : kneutral(C_GRAY));
-            disc(tx, end, 2.2f * kz(1), ring > 0.05f ? blend(kc(1), C_INK, 5) : kc(1));
-        } else {                                           /* a string: shimmering (FEEDBK) while it rings */
-            cv_line((int32_t)x, (int32_t)top, (int32_t)tx, (int32_t)end, ring > 0.05f ? C_INK : kneutral(C_GRAY));
-            if (ring > 0.05f || kfoc[1] > 0.05f)
-                disc(x + sw * 0.5f, top + len * 0.5f, (1.0f + v[1] * 2.0f) * kz(1), kc(1));
+            fbox(x - 3.5f, top - 4.0f, 7.0f, 4.0f * kz(1), 1.0f, mixc(kc(1), C_INK, bark * 0.5f), 1.0f);
+            if (amp > 0.2f)                              /* the blur of its swing */
+                fill_tri(x, top, x - amp + sway, end, x + amp + sway, end, mixc(body, C_BG, 0.5f), (uint32_t)(4.0f + ring * 6.0f));
+            aline(x, top, x + sway, end, body, 1.0f);
+            disc(x + sway, end, 1.2f + ring * 0.8f, body);
+            if (bark > 0.02f)                            /* FEEDBK: the bark, sparks at the tip */
+                disc(x + sway, end, 1.2f + bark * 3.0f * kz(1), sfade(kc(1), bark * 1.5f));
+        } else if (style == KS_REED) {                   /* a flat reed, its tip (FEEDBK) in colour */
+            if (amp > 0.2f)
+                fill_tri(x, top, x - amp * 1.2f + sway, end, x + amp * 1.2f + sway, end, mixc(body, C_BG, 0.5f), (uint32_t)(4.0f + ring * 6.0f));
+            tube(x, top, x + sway, end, 3.6f, body);
+            disc(x + sway, end, 2.2f * kz(1), mixc(kc(1), C_INK, bark));
+        } else {                                         /* a string: shimmering (FEEDBK) while it rings */
+            float mid = top + len * 0.5f;
+            if (amp > 0.2f) {
+                fill_tri(x, top, x - amp, mid, x + amp, mid, mixc(body, C_BG, 0.5f), (uint32_t)(4.0f + ring * 6.0f));
+                fill_tri(x - amp, mid, x + amp, mid, x, end, mixc(body, C_BG, 0.5f), (uint32_t)(4.0f + ring * 6.0f));
+            }
+            aline(x, top, x, end, body, 1.0f);
+            disc(x, mid, (1.0f + v[1] * 2.0f) * kz(1), sfade(kc(1), fm_maxf(ring * 1.5f, kfoc[1])));
         }
-        if (style == KS_STRING) {                          /* the hammer: its felt hard (BRIGHT) */
+        if (style == KS_STRING) {                        /* the hammer: its felt hard (BRIGHT) */
             float hy = end + 10.0f - hit * 8.0f;
-            kglow(x, hy, 4.0f, 0);
-            rbox((int32_t)x - 2, (int32_t)hy, 5, (int32_t)(4.0f * kz(0)), 1, hit > 0.05f ? blend(kc(0), C_INK, 6) : kc(0));
+            kglow(x, hy + 2.0f, 4.0f, 0);
+            fbox(x - 2.5f, hy, 5.0f, 4.0f * kz(0), 1.5f, mixc(kc(0), C_INK, hit * 0.5f), 1.0f);
         } else {
             float py = end + 4.0f + (1.0f - v[0]) * 6.0f;
             kglow(x, py, 3.0f, 0);
-            disc(x, py, 1.8f * kz(0), kc(0));                                            /* the pickup */
-            if (hit > 0.05f)
-                rbox((int32_t)x - 2, (int32_t)(end + 14.0f - hit * 8.0f), 5, 4, 1, C_SYNTH);   /* the hammer */
+            disc(x, py, 1.8f * kz(0), kc(0));                                              /* the pickup */
+            if (hit > 0.02f)                                                               /* the hammer */
+                fbox(x - 2.5f, end + 14.0f - hit * 8.0f, 5.0f, 4.0f, 1.5f, C_SYNTH, sat(hit * 2.0f));
         }
     }
 }
 
 /* ORGAN, HOUSE ORG: the drawbars (BARS: the registration, pulled out), PERC's switch and lamp, DRIVE's
- * valve glowing, the Leslie's horn turning (ROTOR: STOP, SLOW, FAST, easing as a real one does), RELEASE
- * (HOUSE ORG) the key contacts' lamp, fading as long as the notes do. Each part in the colour of the knob
- * that turns it on this flavor */
+ * valve glowing, the Leslie's horn turning (ROTOR: STOP, SLOW, FAST, easing as a real one does; fast, it
+ * is drawn as the blur it is), RELEASE (HOUSE ORG) the key contacts' lamp, fading as long as the notes
+ * do. Each part in the colour of the knob that turns it on this flavor */
 static const uint8_t ORG_REG[16][9] = {{8,8,8,0,0,0,0,0,0},{8,8,0,0,0,0,0,0,0},{0,0,8,8,0,0,0,0,0},{8,8,8,8,0,0,0,0,0},
     {8,8,6,0,0,0,0,0,0},{8,6,8,8,0,0,0,0,8},{8,8,8,8,8,8,8,8,8},{0,0,8,0,0,0,0,0,0},{6,6,4,0,0,0,0,0,0},
     {8,8,8,8,6,4,2,1,0},{8,0,8,0,4,0,2,0,0},{8,4,8,6,4,6,0,0,0},{8,8,8,6,6,6,4,4,4},{8,8,4,0,0,0,0,0,0},
     {8,8,8,0,0,0,0,0,8},{8,8,8,8,8,8,8,8,8}};
-static float rotor_ph, rotor_sp;
-static void rotor_run(void)
-{
-    static uint32_t last;
-    uint32_t now = plat_ms();
-    float dt = fm_minf((float)(now - last) / 1000.0f, 0.1f), want = ui.syn[SP_E7] == 0 ? 0.0f : ui.syn[SP_E7] == 1 ? 0.8f : 6.5f;
-    last = now;
-    rotor_sp += (want - rotor_sp) * fm_minf(dt * 1.2f, 1.0f);
-    rotor_ph += rotor_sp * dt;
-}
+static float rotor_ph, rotor_sp, org_bar[9], org_perc, org_hit;
 static void sc_organ(const float *v, float lv, float t)
 {
     int b, reg = clampi(ui.syn[SP_E0], 0, 15);
-    float hit, drv = syn_p01(SP_E6);
+    float drv = svp(SP_E6), want = ui.syn[SP_E7] == 0 ? 0.0f : ui.syn[SP_E7] == 1 ? 0.8f : 6.5f;
     (void)t;
     (void)v;
-    rotor_run();
+    rotor_sp = ease(rotor_sp, want, 1.2f);
+    rotor_ph = fm_fmodf_pos(rotor_ph + rotor_sp * sc_dt, 1.0f);
     cv_rect(8, 24, 134, 3, kneutral(C_LINE));
-    for (b = 0; b < 9; b++) {                            /* BARS */
-        int32_t x = 12 + b * 14, h = (int32_t)(6.0f + (float)ORG_REG[reg][b] * 7.0f);
+    for (b = 0; b < 9; b++) {                            /* BARS: each bar slides to its new length */
+        float x = 12.0f + (float)b * 14.0f, h;
         uint16_t c = kcp(SP_E0, C_GRAY);
-        cv_rect(x + 3, 27, 4, h, blend(c, C_BG, 7));
-        rbox(x, 27 + h, 10, (int32_t)(12.0f * kzp(SP_E0)), 3, (b == 2 || b == 3 || b == 5 || b == 8) ? c : blend(c, C_INK, 6));
+        org_bar[b] = ease(org_bar[b], (float)ORG_REG[reg][b], 14.0f);
+        h = 6.0f + org_bar[b] * 7.0f;
+        fbox(x + 3.0f, 27.0f, 4.0f, h, 0.0f, mixc(c, C_BG, 0.45f), 1.0f);
+        fbox(x, 27.0f + h, 10.0f, 12.0f * kzp(SP_E0), 3.0f, c, 1.0f);
+        if (!(b == 2 || b == 3 || b == 5 || b == 8))
+            fbox(x + 2.0f, 29.0f + h, 6.0f, 3.0f, 1.0f, mixc(c, C_INK, 0.4f), 1.0f);
     }
-    hit = fm_expf(-(float)strike_age((strike_w + NSTRIKE - 1u) % NSTRIKE) / 130.0f);
+    org_hit = ease(org_hit, 0.0f, 7.0f);
+    if (strike_age((strike_w + NSTRIKE - 1u) % NSTRIKE) < 40u)
+        org_hit = 1.0f;
     {                                                    /* PERC: a rocker and its lamp, flashing on each note */
         int on = ui.syn[SP_E4] > 0;
         uint16_t c = kcp(SP_E4, C_GRAY);
+        org_perc = ease(org_perc, on ? 1.0f : 0.0f, 16.0f);
         kglowp(156.0f, 40.0f, 9.0f, SP_E4);
-        rbox(149, 30 + (on ? 0 : 6), 14, 14, 3, on ? c : blend(c, C_BG, 9));
-        disc(156.0f, 54.0f, 2.5f * kzp(SP_E4), on ? blend(c, C_INK, (int)(hit * 16.0f)) : blend(c, C_BG, 10));
+        fbox(149.0f, 36.0f - org_perc * 6.0f, 14.0f, 14.0f, 3.0f, mixc(mixc(c, C_BG, 0.55f), c, org_perc), 1.0f);
+        disc(156.0f, 55.0f, 2.5f * kzp(SP_E4), mixc(mixc(c, C_BG, 0.6f), mixc(c, C_INK, org_hit), org_perc));
     }
     {                                                    /* DRIVE: the valve, glowing hotter */
-        float g = fm_clampf(drv * (0.4f + lv * 1.2f), 0.0f, 1.0f);
+        float g = sat(drv * (0.4f + lv * 1.2f));
         uint16_t c = kcp(SP_E6, C_GRAY);
         kglowp(156.0f, 84.0f, 14.0f, SP_E6);
         rframe(148, 64, 17, 40, 8, kneutral(C_GRAY));
-        box(152, 74 - (int32_t)(drv * 6.0f), 9, 20 + (int32_t)(drv * 6.0f), blend(blend(c, C_BG, 10), c, (int)(g * 16.0f)));
+        fbox(152.0f, 74.0f - drv * 6.0f, 9.0f, 20.0f + drv * 6.0f, 4.0f, mixc(mixc(c, C_BG, 0.6f), c, g), 1.0f);
     }
     {                                                    /* ROTOR: the Leslie */
-        float ca = fm_cosf(rotor_ph * FM_TWO_PI), hw = 23.0f * fm_fabsf(ca) + 2.0f;
+        float ca = fm_cosf(rotor_ph * FM_TWO_PI), hw = 23.0f * fm_fabsf(ca) + 2.0f, blur = sat((rotor_sp - 1.5f) / 4.0f);
         uint16_t c = kcp(SP_E7, C_GRAY);
         int k;
         rframe(174, 26, 56, 82, 6, kneutral(C_LINE));
         kglowp(202.0f, 42.0f, 22.0f, SP_E7);
-        box(202 - (int32_t)hw, 38, (int32_t)(2.0f * hw), (int32_t)(8.0f * kzp(SP_E7)), ca > 0.0f ? c : blend(c, C_BG, 6));
+        if (blur > 0.01f)                                /* fast: the sweep's blur */
+            fbox(177.0f, 38.0f, 50.0f, 8.0f * kzp(SP_E7), 4.0f, c, blur * 0.6f);
+        fbox(202.0f - hw, 38.0f, 2.0f * hw, 8.0f * kzp(SP_E7), 4.0f, mixc(c, C_BG, ca > 0.0f ? 0.0f : 0.4f), 1.0f - blur * 0.7f);
         disc(202.0f, 42.0f, 3.0f, C_INK);
         for (k = 0; k < 5; k++)
-            cv_rect(182, 62 + k * 8, 40, 2, blend(C_LINE, c, (int)(lv * 10.0f)));
+            cv_rect(182, 62 + k * 8, 40, 2, mixc(C_LINE, c, lv * 0.6f));
     }
     if (kidx(SP_REL) >= 0) {                             /* RELEASE: the contacts' lamp, fading with the notes */
-        float rel = syn_p01(SP_REL), on = ui.keys ? 1.0f : fm_expf(-(float)(plat_ms() - ui.note_t) / (60.0f + rel * 1500.0f));
+        static float lamp;
+        float rel = svp(SP_REL);
+        lamp = ui.keys ? ease(lamp, 1.0f, 30.0f) : ease(lamp, 0.0f, 1000.0f / (60.0f + rel * 1500.0f));
         kglowp(156.0f, 22.0f, 5.0f, SP_REL);
-        disc(156.0f, 22.0f, 3.0f * kzp(SP_REL), blend(blend(kcp(SP_REL, C_GRAY), C_BG, 10), kcp(SP_REL, C_GRAY), (int)(on * 16.0f)));
+        disc(156.0f, 22.0f, 3.0f * kzp(SP_REL), mixc(mixc(kcp(SP_REL, C_GRAY), C_BG, 0.6f), kcp(SP_REL, C_GRAY), lamp));
     }
 }
 
-/* STRINGS: each held note a string's standing wave, high notes high. CUTOFF its partials (more loops),
- * RESO the nodes glowing, DETUNE the second section drifting against it, DEPTH (the LFO) its breath:
- * the wave bending, its middle in DEPTH's colour */
+/* STRINGS: each note a string's standing wave, high notes high, fading out as it is let go. CUTOFF its
+ * partials (more loops, the next one growing in), RESO the nodes glowing, DETUNE the second section
+ * drifting against it, DEPTH (the LFO) its breath: the wave bending, its middle in DEPTH's colour */
 static void sc_strings(const float *v, float lv, float t)
 {
-    uint8_t h[24];
-    int n = held_notes(h), i;
-    int32_t x;
-    if (!n && ui.last_note) {
-        h[0] = ui.last_note;
-        n = 1;
-    }
-    for (i = 0; i < n && i < 6; i++) {
-        float y0 = 100.0f - note_pos(h[i]) * 70.0f, m = 1.0f + fm_floorf(v[0] * 5.0f), amp = (5.0f + lv * 16.0f) * fm_sinf(t * 6.0f + (float)i);
-        float bend = (2.0f + v[3] * 9.0f) * fm_sinf(t * 1.1f + (float)i), py = 0.0f, pq = 0.0f;
+    int j;
+    float m0 = 1.0f + fm_floorf(v[0] * 4.99f), mf = v[0] * 4.99f - fm_floorf(v[0] * 4.99f);
+    show_run(3.0f);
+    for (j = 0; j < NSHOW; j++) {
+        float a = shown[j].a, y0, amp, bend, py = 0.0f, pq = 0.0f, det = kvis(2, v[2]), dep = kvis(3, v[3]);
+        int32_t x;
+        if (a <= 0.0f)
+            continue;
+        y0 = 100.0f - note_pos(shown[j].n) * 70.0f;
+        amp = (5.0f + lv * 16.0f) * a * fm_sinf(t * 5.0f + (float)j);
+        bend = (2.0f + v[3] * 9.0f) * fm_sinf(t * 1.1f + (float)j) * v[3];
         for (x = 14; x < 226; x++) {
-            float u = (float)(x - 14) / 212.0f, s = fm_sinf(u * FM_PI * m), y = y0 + bend * v[3] * fm_sinf(u * FM_PI) - s * amp;
-            float q = y0 + s * amp * 0.8f * fm_cosf(t * (0.4f + v[2] * 2.0f));
+            float u = (float)(x - 14) / 212.0f;
+            float s = fm_sinf(u * FM_PI * m0) * (1.0f - mf) + fm_sinf(u * FM_PI * (m0 + 1.0f)) * mf;   /* partials cross-fade */
+            float y = y0 + bend * fm_sinf(u * FM_PI) - s * amp, q = y0 + s * amp * 0.8f * fm_cosf(t * (0.4f + v[2] * 2.0f));
             if (x > 14) {
-                if (v[2] > 0.03f || kfoc[2] > 0.05f)
-                    thick((float)x - 1.0f, pq, (float)x, q, 1.4f * kz(2), blend(kc(2), C_BG, 6 - (int)(v[2] * 5.0f)));
-                thick((float)x - 1.0f, py, (float)x, y, 1.8f * kz(0),
-                      (u > 0.35f && u < 0.65f && (v[3] > 0.03f || kfoc[3] > 0.05f)) ? kc(3) : kc(0));
+                if (det > 0.01f)
+                    wcol(x, pq, q, 1.4f * kz(2), kc(2), det * a * 0.6f);
+                {
+                    float mid = sat((0.15f - fm_fabsf(u - 0.5f)) * 20.0f) * dep;   /* the middle, in DEPTH's colour */
+                    wcol(x, py, y, 1.8f * kz(0), mixc(kc(0), kc(3), mid), a);
+                }
             }
             py = y;
             pq = q;
         }
         {
-            int k;
-            for (k = 0; k <= (int)m; k++) {
-                float nx = 14.0f + 212.0f * (float)k / m, ny = y0 + bend * v[3] * fm_sinf((float)k / m * FM_PI);
+            int k, mk = (int)m0 + 1;
+            for (k = 0; k <= mk; k++) {                  /* RESO: the nodes (the new ones fading in) */
+                float m = m0 + mf, nx = 14.0f + 212.0f * (float)k / m, ny;
+                if (nx > 226.5f)
+                    continue;
+                ny = y0 + bend * fm_sinf((float)k / m * FM_PI);
                 kglow(nx, ny, 4.0f, 1);
-                disc(nx, ny, (1.2f + v[1] * 3.5f) * kz(1), kc(1));
+                disc(nx, ny, (1.2f + v[1] * 3.5f) * kz(1), sfade(kc(1), a * (k > (int)m0 ? mf : 1.0f)));
             }
         }
     }
 }
 
 /* BELL: twelve tubes on a rail, one per note (C to B, long to short): a note always rings its own tube.
- * BRIGHT the mallet (small and hard: bright), FEEDBK the shimmer on the metal, RELEASE the damper bar
- * (lower: it rings longer), VIBRATO the cords swaying */
+ * BRIGHT the mallet (small and hard: bright; it travels to the tube it strikes), FEEDBK the shimmer on the
+ * metal, RELEASE the damper bar (lower: it rings longer), VIBRATO the cords swaying */
+static float bell_ring[12], mallet_x = 120.0f;
 static void sc_bell(const float *v, float lv, float t)
 {
     int k, last = -1;
     uint32_t la = 60000u;
+    float mhit = 0.0f, shim = 2.0f + v[1] * 4.0f;
+    (void)lv;
     for (k = 0; k < NSTRIKE; k++)
         if (strike_age(k) < la) {
             la = strike_age(k);
@@ -3258,44 +3474,46 @@ static void sc_bell(const float *v, float lv, float t)
         }
     cv_rect(10, 22, 220, 4, kneutral(C_GRAY));
     for (k = 0; k < 12; k++) {
-        float px = 19.0f + (float)k * 18.5f, len = 62.0f - (float)k * 2.6f, hit = 0.0f, ring = 0.0f;
-        float sway = v[3] * 0.05f * kz(3) * fm_sinf(t * 2.2f + (float)k * 0.7f), sw;
-        int o;
-        for (o = 0; o < 11; o++) {                         /* this note in any octave */
+        float px = 19.0f + (float)k * 18.5f, len = 62.0f - (float)k * 2.6f, hit = 0.0f, want = 0.0f, ring;
+        float sw, cx, ex, ey;
+        int o, st;
+        for (o = 0; o < 11; o++) {                       /* this note in any octave */
             float h2, r2 = note_ring(o * 12 + k, 400.0f + v[2] * 2600.0f, &h2);
-            ring = fm_maxf(ring, r2);
+            want = fm_maxf(want, r2);
             hit = fm_maxf(hit, h2);
         }
-        sw = sway + ring * 0.07f * fm_sinf(t * 7.0f + (float)k);
-        {
-            float cx = px + fm_sinf(sw) * 8.0f, ex = px + fm_sinf(sw) * (len + 8.0f), ey = 34.0f + fm_cosf(sw) * len;
-            int st;
-            cv_line((int32_t)px, 26, (int32_t)cx, 34, kc(3));                          /* the cord */
-            if (kz(3) > 1.05f)
-                cv_line((int32_t)px + 1, 26, (int32_t)cx + 1, 34, kc(3));
-            thick(cx, 34.0f, ex, ey, 7.0f, ring > 0.05f ? blend(kneutral(C_GRAY), C_INK, (int)(ring * 16.0f)) : kneutral(C_GRAY));
-            for (st = 1; st <= 2 + (int)(v[1] * 4.0f); st++) {                         /* the shimmer */
-                float f = (float)st / (3.0f + v[1] * 4.0f), sh = 0.5f + 0.5f * fm_sinf(t * 6.0f + (float)(st * 3 + k));
-                disc(cx + (ex - cx) * f, 34.0f + (ey - 34.0f) * f, (1.0f + ring * 1.2f) * kz(1),
-                     blend(blend(kc(1), C_BG, 8), kc(1), (int)((0.3f + 0.7f * fm_maxf(ring, kfoc[1])) * sh * 16.0f)));
-            }
-            if (k == last || kfoc[0] > 0.05f) {                                        /* the mallet, at the last tube */
-                if (k == last) {
-                    float mx = cx + 10.0f - hit * 5.0f, my = 40.0f;
-                    kglow(mx, my, 6.0f, 0);
-                    thick(mx + 2.0f, my, mx + 16.0f, my - 10.0f, 1.6f, kneutral(C_GRAY));
-                    disc(mx, my, (6.0f - v[0] * 3.5f) * kz(0), kc(0));
-                }
-            }
+        bell_ring[k] = want > bell_ring[k] ? want : ease(bell_ring[k], want, 10.0f);
+        ring = bell_ring[k];
+        sw = v[3] * 0.05f * kz(3) * fm_sinf(t * 2.2f + (float)k * 0.7f) + ring * 0.06f * fm_sinf(t * 6.0f + (float)k);
+        cx = px + fm_sinf(sw) * 8.0f;
+        ex = px + fm_sinf(sw) * (len + 8.0f);
+        ey = 34.0f + fm_cosf(sw) * len;
+        aline(px, 26.0f, cx, 34.0f, kc(3), 1.0f);                                    /* the cord */
+        if (kfoc[3] > 0.01f)
+            aline(px + 1.0f, 26.0f, cx + 1.0f, 34.0f, kc(3), kfoc[3]);
+        tube(cx, 34.0f, ex, ey, 7.0f, mixc(kneutral(C_GRAY), C_INK, ring));
+        for (st = 1; st <= (int)sc_ceil(shim); st++) {                              /* the shimmer */
+            float f = (float)st / (shim + 1.0f), sh = 0.5f + 0.5f * fm_sinf(t * 4.0f + (float)(st * 3 + k));
+            float a = (0.3f + 0.7f * fm_maxf(ring, kfoc[1])) * sh * fm_minf(1.0f, shim + 1.0f - (float)st);
+            disc(cx + (ex - cx) * f, 34.0f + (ey - 34.0f) * f, (1.0f + ring * 1.2f) * kz(1), mixc(mixc(kc(1), C_BG, 0.5f), kc(1), a));
         }
+        if (k == last)
+            mhit = hit;
+    }
+    if (last >= 0) {                                     /* the mallet: it travels to the tube it strikes */
+        float tx = 19.0f + (float)last * 18.5f + 10.0f, mx, my = 40.0f;
+        mallet_x = fm_fabsf(tx - mallet_x) > 0.1f ? ease(mallet_x, tx, 28.0f) : tx;
+        mx = mallet_x - mhit * 5.0f;
+        kglow(mx, my, 6.0f, 0);
+        thick(mx + 2.0f, my, mx + 16.0f, my - 10.0f, 1.6f, kneutral(C_GRAY));
+        disc(mx, my, (6.0f - v[0] * 3.5f) * kz(0), kc(0));
     }
     {                                                    /* the damper bar: lower = it rings longer */
-        int32_t y = 106 - (int32_t)((1.0f - v[2]) * 12.0f);
-        if (kfoc[2] > 0.05f)
-            box(8, y - 3, 224, 9, dim(C_KNOB(2), (int)(kfoc[2] * 5.0f)));
-        box(10, y, 220, (int32_t)(3.0f * kz(2)), kc(2));
+        float y = 106.0f - (1.0f - v[2]) * 12.0f;
+        if (kfoc[2] > 0.01f)
+            fbox(8.0f, y - 3.0f, 224.0f, 9.0f, 4.0f, C_KNOB(2), kfoc[2] * 0.3f);
+        fbox(10.0f, y, 220.0f, 3.0f * kz(2), 1.5f, kc(2), 1.0f);
     }
-    (void)lv;
 }
 
 /* SUB: the pressure of a sub, a sphere rising from the floor with each note and swelling with the sound.
@@ -3304,29 +3522,36 @@ static void sc_bell(const float *v, float lv, float t)
 static void sc_sub(const float *v, float lv, float t)
 {
     static float rise, gy = 80.0f;
-    float atk = syn_p01(SP_ATK), rel = syn_p01(SP_REL), drv = syn_p01(SP_E6), gl = syn_p01(SP_GLIDE);
-    float target = ui.keys ? 1.0f : 0.0f, y = 96.0f - note_pos(ui.last_note ? ui.last_note : 36) * 40.0f, r;
+    float atk = svp(SP_ATK), rel = svp(SP_REL), drv = svp(SP_E6), gl = svp(SP_GLIDE);
+    float y = pitch_y(56.0f, 40.0f, 36), r, ga;
     int k, q;
     (void)v;
-    rise += (target - rise) * (ui.keys ? 0.5f / (1.0f + atk * 25.0f) : 0.3f / (1.0f + rel * 25.0f));
-    gy += (y - gy) * (0.3f / (1.0f + gl * 14.0f));
+    rise = ui.keys ? ease(rise, 1.0f, 30.0f / (1.0f + atk * 25.0f)) : ease(rise, 0.0f, 18.0f / (1.0f + rel * 25.0f));
+    gy = ease(gy, y, 18.0f / (1.0f + gl * 14.0f));
     for (k = 0; k < 4; k++) {                            /* the rings, lingering with RELEASE */
         float ph = t * 0.6f + (float)k * 0.25f, f = ph - fm_floorf(ph), rr = 20.0f + f * 70.0f;
-        int a16 = (int)((1.0f - f) * 9.0f * rise);
-        if (a16 > 0)
-            ellipse(120.0f, gy, rr, rr * 0.45f, kcp(SP_REL, C_SYNTH), a16);
+        float a = (1.0f - f) * fm_minf(1.0f, f * 6.0f) * 0.55f * rise;
+        if (a > 0.01f)
+            ellipse(120.0f, gy, rr, rr * 0.45f, kcp(SP_REL, C_SYNTH), a);
     }
-    if (fm_fabsf(gy - y) > 1.0f || kfoc[1] > 0.05f)
-        circle(120.0f, y, 10.0f * kzp(SP_GLIDE), kcp(SP_GLIDE, C_GRAY));      /* GLIDE: where it is going */
-    r = (8.0f + rise * 18.0f) * (1.0f + lv * 0.4f) * (0.6f + 0.4f * (1.0f - fm_expf(-1.0f / (0.05f + atk))));
+    ga = sat(fm_maxf(fm_fabsf(gy - y) / 6.0f, kidx(SP_GLIDE) >= 0 ? kfoc[kidx(SP_GLIDE)] : 0.0f));
+    if (ga > 0.01f)
+        circle(120.0f, y, 10.0f * kzp(SP_GLIDE), sfade(kcp(SP_GLIDE, C_GRAY), ga));    /* GLIDE: where it is going */
+    r = (8.0f + rise * 18.0f) * (1.0f + lv * 0.4f);
     kglowp(120.0f, gy, r + 6.0f, SP_E6);
-    for (q = 0; q < 64; q++) {                           /* DRIVE: the edge squares and heats */
-        float a = (float)q / 64.0f * FM_TWO_PI, ca = fm_cosf(a), sa = fm_sinf(a), sq = 1.0f + drv * 0.35f * (fm_fabsf(ca) + fm_fabsf(sa) - 1.0f);
-        disc(120.0f + ca * r * sq, gy + sa * r * sq * 0.8f, 1.4f * kzp(SP_E6), kcp(SP_E6, C_SYNTH));
+    disc(120.0f, gy, r * 0.8f, mixc(C_BG, C_SYNTH, 0.25f + rise * 0.4f));
+    {
+        float px = 0.0f, py = 0.0f;
+        for (q = 0; q <= 72; q++) {                      /* DRIVE: the edge squares and heats */
+            float a = (float)q / 72.0f * FM_TWO_PI, ca = fm_cosf(a), sa = fm_sinf(a);
+            float sq = 1.0f + drv * 0.35f * (fm_fabsf(ca) + fm_fabsf(sa) - 1.0f), x = 120.0f + ca * r * sq, yy = gy + sa * r * sq * 0.8f;
+            if (q)
+                thick(px, py, x, yy, 2.4f * kzp(SP_E6), kcp(SP_E6, C_SYNTH));
+            px = x;
+            py = yy;
+        }
     }
-    disc(120.0f, gy, r * 0.75f, blend(C_BG, C_SYNTH, (int)(4.0f + rise * 6.0f)));
     cv_rect(10, 104, 220, 1, kneutral(C_LINE));
-    (void)kcp(SP_ATK, C_GRAY);
     if (kidx(SP_ATK) >= 0) {                             /* ATTACK: the rise's slope, by the sphere */
         float x0 = 176.0f, w = 8.0f + atk * 40.0f;
         thick(x0, 104.0f, x0 + w, 72.0f, 2.0f * kzp(SP_ATK), kcp(SP_ATK, C_GRAY));
@@ -3334,39 +3559,46 @@ static void sc_sub(const float *v, float lv, float t)
 }
 
 /* 808 BASS: the woofer it lives in, the cone pumping with the sound. DRIVE glows its surround and frays
- * the edge, DECAY the ring of the cone fading round (as long as the note), GLIDE the pitch's arrow as it
+ * the edge, DECAY the ring round the cone running out (as long as the note), GLIDE the pitch's arrow as it
  * bends, RELEASE the dust cap's afterglow */
 static void sc_808(const float *v, float lv, float t)
 {
+    static float glow;
     const float cx = 120.0f, cy = 64.0f;
-    float drv = syn_p01(SP_E6), dec = syn_p01(SP_DEC), rel = syn_p01(SP_REL), ex = lv * 7.0f, age;
+    float drv = svp(SP_E6), dec = svp(SP_DEC), rel = svp(SP_REL), ex = lv * 7.0f, age = (float)(plat_ms() - ui.note_t);
     int q;
     (void)v;
-    (void)t;
-    age = (float)(plat_ms() - ui.note_t);
     rframe(60, 18, 120, 92, 10, kneutral(C_LINE));
     kglowp(cx, cy, 44.0f, SP_E6);
-    for (q = 0; q < 90; q++) {                           /* the surround: DRIVE */
-        float a = (float)q / 90.0f * FM_TWO_PI, fr = drv * 2.5f * fm_sinf(a * 13.0f + t * 20.0f) * lv;
-        disc(cx + fm_cosf(a) * (40.0f + fr), cy + fm_sinf(a) * (40.0f + fr), 2.0f * kzp(SP_E6), kcp(SP_E6, C_GRAY));
-    }
-    disc(cx, cy, 36.0f + ex * 0.4f, dim(C_INK, 2));
-    disc(cx, cy, 30.0f + ex * 0.6f, dim(C_INK, 3));
-    {                                                    /* DECAY: the arc round the cone, as long as the note sounds */
-        float left = fm_expf(-age / (80.0f + dec * 2000.0f)), a;
-        for (a = 0.0f; a < left; a += 0.01f) {
-            float an = (a - 0.25f) * FM_TWO_PI;
-            disc(cx + fm_cosf(an) * 47.0f, cy + fm_sinf(an) * 47.0f, 1.6f * kzp(SP_DEC), kcp(SP_DEC, C_SYNTH));
+    {
+        float px = 0.0f, py = 0.0f;
+        for (q = 0; q <= 90; q++) {                      /* the surround: DRIVE frays it */
+            float a = (float)q / 90.0f * FM_TWO_PI, fr = drv * 3.0f * fm_sinf(a * 13.0f + t * 3.0f) * (0.3f + lv);
+            float x = cx + fm_cosf(a) * (40.0f + fr), y = cy + fm_sinf(a) * (40.0f + fr);
+            if (q)
+                thick(px, py, x, y, 3.0f * kzp(SP_E6), kcp(SP_E6, C_GRAY));
+            px = x;
+            py = y;
         }
     }
-    {                                                    /* RELEASE: the dust cap's glow, fading after the key */
-        float glow = ui.keys ? 1.0f : fm_expf(-age / (60.0f + rel * 1600.0f));
-        kglowp(cx, cy, 14.0f, SP_REL);
-        disc(cx, cy, 11.0f + ex, blend(dim(C_INK, 4), kcp(SP_REL, C_SYNTH), (int)(glow * 16.0f)));
+    disc(cx, cy, 36.0f + ex * 0.4f, sfade(C_INK, 0.13f));
+    disc(cx, cy, 30.0f + ex * 0.6f, sfade(C_INK, 0.19f));
+    {                                                    /* DECAY: the arc round the cone, as long as the note sounds */
+        float left = fm_expf(-age / (80.0f + dec * 2000.0f)), a, px = cx, py = cy - 47.0f;
+        for (a = 0.01f; a < left; a += 0.01f) {
+            float an = (a - 0.25f) * FM_TWO_PI, x = cx + fm_cosf(an) * 47.0f, y = cy + fm_sinf(an) * 47.0f;
+            thick(px, py, x, y, 2.6f * kzp(SP_DEC), kcp(SP_DEC, C_SYNTH));
+            px = x;
+            py = y;
+        }
     }
+    glow = ui.keys ? ease(glow, 1.0f, 40.0f) : ease(glow, 0.0f, 1000.0f / (60.0f + rel * 1600.0f));
+    kglowp(cx, cy, 14.0f, SP_REL);                       /* RELEASE: the dust cap's glow, fading after the key */
+    disc(cx, cy, 11.0f + ex, mixc(sfade(C_INK, 0.25f), kcp(SP_REL, C_SYNTH), glow));
     if (kidx(SP_GLIDE) >= 0) {                           /* GLIDE: an arrow, the pitch bending */
-        float gl = syn_p01(SP_GLIDE), d = fm_minf(age / (40.0f + gl * 400.0f), 1.0f);
+        float gl = svp(SP_GLIDE), d = fm_minf(age / (40.0f + gl * 400.0f), 1.0f);
         uint16_t c = kcp(SP_GLIDE, C_GRAY);
+        d = 1.0f - (1.0f - d) * (1.0f - d);
         thick(196.0f, 40.0f, 196.0f, 40.0f + 40.0f * d, 2.0f * kzp(SP_GLIDE), c);
         fill_tri(190.0f, 40.0f + 40.0f * d, 202.0f, 40.0f + 40.0f * d, 196.0f, 48.0f + 40.0f * d, c, 16);
     }
@@ -3377,30 +3609,33 @@ static void sc_808(const float *v, float lv, float t)
 static void sc_acid(const float *v, float lv, float t)
 {
     float age = (float)(plat_ms() - ui.note_t), pop = fm_expf(-age / (40.0f + v[3] * 600.0f)) * v[2];
-    float r0 = 14.0f + v[0] * 26.0f + pop * 18.0f + lv * 4.0f;
+    float r0 = 14.0f + v[0] * 26.0f + pop * 18.0f + lv * 4.0f, pa = sat(fm_maxf(kfoc[2], pop * 3.0f));
     const float cx = 120.0f, cy = 64.0f;
+    float px = 0.0f, py = 0.0f;
     int q;
-    if (kfoc[2] > 0.05f || pop > 0.05f)
-        circle(cx, cy, r0 + 6.0f + pop * 8.0f, kc(2));                    /* ENV MOD: the pop's ring */
+    if (pa > 0.01f)
+        circle(cx, cy, r0 + 6.0f + pop * 8.0f, sfade(kc(2), pa));                 /* ENV MOD: the pop's ring */
     kglow(cx, cy, r0, 0);
-    disc(cx, cy, r0, blend(C_BG, kc(0), 7));
-    for (q = 0; q < 96; q++) {
-        float a = (float)q / 96.0f * FM_TWO_PI, wob = 2.0f * fm_sinf(a * 3.0f + t * 4.0f) + 1.5f * fm_sinf(a * 5.0f - t * 3.0f);
-        float sp = v[1] * (6.0f + pop * 8.0f) * fm_maxf(0.0f, fm_sinf(a * 9.0f + t * 2.0f));
-        float rr = r0 + wob;
-        disc(cx + fm_cosf(a) * rr, cy + fm_sinf(a) * rr, 1.6f * kz(0), kc(0));
-        if (sp > 0.5f)                                                    /* RESO: the spikes */
-            cv_line((int32_t)(cx + fm_cosf(a) * rr), (int32_t)(cy + fm_sinf(a) * rr),
-                    (int32_t)(cx + fm_cosf(a) * (rr + sp)), (int32_t)(cy + fm_sinf(a) * (rr + sp)), kc(1));
+    disc(cx, cy, r0, mixc(C_BG, kc(0), 0.42f));
+    for (q = 0; q <= 120; q++) {
+        float a = (float)q / 120.0f * FM_TWO_PI, wob = 2.0f * fm_sinf(a * 3.0f + t * 2.5f) + 1.5f * fm_sinf(a * 5.0f - t * 2.0f);
+        float sp = v[1] * (6.0f + pop * 8.0f) * fm_maxf(0.0f, fm_sinf(a * 9.0f + t * 1.5f));
+        float rr = r0 + wob, x = cx + fm_cosf(a) * rr, y = cy + fm_sinf(a) * rr;
+        if (q)
+            thick(px, py, x, y, 2.4f * kz(0), kc(0));
+        if (sp > 0.3f && (q & 1))                                                 /* RESO: the spikes */
+            aline(x, y, cx + fm_cosf(a) * (rr + sp), cy + fm_sinf(a) * (rr + sp), kc(1), sat(sp / 2.0f));
+        px = x;
+        py = y;
     }
-    {                                                                     /* DECAY: the ripple settling, under it */
+    {                                                                             /* DECAY: the ripple settling, under it */
         int32_t x;
-        float py = 0.0f;
+        float ppy = 0.0f;
         for (x = 40; x < 200; x++) {
-            float y = 104.0f - pop * 6.0f * fm_sinf((float)x * 0.2f - t * 12.0f) * fm_expf(-fm_fabsf((float)x - 120.0f) / (20.0f + v[3] * 60.0f));
+            float y = 104.0f - pop * 6.0f * fm_sinf((float)x * 0.2f - t * 8.0f) * fm_expf(-fm_fabsf((float)x - 120.0f) / (20.0f + v[3] * 60.0f));
             if (x > 40)
-                thick((float)x - 1.0f, py, (float)x, y, 1.2f * kz(3), kc(3));
-            py = y;
+                wcol(x, ppy, y, 1.4f * kz(3), kc(3), 1.0f);
+            ppy = y;
         }
     }
 }
@@ -3410,141 +3645,170 @@ static void sc_acid(const float *v, float lv, float t)
 static void sc_fmb(const float *v, float lv, float t)
 {
     static float gy = 64.0f;
-    float y = 92.0f - note_pos(ui.last_note ? ui.last_note : 36) * 50.0f, orb = 16.0f + v[0] * 28.0f;
+    float y = pitch_y(42.0f, 50.0f, 36), orb = 16.0f + v[0] * 28.0f, ga, tl = 2.0f + v[3] * 8.0f;
     const float cx = 120.0f;
     int m;
-    gy += (y - gy) * (0.3f / (1.0f + v[2] * 14.0f));
-    if (fm_fabsf(gy - y) > 1.0f || kfoc[2] > 0.05f)
-        circle(cx, y, 10.0f * kz(2), kc(2));
-    ellipse(cx, gy, orb, orb * 0.5f, kc(0), 8);
+    gy = ease(gy, y, 18.0f / (1.0f + v[2] * 14.0f));
+    ga = sat(fm_maxf(fm_fabsf(gy - y) / 6.0f, kfoc[2]));
+    if (ga > 0.01f)
+        circle(cx, y, 10.0f * kz(2), sfade(kc(2), ga));
+    ellipse(cx, gy, orb, orb * 0.5f, kc(0), 0.5f);
     for (m = 0; m < 3; m++) {
-        float a = t * (1.2f + (float)m * 0.4f) + (float)m * 2.094f, wob = v[1] * 6.0f * fm_sinf(t * 11.0f + (float)m);
-        int k, tl = 2 + (int)(v[3] * 8.0f);
-        for (k = tl; k >= 1; k--)                        /* RELEASE: the trail */
-            disc(cx + fm_cosf(a - (float)k * 0.1f) * (orb + wob), gy + fm_sinf(a - (float)k * 0.1f) * (orb + wob) * 0.5f,
-                 2.6f - (float)k * 0.2f, blend(kc(3), C_BG, 4 + k));
-        kglow(cx + fm_cosf(a) * (orb + wob), gy + fm_sinf(a) * (orb + wob) * 0.5f, 5.0f, 1);
-        disc(cx + fm_cosf(a) * (orb + wob), gy + fm_sinf(a) * (orb + wob) * 0.5f, 4.0f * kz(0), kc(0));
-        if (v[1] > 0.02f || kfoc[1] > 0.05f)
-            disc(cx + fm_cosf(a) * (orb + wob), gy + fm_sinf(a) * (orb + wob) * 0.5f, 1.6f * kz(1), kc(1));
+        float a = t * (1.2f + (float)m * 0.4f) + (float)m * 2.094f, rr = orb + v[1] * 6.0f * fm_sinf(t * 4.0f + (float)m);
+        float mx = cx + fm_cosf(a) * rr, my = gy + fm_sinf(a) * rr * 0.5f;
+        int k;
+        for (k = (int)sc_ceil(tl); k >= 1; k--) {       /* RELEASE: the trail */
+            float aa = a - (float)k * 0.1f, fa = fm_minf(1.0f, tl + 1.0f - (float)k) * (1.0f - (float)k / (tl + 1.0f)) * 0.7f;
+            disc(cx + fm_cosf(aa) * rr, gy + fm_sinf(aa) * rr * 0.5f, 2.6f - (float)k * 0.15f, sfade(kc(3), fa));
+        }
+        kglow(mx, my, 5.0f, 1);
+        disc(mx, my, 4.0f * kz(0), kc(0));
+        disc(mx, my, 1.6f * kz(1), sfade(kc(1), kvis(1, v[1])));
     }
     disc(cx, gy, 11.0f + lv * 6.0f, C_SYNTH);
 }
 
-/* WARM, AIR (pads): each held note a band at its pitch. WARM: soft clouds, AIR: wind streaks. CUTOFF how
- * bright and large, RESO the bright rims (sparkles in the air), DETUNE more layers drifting apart, DEPTH
- * (the LFO) their breathing */
+/* WARM, AIR (pads): each note a band at its pitch, fading out as it is let go. WARM: soft clouds, AIR:
+ * wind streaks. CUTOFF how bright and large, RESO the bright rims (sparkles in the air), DETUNE more
+ * layers drifting apart (each new one fading in), DEPTH (the LFO) their breathing */
 static void sc_pad(const float *v, float lv, float t, int air)
 {
-    uint8_t h[24];
-    int n = held_notes(h), i, c;
-    if (!n && ui.last_note) {
-        h[0] = ui.last_note;
-        n = 1;
-    }
-    for (i = 0; i < n && i < 6; i++) {
-        float y0 = 98.0f - note_pos(h[i]) * 66.0f, breath = v[3] * 8.0f * kz(3) * fm_sinf(t * 1.3f + (float)i);
-        int layers = 1 + (int)(v[2] * 3.0f);
-        for (c = 0; c < layers; c++) {
-            float off = (float)c * (6.0f + v[2] * 6.0f), drift = t * (6.0f + (float)c * 3.0f);
+    int j, c;
+    float lf = 1.0f + v[2] * 2.99f;
+    show_run(2.0f);
+    for (j = 0; j < NSHOW; j++) {
+        float al = shown[j].a, y0, breath;
+        if (al <= 0.0f)
+            continue;
+        y0 = 98.0f - note_pos(shown[j].n) * 66.0f;
+        breath = v[3] * 8.0f * kz(3) * fm_sinf(t * 1.3f + (float)j);
+        for (c = (int)sc_ceil(lf) - 1; c >= 0; c--) {        /* the drifting layers behind, the note's own in front */
+            float off = (float)c * (6.0f + v[2] * 6.0f), drift = t * (6.0f + (float)c * 3.0f), la = al * fm_minf(1.0f, lf - (float)c);
             uint16_t col = c ? kc(2) : kc(0);
-            if (!air) {                                  /* clouds */
-                int b;
-                for (b = 0; b < 5; b++) {
-                    float x = fm_fmodf_pos((float)b * 52.0f + drift + (float)i * 17.0f, 260.0f) - 10.0f;
-                    float r = (7.0f + v[0] * 12.0f) * (1.0f + lv * 0.3f) * (c ? 0.7f : 1.0f);
-                    disc(x, y0 + off * 0.5f + breath, r, blend(C_BG, col, c ? 5 : 8));
-                    if (v[1] > 0.03f || kfoc[1] > 0.05f)
-                        circle(x, y0 + off * 0.5f + breath, r, blend(C_BG, kc(1), (int)(4.0f + v[1] * 10.0f)));
+            int b;
+            if (!air) {                                  /* clouds, wrapping out of sight */
+                for (b = 0; b < 6; b++) {
+                    float x = fm_fmodf_pos((float)b * 50.0f + drift + (float)j * 17.0f, 300.0f) - 30.0f;
+                    float r = (7.0f + v[0] * 12.0f) * (1.0f + lv * 0.3f) * (c ? 0.7f : 1.0f), yy = y0 + off * 0.5f + breath;
+                    disc(x, yy, r, sfade(col, la * (c ? 0.22f : 0.42f)));
+                    if (!c) {
+                        disc(x - r * 0.25f, yy - r * 0.3f, r * 0.55f, sfade(col, la * 0.3f));   /* its lit top */
+                        circle(x, yy, r, sfade(kc(1), la * kvis(1, v[1]) * (0.25f + v[1] * 0.6f)));
+                    }
                 }
-            } else {                                     /* streaks */
-                int b;
-                for (b = 0; b < 11; b++) {
-                    float x = fm_fmodf_pos((float)b * 26.0f + drift * 4.0f + (float)i * 23.0f, 280.0f) - 20.0f;
+            } else {                                     /* streaks, wrapping out of sight */
+                for (b = 0; b < 12; b++) {
+                    float x = fm_fmodf_pos((float)b * 28.0f + drift * 4.0f + (float)j * 23.0f, 336.0f) - 60.0f;
                     float len = 8.0f + v[0] * 30.0f, yy = y0 + off * 0.4f + breath * fm_sinf(x * 0.03f);
-                    thick(x, yy, x + len, yy - 1.0f, 2.2f * (c ? 1.0f : kz(0)), blend(C_BG, col, c ? 9 : 16));
-                    if ((v[1] > 0.03f || kfoc[1] > 0.05f) && ((b + i) & 1))
-                        disc(x + len + 3.0f, yy - 3.0f, (0.8f + v[1] * 1.6f) * kz(1), kc(1));
+                    {
+                        float hgt = 2.2f * (c ? 1.0f : kz(0));
+                        fbox(x, yy - hgt * 0.5f, len, hgt, hgt * 0.5f, col, la * (c ? 0.55f : 1.0f));
+                    }
+                    if ((b + j) & 1)
+                        disc(x + len + 3.0f, yy - 3.0f, (0.8f + v[1] * 1.6f) * kz(1), sfade(kc(1), la * kvis(1, v[1])));
                 }
             }
         }
-        if (v[3] > 0.03f || kfoc[3] > 0.05f)             /* DEPTH: the breath's marker */
-            disc(228.0f, y0 + breath, 2.0f * kz(3), kc(3));
+        disc(228.0f, y0 + breath, 2.0f * kz(3), sfade(kc(3), al * kvis(3, v[3])));   /* DEPTH: the breath's marker */
     }
 }
 
-/* PLUCK: a string per held or struck note at its pitch, plucked and ringing out. CUTOFF how many bends it
- * has (bright), ENV AMT how far the pick pulls it, DECAY how long it rings (the bar under it shrinking),
- * RESO the body's glow behind */
+/* PLUCK: a string per struck note at its pitch, plucked and ringing out: drawn as the blur of its swing
+ * round a slow shimmer. CUTOFF how many bends it has (bright), ENV AMT how far the pick pulls it, DECAY
+ * how long it rings (the bar under it shrinking), RESO the body's sound hole glowing behind */
 static void sc_pluck(const float *v, float lv, float t)
 {
     int i;
-    float res = v[3];
-    if (res > 0.02f || kfoc[3] > 0.05f) {               /* RESO: the body's sound hole, glowing */
-        float g = res * (0.4f + lv);
-        disc(120.0f, 66.0f, 22.0f + g * 10.0f, blend(C_BG, kc(3), (int)(2.0f + g * 6.0f)));
-        circle(120.0f, 66.0f, (22.0f + g * 10.0f) * kz(3), kc(3));
+    float rv = kvis(3, v[3]), m0 = 1.0f + fm_floorf(v[0] * 3.99f), mf = v[0] * 3.99f - fm_floorf(v[0] * 3.99f);
+    if (rv > 0.01f) {                                    /* RESO: the body's sound hole, glowing */
+        float g = v[3] * (0.4f + lv);
+        disc(120.0f, 66.0f, 22.0f + g * 10.0f, sfade(kc(3), rv * (0.12f + g * 0.35f)));
+        circle(120.0f, 66.0f, (22.0f + g * 10.0f) * kz(3), sfade(kc(3), rv));
     }
     for (i = 0; i < NSTRIKE; i++) {
         uint32_t age = strike_age(i);
-        float tau = 120.0f + v[2] * 1500.0f, ring, y0, m, pull;
+        float tau = 120.0f + v[2] * 1500.0f, ring, y0, pull, ph, py = 0.0f, pe = 0.0f;
         int32_t x;
-        float py = 0.0f;
         if ((float)age > tau * 5.0f)
             continue;
         ring = fm_expf(-(float)age / tau);
         y0 = 100.0f - note_pos(strike[i].n) * 72.0f;
-        m = 1.0f + fm_floorf(v[0] * 4.0f);
         pull = (3.0f + v[1] * 14.0f * kz(1)) * ring;
+        ph = fm_cosf(t * 9.0f + (float)i * 1.3f);
         for (x = 14; x < 226; x++) {
-            float u = (float)(x - 14) / 212.0f, y = y0 - pull * fm_sinf(u * FM_PI * m) * fm_cosf(t * 40.0f + (float)i);
-            if (x > 14)
-                thick((float)x - 1.0f, py, (float)x, y, 1.4f * kz(0), blend(blend(C_BG, kc(0), 6), kc(0), (int)(ring * 16.0f)));
+            float u = (float)(x - 14) / 212.0f;
+            float s = fm_sinf(u * FM_PI * m0) * (1.0f - mf) + fm_sinf(u * FM_PI * (m0 + 1.0f)) * mf, e = pull * s, y = y0 - e * ph;
+            if (x > 14) {
+                if (ring > 0.08f) {                      /* the reach of its swing, both ways */
+                    wcol(x, y0 - pe, y0 - e, 0.6f, kc(0), ring * 0.35f);
+                    wcol(x, y0 + pe, y0 + e, 0.6f, kc(0), ring * 0.35f);
+                }
+                wcol(x, py, y, 1.4f * kz(0), mixc(mixc(C_BG, kc(0), 0.4f), kc(0), ring), 1.0f);
+            }
             py = y;
+            pe = e;
         }
-        if (age < 120u)                                   /* the pick */
-            fill_tri(60.0f, y0 - pull - 6.0f, 68.0f, y0 - pull - 6.0f, 64.0f, y0 - pull + 2.0f, kc(1), 16);
-        box(14, (int32_t)y0 + 4, (int32_t)(212.0f * ring), (int32_t)(2.0f * kz(2)), kc(2));   /* DECAY */
+        if (age < 200u)                                  /* the pick, lifting away */
+            fill_tri(60.0f, y0 - pull - 6.0f - (float)age * 0.03f, 68.0f, y0 - pull - 6.0f - (float)age * 0.03f, 64.0f,
+                     y0 - pull + 2.0f - (float)age * 0.03f, kc(1), (uint32_t)(16.0f * (1.0f - (float)age / 200.0f)));
+        fbox(14.0f, y0 + 4.0f, 212.0f * ring, 2.0f * kz(2), 1.0f, kc(2), sat(ring * 4.0f));   /* DECAY */
     }
 }
 
 /* SOFT LEAD: a comet following the melody (pitch high or low). CUTOFF its core (bigger, brighter), GLIDE
- * how softly it curves to a new note, DEPTH its vibrato wiggle, DRIVE the halo's fire */
+ * how softly it curves to a new note, DEPTH its vibrato, a wiggle along the tail, DRIVE the halo's fire */
+#define NTRAIL 40
 static void sc_slead(const float *v, float lv, float t)
 {
-    static float hy[48], cy = 64.0f;
+    static float hy[NTRAIL], cy = 64.0f, acc, on;
     static uint8_t hw;
-    float target = 98.0f - note_pos(ui.last_note ? ui.last_note : 60) * 70.0f, on = ui.keys ? 1.0f : 0.3f;
+    float target = pitch_y(28.0f, 70.0f, 60), head, dv = kvis(3, v[3]);
     int i;
-    cy += (target - cy) * (0.35f / (1.0f + v[1] * 14.0f));
-    hy[hw % 48u] = cy + v[2] * 5.0f * kz(2) * fm_sinf(t * 6.0f * FM_TWO_PI);
-    hw++;
-    for (i = 1; i < 48; i++) {                           /* the trail: GLIDE's curve, DEPTH's wiggle */
-        float y0 = hy[(hw - (unsigned)i) % 48u], y1 = hy[(hw - (unsigned)i - 1u) % 48u];
-        float x0 = 170.0f - (float)i * 3.2f, x1 = x0 - 3.2f;
-        uint16_t c = kfoc[2] > kfoc[1] ? kc(2) : kc(1);
-        thick(x0, y0, x1, y1, fm_maxf(0.6f, 4.0f * (1.0f - (float)i / 48.0f)) * on, blend(c, C_BG, i / 4));
+    on = ease(on, ui.keys ? 1.0f : 0.35f, ui.keys ? 30.0f : 4.0f);
+    cy = ease(cy, target, 20.0f / (1.0f + v[1] * 14.0f));
+    for (acc += sc_dt; acc >= 0.02f; acc -= 0.02f) {     /* the tail: sampled by the clock, 50 a second */
+        hy[hw % NTRAIL] = cy;
+        hw++;
     }
-    if (v[3] > 0.03f || kfoc[3] > 0.05f) {               /* DRIVE: the halo's fire */
+    head = cy;
+    for (i = 0; i < NTRAIL - 1; i++) {                   /* GLIDE's curve, DEPTH's wiggle along it */
+        float fi = (float)i + acc / 0.02f, x0 = 170.0f - fi * 3.2f, x1 = x0 - 3.2f;
+        float y0 = (i ? hy[(hw - (unsigned)i) % NTRAIL] : head) + v[2] * 5.0f * kz(2) * fm_sinf(fi * 0.7f - t * 6.0f) * sat(fi / 4.0f);
+        float y1 = hy[(hw - (unsigned)i - 1u) % NTRAIL] + v[2] * 5.0f * kz(2) * fm_sinf((fi + 1.0f) * 0.7f - t * 6.0f) * sat((fi + 1.0f) / 4.0f);
+        float f = 1.0f - fi / (float)NTRAIL;
+        uint16_t c = mixc(kc(1), kc(2), sat(kfoc[2] - kfoc[1] + 0.5f));
+        thick(x0, y0, x1, y1, fm_maxf(0.6f, 4.0f * f) * on, sfade(c, f * on * 1.2f));
+    }
+    if (dv > 0.01f) {                                    /* DRIVE: the halo's fire */
         int q;
         for (q = 0; q < 14; q++) {
-            float a = (float)q / 14.0f * FM_TWO_PI + t * 2.0f, rr = 10.0f + v[3] * 8.0f * (0.5f + 0.5f * fm_sinf(t * 17.0f + (float)q * 2.3f));
-            disc(170.0f + fm_cosf(a) * rr, hy[(hw - 1u) % 48u] + fm_sinf(a) * rr, 1.2f * kz(3), kc(3));
+            float a = (float)q / 14.0f * FM_TWO_PI + t * 1.5f, rr = 10.0f + v[3] * 8.0f * (0.5f + 0.5f * fm_sinf(t * 4.0f + (float)q * 2.3f));
+            disc(170.0f + fm_cosf(a) * rr, head + fm_sinf(a) * rr, 1.2f * kz(3), sfade(kc(3), dv));
         }
     }
-    kglow(170.0f, hy[(hw - 1u) % 48u], 8.0f, 0);
-    disc(170.0f, hy[(hw - 1u) % 48u], (3.0f + v[0] * 6.0f + lv * 3.0f) * kz(0) * on, kc(0));
-    disc(170.0f, hy[(hw - 1u) % 48u], 2.0f, C_INK);
+    kglow(170.0f, head, 8.0f, 0);
+    disc(170.0f, head, (3.0f + v[0] * 6.0f + lv * 3.0f) * kz(0) * on, kc(0));
+    disc(170.0f, head, 2.0f, C_INK);
 }
 
 static void syn_scene(int variant)
 {
-    float v[4], lv = syn_level(), t = sc_time();
+    static float vs[4], lvs;
+    float v[4], lv = syn_level(), t;
     int j;
     (void)variant;
+    sc_clock();
+    t = sc_t;
     focus_run();
-    for (j = 0; j < 4; j++)
-        v[j] = syn_kv(j);
+    for (j = 0; j < 4; j++) {                            /* knob values glide, so a turn is a motion, not steps */
+        vs[j] = ease(vs[j], syn_kv(j), 20.0f);
+        v[j] = vs[j];
+    }
+    if (!syn_acid())
+        for (j = 0; j < SP_NUM; j++)
+            sv[j] = ease(sv[j], syn_p01(j), 20.0f);
+    lvs = ease(lvs, lv, lv > lvs ? 40.0f : 7.0f);         /* the level: quick up, slow down */
+    lv = lvs;
     switch (scene_of()) {
     case SC_REESE: sc_reese(v, lv, t); break;
     case SC_RHODES: sc_keys(v, lv, t, KS_TINE); break;

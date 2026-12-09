@@ -502,7 +502,8 @@ static void wav_close(void)
 /* --------------------------------------------------------- the device --- */
 static double audio_due_ms;
 static uint32_t ui_due;
-static double render_ns_total, render_budget_ns_total;
+static double render_ns_total, render_budget_ns_total, ui_ns_total, ui_ns_max;
+static uint32_t ui_frames;
 /* instructions the kernel counted in engine_render (Felucca's tests/regress.c measure: the same
  * on every run, unlike wall time): per sample overall, and the worst block */
 static uint64_t ins_total, ins_frames, ins_block_max;
@@ -635,7 +636,15 @@ static void run_ms(uint32_t ms)
         }
         if (now_ms >= ui_due) {
             ui_due = now_ms + ui_frame_ms();
-            ui_frame();
+            {                                        /* AMEN-1: a frame's drawing cost (X0X_PROFILE prints it) */
+                double f0 = now_ns(), fd;
+                ui_frame();
+                fd = now_ns() - f0;
+                ui_ns_total += fd;
+                ui_frames++;
+                if (fd > ui_ns_max)
+                    ui_ns_max = fd;
+            }
         } else {
             ui_input_only();
         }
@@ -1468,6 +1477,9 @@ int main(int argc, char **argv)
     printf("host: %u ms simulated, %u blits, render %.1f%% of real time (host CPU)%s\n", now_ms, blits,
            render_budget_ns_total > 0 ? 100.0 * render_ns_total / render_budget_ns_total : 0.0,
            fails ? ", EXPECTATIONS FAILED" : "");
+    if (getenv("X0X_PROFILE") && ui_frames)
+        printf("host: ui frame avg %.0f us, max %.0f us (%u frames, host CPU)\n", ui_ns_total / ui_frames / 1000.0,
+               ui_ns_max / 1000.0, ui_frames);
     if (getenv("X0X_PROFILE")) {
         static const char *const N[ENG_PROF_N] = {"909", "808", "303A", "303B", "BREAK", "FX", "MASTER", "SEQ"};
         uint64_t tot = 0;

@@ -82,6 +82,10 @@ sh host/build_host.sh && build/host/x0x_host tests/scenarios/amen_boot.x0x build
 runs one simulator script (`splash FILE.png` saves AMEN-1's start screen; the commands are listed
 at the top of `host/x0x_host.c`).
 
+With `X0X_PROFILE=1` in front, the simulator also prints what drawing a frame costs on the computer
+(`ui frame avg … us, max … us`). Use it to compare screens with each other (a new scene should stay
+within about three times a drum scene); the FM-1's own numbers come from PERF TEST on the device.
+
 ```bash
 . ~/emsdk/emsdk_env.sh && sh web/emu/build.sh && cd build/emu && python3 -m http.server 8077
 ```
