@@ -2,6 +2,12 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.0.1 – unreleased
+
+- **BRIGHTNESS** (GLO): the screen FULL, HIGH, MID or LOW, for playing in the dark or saving
+  battery. To be confirmed on the device that the dimmed screen does not flicker.
+- A speaker on/off setting is not possible yet: the FM-1's speaker amplifier has no known control.
+
 ## 1.0.0 (M5, polish and Ableton) – unreleased
 
 - **PERFORM**, a sixth FX slot: hold the white keys 1–8 for REPEAT 1/4, 1/8, 1/16, 1/32 (go from a

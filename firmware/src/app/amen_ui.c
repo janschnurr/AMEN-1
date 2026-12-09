@@ -1188,11 +1188,11 @@ static void page_knobs(knob_t k[4])
 }
 
 /* ------------------------------------------------------------ settings --- */
-enum { G_CLEAR, G_DCH, G_SCH, G_CLK, G_NOTES, G_LIGHTS, G_VEL, G_OUT, G_USB, G_CORE, G_PERF, G_TEST, G_WARM, G_HOME, G_RESET, G_ABOUT, NG };
+enum { G_CLEAR, G_DCH, G_SCH, G_CLK, G_NOTES, G_LIGHTS, G_VEL, G_OUT, G_USB, G_CORE, G_PERF, G_TEST, G_WARM, G_HOME, G_BRIGHT, G_RESET, G_ABOUT, NG };
 static const char *const GLO_N[NG] = {"CLEAR BEAT", "DRUM MIDI CH", "SYNTH MIDI CH", "CLOCK OUT", "NOTES OUT",
                                       "KEY LIGHTS", "KEY VELOCITY",
                                       "OUTPUT", "USB AUDIO", "2ND CORE", "PERFORMANCE", "PERF TEST",
-                                      "WARM MASTER", "HOME VIEW", "FACTORY RESET", "ABOUT"};
+                                      "WARM MASTER", "HOME VIEW", "BRIGHTNESS", "FACTORY RESET", "ABOUT"};
 static const char *const ONOFF_N[] = {"OFF", "ON"};
 static const char *const LIGHTS_N[] = {"OFF", "ON", "KEYS"};
 static const char *const OUT_N[] = {"NORMAL", "LOUD"};
@@ -1211,6 +1211,7 @@ static int glo_max(int g)
     case G_DCH: case G_SCH: return 16;
     case G_LIGHTS: case G_VEL: return 2;
     case G_HOME: return 4;
+    case G_BRIGHT: return 3;
     default: return 1;
     }
 }
@@ -1229,6 +1230,7 @@ static int glo_get(int g)
     case G_CORE: return proj.set.one_core;
     case G_WARM: return !proj.set.warm_off;
     case G_HOME: return proj.set.home_view;
+    case G_BRIGHT: return proj.set.bright;
     default: return 0;
     }
 }
@@ -1251,6 +1253,11 @@ static void glo_value(int g, char *t)
     case G_USB: put_s(t, USBA_N[v & 1]); break;
     case G_CORE: put_s(t, CORES_N[v & 1]); break;
     case G_WARM: put_s(t, ONOFF_N[v & 1]); break;
+    case G_BRIGHT: {
+        static const char *const B[4] = {"FULL", "HIGH", "MID", "LOW"};
+        put_s(t, B[v & 3]);
+        break;
+    }
     case G_HOME: {
         static const char *const N[5] = {"STAGE", "KIT", "ORBIT", "BAUHAUS", "MACHINE"};
         put_s(t, N[v % 5]);
@@ -1278,6 +1285,7 @@ static void glo_set(int g, int v)
     case G_USB: proj.set.usb_full = (uint8_t)v; engine_usb_full(v); break;
     case G_WARM: proj.set.warm_off = (uint8_t)!v; engine_warm(v); break;
     case G_HOME: proj.set.home_view = (uint8_t)v; break;
+    case G_BRIGHT: proj.set.bright = (uint8_t)v; plat_backlight(v); break;
     case G_CORE:
         proj.set.one_core = (uint8_t)v;
         say("AT THE NEXT POWER-ON", 0);

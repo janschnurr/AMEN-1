@@ -80,6 +80,14 @@ static void led_pos_init(void)
 #define GLOW_DIV 4u
 static uint8_t glow_on = 1;
 void plat_glow(int on) { glow_on = (uint8_t)(on != 0); }
+/* AMEN-1: the backlight (PA2, active low; hal/fm1_lcd_hw.h) on for bl_duty of every 10 TIMER5 ticks
+ * (10 kHz: a 1 kHz pulse); 10 = on throughout, as X0X leaves it */
+static volatile uint8_t bl_duty = 10;
+void plat_backlight(int level)
+{
+    static const uint8_t D[4] = {10, 7, 4, 2};
+    bl_duty = D[level & 3];
+}
 /* PLAY has two LEDs: its red at the button's own position, a green at the keyless matrix position
  * column 8, row PA5 (found on the device). Green, unless recording. */
 static uint8_t play_red;
