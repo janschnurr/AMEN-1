@@ -244,6 +244,8 @@ static void voice_cases(void)
             } else {
                 for (int k = 0; k <= p->max; ++k) {
                     const set_t s = { 0, v, i, k };
+                    if (!strcmp(p->name, "Dist") && k == 7)
+                        continue;                 /* AMEN-1's SP12: 9W9 has no such type to compare with */
                     snprintf(lab, sizeof lab, "%s %s=%s", vname[v], p->name, p->names[k]);
                     run_case(lab, &v, 1, 127, &s, 1, 0, NLEN);
                 }

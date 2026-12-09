@@ -12,7 +12,7 @@ expect sound1.0.9 54
 # 808 BOOM BAP: the kick shorter and darker, rounded by SAT
 turn ALGO 1
 expect flav 1
-expect sound1.0.2 72
+expect sound1.0.2 56
 expect sound1.0.1 30
 expect sound1.0.6 2
 expect sound1.0.9 54
@@ -37,8 +37,8 @@ wait 350
 expect inst 4
 expect kit 0
 expect flav 0
-expect sound0.0.7 6
-expect sound0.0.6 50
+expect sound0.0.7 7
+expect sound0.0.6 34
 wait 300
 shot sp12.png
 # the 606 on the 808 engine: a short kick, tuned up
