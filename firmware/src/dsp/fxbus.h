@@ -133,12 +133,19 @@ struct fxbus {
     int32_t rv_type;                  /* AMEN-1: FX_RV_ROOM, HALL, SPRING */
     uint8_t warm;                     /* AMEN-1: the warm master (amen_fx.h), on unless GLO switches it off */
     amen_fx_t afx;                    /* AMEN-1: TAPE, WOBBLE, HALL's pre-delay, SPRING, WARM */
+    int32_t lend, lend_clr;           /* AMEN-1: the delay's line lent to PERFORM: 0 no, 1 fading out, 2 lent,
+                                       * 3 handed back (cleared from lend_clr, a little a block) */
+    uint8_t throw_on;                 /* AMEN-1: PERFORM's ECHO held */
+    float throw_send, throw_g;        /* its send (quick), and the feedback and level it holds (slow) */
 };
 typedef struct fxbus fxbus_t;
 
 void fxbus_init(fxbus_t *f, int16_t *dly_buf, int dly_len);
 void fxbus_set_bpm(fxbus_t *f, float bpm);
 void fxbus_set_warm(fxbus_t *f, int on);   /* AMEN-1: the warm master */
+void fxbus_lend(fxbus_t *f, int on);  /* AMEN-1: ask for the delay's line (lent when f->lend reaches 2) or give it back */
+#include "amen_perf.h"
+void perf_process(amen_perf_t *p, fxbus_t *f, float *l, float *r, int n, float bpm);   /* AMEN-1: after fxbus */
 void fxbus_process(fxbus_t *f, const float *dry, const float *rev, const float *dly, float *out, int n);
 /* X0X stereo: dry in L / R, the sends mono; with everything centred and no reverb, out_l and out_r
  * are fxbus_process's out exactly */

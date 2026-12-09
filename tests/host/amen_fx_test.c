@@ -177,6 +177,127 @@ int main(void)
         check(fabs(10.0 * log10(out / in)) < 0.5, "WARM keeps a quiet signal's level");
     }
 
+    /* PERFORM (amen_perf.c) after the fxbus, as the engine runs it */
+    {
+        static amen_perf_t P;
+        static float z[N], ol[N], orr[N], ref[N * 80];
+        float bpm = 120.0f, pk;
+        int32_t L = (int32_t)(60.0f / bpm * 0.25f * 44100.0f), cnt = 0, bad = 0, b, i;
+        fxbus_init(&F, DL, 88200);
+        perf_init(&P);
+        fxbus_set(&F, FX_DL_LEVEL, 100);
+        /* REPEAT 1/16: after the catch, the output repeats every L frames */
+        perf_key(&P, PF_REP16, 1);
+        for (b = 0; b < 80; ++b) {
+            for (i = 0; i < N; ++i)
+                ol[i] = orr[i] = sinf((float)(b * N + i) * 0.0123f) * 0.4f + sinf((float)(b * N + i) * 0.231f) * 0.2f;
+            fxbus_process_st(&F, ol, orr, z, z, ol, orr, N);
+            perf_process(&P, &F, ol, orr, N, bpm);
+            for (i = 0; i < N; ++i)
+                ref[b * N + i] = ol[i];
+        }
+        check(F.lend == 2 && P.buf_fx == PF_REP16, "REPEAT: the delay's line lent");
+        for (i = N * 30; i + L < N * 80; ++i, ++cnt)          /* well past the catch: periodic (but at the seams) */
+            if (fabsf(ref[i] - ref[i + L]) > 2e-3f)
+                bad++;
+        printf("  info REPEAT 1/16: %d of %d frames off the loop\n", bad, cnt);
+        check(bad < cnt / 20, "REPEAT loops at a 16th");
+        {
+            float jmax = 0.0f;
+            for (i = 1; i < N * 80; ++i)
+                jmax = fmaxf(jmax, fabsf(ref[i] - ref[i - 1]));
+            printf("  info REPEAT: the largest step between samples %.3f (the input's own: about 0.05)\n", jmax);
+            check(jmax < 0.09f, "REPEAT: no click going in or at the seams");
+        }
+        perf_key(&P, PF_REP16, 0);
+        {
+            float prev = ref[N * 80 - 1], jmax = 0.0f;
+            for (b = 80; b < 160; ++b) {
+                for (i = 0; i < N; ++i)
+                    ol[i] = orr[i] = sinf((float)(b * N + i) * 0.0123f) * 0.4f + sinf((float)(b * N + i) * 0.231f) * 0.2f;
+                fxbus_process_st(&F, ol, orr, z, z, ol, orr, N);
+                perf_process(&P, &F, ol, orr, N, bpm);
+                for (i = 0; i < N; ++i) {
+                    jmax = fmaxf(jmax, fabsf(ol[i] - prev));
+                    prev = ol[i];
+                }
+            }
+            printf("  info REPEAT let go: the largest step %.3f\n", jmax);
+            check(jmax < 0.09f, "REPEAT let go: no click");
+        }
+        {
+            int clean = 1;
+            for (i = 0; i < 88200; ++i)
+                clean &= DL[i] == 0;
+            check(P.phase == 0 && F.lend == 0 && clean, "let go: the line handed back, cleared");
+        }
+        /* TAPE STOP: silent within a beat and a bit, then back to the live mix on release */
+        perf_key(&P, PF_STOP, 1);
+        pk = 0.0f;
+        for (b = 0; b < 140; ++b) {
+            for (i = 0; i < N; ++i)
+                ol[i] = orr[i] = sinf((float)(b * N + i) * 0.05f) * 0.5f;
+            fxbus_process_st(&F, ol, orr, z, z, ol, orr, N);
+            perf_process(&P, &F, ol, orr, N, bpm);
+            if (b > 120)
+                for (i = 0; i < N; ++i)
+                    pk = fmaxf(pk, fabsf(ol[i]));
+        }
+        check(pk < 1e-3f, "TAPE STOP: stopped");
+        perf_key(&P, PF_STOP, 0);
+        for (b = 0; b < 4; ++b) {
+            for (i = 0; i < N; ++i)
+                ol[i] = orr[i] = 0.3f;
+            fxbus_process_st(&F, ol, orr, z, z, ol, orr, N);
+            perf_process(&P, &F, ol, orr, N, bpm);
+        }
+        check(fabsf(ol[N - 1] - 0.3f * F.volume) < 0.05f, "TAPE STOP let go: the live mix again");
+        /* FILTER DOWN: a bright tone loses most of its level over the bar; bounded */
+        for (b = 0; b < 100; ++b) {
+            fxbus_process_st(&F, z, z, z, z, ol, orr, N);
+            perf_process(&P, &F, ol, orr, N, bpm);
+        }
+        perf_key(&P, PF_FDOWN, 1);
+        pk = 0.0f;
+        for (b = 0; b < 400; ++b) {
+            for (i = 0; i < N; ++i)
+                ol[i] = orr[i] = sinf((float)(b * N + i) * 0.6f) * 0.5f;
+            perf_process(&P, &F, ol, orr, N, bpm);
+            if (b > 360)
+                for (i = 0; i < N; ++i)
+                    pk = fmaxf(pk, fabsf(ol[i]));
+        }
+        printf("  info FILTER DOWN at the bar's end: a 4.2 kHz tone at %.3f\n", pk);
+        check(pk < 0.05f, "FILTER DOWN closes");
+        perf_key(&P, PF_FDOWN, 0);
+        for (b = 0; b < 20; ++b)
+            perf_process(&P, &F, ol, orr, N, bpm);
+        check(P.fmode == 0, "FILTER let go: open again, off");
+        /* ECHO: a burst thrown rings on after the key */
+        fxbus_init(&F, DL, 88200);
+        perf_init(&P);
+        fxbus_set(&F, FX_DL_LEVEL, 0);
+        perf_key(&P, PF_ECHO, 1);
+        for (b = 0; b < 10; ++b) {
+            for (i = 0; i < N; ++i)
+                ol[i] = orr[i] = b < 2 ? sinf((float)i * 0.3f) * 0.5f : 0.0f;
+            fxbus_process_st(&F, ol, orr, z, z, ol, orr, N);
+            perf_process(&P, &F, ol, orr, N, bpm);
+        }
+        perf_key(&P, PF_ECHO, 0);
+        pk = 0.0f;
+        for (b = 0; b < 200; ++b) {
+            fxbus_process_st(&F, z, z, z, z, ol, orr, N);
+            perf_process(&P, &F, ol, orr, N, bpm);
+            if (b > 40 && b < 130)
+                for (i = 0; i < N; ++i)
+                    pk = fmaxf(pk, fabsf(ol[i]));
+
+        }
+        printf("  info ECHO: the tail 0.23..0.75 s after, peak %.3f\n", pk);
+        check(pk > 0.02f, "ECHO rings on (even at LEVEL 0)");
+    }
+
     printf(fails ? "FAIL: %d\n" : "all ok\n", fails);
     return fails != 0;
 }

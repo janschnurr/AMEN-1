@@ -181,6 +181,9 @@ void fxbus_init(fxbus_t *f, int16_t *dly_buf, int dly_len)
     f->rv_level = 0.8f;
     d9_biquad_set(&f->rv_hp, D9_HP, 150.0f, 0.7071f);
     fx_room_reset(f);
+    f->lend = f->lend_clr = 0;
+    f->throw_on = 0;
+    f->throw_send = f->throw_g = 0.0f;
     afx_init(&f->afx);
     f->warm = 0;                          /* AMEN-1: off here (the port as 9W9's); the engine sets it from GLO */
 
@@ -673,7 +676,7 @@ static inline float dl_tap(const int16_t *buf, int32_t len, float flen, int32_t 
  * the right at twice it, the loop fed from the right: echoes alternate L R L R, one time apart, as far
  * apart as the width puts them (fx_dl_width). The line holds both, so PING needs twice the time
  * to fit (a 2 s line: 1 s); past that it plays centred. */
-static void fx_delay(fxbus_t *f, const float *in, float *out, float *out_r, int n)
+static void fx_delay_run(fxbus_t *f, const float *in, float *out, float *out_r, int n)
 {
     const float target = f->dl_time_ms * 0.001f * D9_SR;
     const int32_t len = f->dlen;
@@ -803,6 +806,74 @@ static void fx_delay(fxbus_t *f, const float *in, float *out, float *out_r, int 
     f->dl_quiet = quiet;
 }
 
+/* AMEN-1: the delay, or while PERFORM borrows its line, its fade-out, nothing, and its clearing */
+void fxbus_lend(fxbus_t *f, int on)
+{
+    if (on && f->lend == 0)
+        f->lend = 1;
+    else if (!on && f->lend) {
+        f->lend = 3;
+        f->lend_clr = 0;
+    }
+}
+static void fx_delay(fxbus_t *f, const float *in, float *out, float *out_r, int n)
+{
+    if (f->lend == 0) {
+        fx_delay_run(f, in, out, out_r, n);
+        return;
+    }
+    if (f->lend == 1) {                               /* its last block, faded out: then it is lent */
+        float *tl = f->afx.tmp[0], *tr = f->afx.tmp[2];
+        if (n > 256)
+            n = 256;
+        for (int i = 0; i < n; ++i)
+            tl[i] = tr[i] = 0.0f;
+        fx_delay_run(f, in, tl, out_r ? tr : 0, n);
+        for (int i = 0; i < n; ++i) {
+            const float g = 1.0f - (float)(i + 1) / (float)n;
+            out[i] += tl[i] * g;
+            if (out_r)
+                out_r[i] += tr[i] * g;
+        }
+        f->lend = 2;
+        return;
+    }
+    if (f->lend == 3) {                               /* handed back: cleared, 4 KB a block, then idle */
+        int32_t c = f->dlen - f->lend_clr;
+        if (c > 2048)
+            c = 2048;
+        for (int32_t i = 0; i < c; ++i)
+            f->dbuf[f->lend_clr + i] = 0;
+        f->lend_clr += c;
+        if (f->lend_clr >= f->dlen) {
+            f->lend = 0;
+            f->dl_quiet = f->dlen;
+            f->lp = 0.0f;
+            f->tape_hp = 0.0f;
+        }
+    }
+}
+/* AMEN-1: PERFORM's ECHO: the dry mix into the delay while held; feedback and level held up, slowly let go */
+static const float *fx_throw(fxbus_t *f, const float *dly, const float *dry_l, const float *dry_r, int n)
+{
+    float *t = f->afx.tmp[1], s = f->throw_send, g = f->throw_g;
+    const float st = f->throw_on ? 1.0f : 0.0f;
+    if (!f->throw_on && s < 1e-4f && g < 1e-3f) {
+        f->throw_send = f->throw_g = 0.0f;
+        return dly;
+    }
+    if (n > 256)
+        n = 256;
+    for (int i = 0; i < n; ++i) {
+        s += (st - s) * 0.003f;                                   /* ~8 ms */
+        g += (st - g) * (f->throw_on ? 0.003f : 0.00002f);       /* let go: ~1.1 s */
+        t[i] = dly[i] + s * 0.5f * (dry_l[i] + (dry_r ? dry_r[i] : dry_l[i]));
+    }
+    f->throw_send = fm_flush(s);
+    f->throw_g = g;
+    return t;
+}
+
 /* ===================================================================== */
 /* Master: distortion, glue (master_glue), volume                         */
 /* ===================================================================== */
@@ -826,7 +897,17 @@ void fxbus_process(fxbus_t *f, const float *dry, const float *rev, const float *
         fx_room(f, room_in, out, discard, n);
         afx_spring(&f->afx, f->rv_type == FX_RV_SPRING ? rev : zero, out, discard, n);
     }
-    fx_delay(f, dly, out, 0, n);
+    {   /* AMEN-1: PERFORM's ECHO throw (nothing while it is off) */
+        const float *dl_in = fx_throw(f, dly, dry, 0, n);
+        const float fb0 = f->dl_fdbk, lv0 = f->dl_level;
+        if (f->throw_g > 0.0f) {
+            f->dl_fdbk = fm_maxf(fb0, 0.72f * f->throw_g);
+            f->dl_level = fm_maxf(lv0, f->throw_g);
+        }
+        fx_delay(f, dl_in, out, 0, n);
+        f->dl_fdbk = fb0;
+        f->dl_level = lv0;
+    }
 
     if (f->dist_mode == FX_DIST_TAPE)
         afx_tape(&f->afx, out, discard, n, f->drive);
@@ -888,7 +969,17 @@ void fxbus_process_st(fxbus_t *f, const float *dry_l, const float *dry_r, const 
         fx_room(f, room_in, out_l, out_r, n);
         afx_spring(&f->afx, f->rv_type == FX_RV_SPRING ? rev : zero, out_l, out_r, n);
     }
-    fx_delay(f, dly, out_l, out_r, n);
+    {   /* AMEN-1: PERFORM's ECHO throw (nothing while it is off) */
+        const float *dl_in = fx_throw(f, dly, dry_l, dry_r, n);
+        const float fb0 = f->dl_fdbk, lv0 = f->dl_level;
+        if (f->throw_g > 0.0f) {
+            f->dl_fdbk = fm_maxf(fb0, 0.72f * f->throw_g);
+            f->dl_level = fm_maxf(lv0, f->throw_g);
+        }
+        fx_delay(f, dl_in, out_l, out_r, n);
+        f->dl_fdbk = fb0;
+        f->dl_level = lv0;
+    }
     if (f->dist_mode == FX_DIST_TAPE)                     /* AMEN-1 */
         afx_tape(&f->afx, out_l, out_r, n, f->drive);
     else if (f->dist_mode >= 1) {
@@ -935,3 +1026,4 @@ void fxbus_process_st(fxbus_t *f, const float *dry_l, const float *dry_r, const 
 
 /* the AMEN-1 additions, built with this unit */
 #include "amen_fx.c"
+#include "amen_perf.c"

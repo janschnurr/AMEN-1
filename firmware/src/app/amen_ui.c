@@ -36,8 +36,9 @@ static const char *const MODE_N[2] = {"DRUM", "SYNTH"};
 enum { P_HOME, P_EDIT, P_SEQ, P_MUTE, P_ENV, P_LFO, P_ARP, P_SCALE, P_FX, P_GLO, P_PERF, NPAGES };
 static const char *const PAGE_N[NPAGES] = {"HOME", "EDIT", "SEQ", "MUTE", "ENVELOPE", "LFO", "ARP", "KEY + SCALE",
                                            "FX", "SETTINGS", "PERFORMANCE"};
-enum { FX_FILTER, FX_COLOR, FX_DELAY, FX_SPACE, FX_PUMP, NFXSLOTS };
-static const char *const FXSLOT_N[NFXSLOTS] = {"FILTER", "COLOR", "DELAY", "SPACE", "PUMP"};
+enum { FX_FILTER, FX_COLOR, FX_DELAY, FX_SPACE, FX_PUMP, FX_PERFORM, NFXSLOTS };
+static const char *const FXSLOT_N[NFXSLOTS] = {"FILTER", "COLOR", "DELAY", "SPACE", "PUMP", "PERFORM"};
+static uint8_t perf_keys;                             /* FX > PERFORM: the pads held (bit: PF_*) */
 
 /* instruments and their flavors (SPEC.md 6, 7): the drums' in amen_kits.h; the synth's come in M3 */
 #include "amen_kits.h"
@@ -1173,6 +1174,7 @@ static void page_knobs(knob_t k[4])
             k[2] = KN(K_PARAM, T_FX, 0, FX_RV_TONE, 0, "TONE");
             k[3] = KN(K_PARAM, T_FX, 0, FX_RV_LEVEL, 0, "MIX");
             break;
+        case FX_PERFORM: break;                       /* the white keys play it: no knobs */
         default:
             k[0] = KN(K_PARAM, T_MST, 0, MST_PUMP, 0, "AMOUNT");
             k[1] = KN(K_PARAM, T_MST, 0, MST_RELEASE, 0, "RELEASE");
@@ -1186,11 +1188,11 @@ static void page_knobs(knob_t k[4])
 }
 
 /* ------------------------------------------------------------ settings --- */
-enum { G_CLEAR, G_DCH, G_SCH, G_CLK, G_NOTES, G_LIGHTS, G_VEL, G_OUT, G_USB, G_CORE, G_PERF, G_TEST, G_WARM, G_RESET, G_ABOUT, NG };
+enum { G_CLEAR, G_DCH, G_SCH, G_CLK, G_NOTES, G_LIGHTS, G_VEL, G_OUT, G_USB, G_CORE, G_PERF, G_TEST, G_WARM, G_HOME, G_RESET, G_ABOUT, NG };
 static const char *const GLO_N[NG] = {"CLEAR BEAT", "DRUM MIDI CH", "SYNTH MIDI CH", "CLOCK OUT", "NOTES OUT",
                                       "KEY LIGHTS", "KEY VELOCITY",
                                       "OUTPUT", "USB AUDIO", "2ND CORE", "PERFORMANCE", "PERF TEST",
-                                      "WARM MASTER", "FACTORY RESET", "ABOUT"};
+                                      "WARM MASTER", "HOME VIEW", "FACTORY RESET", "ABOUT"};
 static const char *const ONOFF_N[] = {"OFF", "ON"};
 static const char *const LIGHTS_N[] = {"OFF", "ON", "KEYS"};
 static const char *const OUT_N[] = {"NORMAL", "LOUD"};
@@ -1208,6 +1210,7 @@ static int glo_max(int g)
     switch (g) {
     case G_DCH: case G_SCH: return 16;
     case G_LIGHTS: case G_VEL: return 2;
+    case G_HOME: return 4;
     default: return 1;
     }
 }
@@ -1225,6 +1228,7 @@ static int glo_get(int g)
     case G_USB: return proj.set.usb_full;
     case G_CORE: return proj.set.one_core;
     case G_WARM: return !proj.set.warm_off;
+    case G_HOME: return proj.set.home_view;
     default: return 0;
     }
 }
@@ -1247,6 +1251,11 @@ static void glo_value(int g, char *t)
     case G_USB: put_s(t, USBA_N[v & 1]); break;
     case G_CORE: put_s(t, CORES_N[v & 1]); break;
     case G_WARM: put_s(t, ONOFF_N[v & 1]); break;
+    case G_HOME: {
+        static const char *const N[5] = {"STAGE", "KIT", "ORBIT", "BAUHAUS", "MACHINE"};
+        put_s(t, N[v % 5]);
+        break;
+    }
     case G_ABOUT: put_s(t, X0X_VERSION); break;
     default: put_s(t, ""); break;
     }
@@ -1268,6 +1277,7 @@ static void glo_set(int g, int v)
     case G_OUT: proj.set.out_loud = (uint8_t)v; engine_out_loud(v); break;
     case G_USB: proj.set.usb_full = (uint8_t)v; engine_usb_full(v); break;
     case G_WARM: proj.set.warm_off = (uint8_t)!v; engine_warm(v); break;
+    case G_HOME: proj.set.home_view = (uint8_t)v; break;
     case G_CORE:
         proj.set.one_core = (uint8_t)v;
         say("AT THE NEXT POWER-ON", 0);
@@ -1848,6 +1858,16 @@ static void key_event(int k, int down)
     int w = KEY_WHITE[k], bl = KEY_BLACK[k];
     if (perf_testing())
         return;
+    if (w >= 0 && w < PF_N && !down && (perf_keys >> w & 1u)) {   /* PERFORM: let go (on any page) */
+        perf_keys &= (uint8_t)~(1u << w);
+        engine_perf(w, 0);
+        return;
+    }
+    if (w >= 0 && w < PF_N && down && ui.page == P_FX && ui.fx == FX_PERFORM) {   /* the white keys 1..8 */
+        perf_keys |= (uint8_t)(1u << w);
+        engine_perf(w, 1);
+        return;
+    }
     if (ui.mode == M_SYNTH) {
         synth_key(k, down);
         return;
@@ -2317,9 +2337,10 @@ static void stage_sp12(void)
 }
 
 /* ---------------------------------------------- design variants (under review) --- */
-/* dev_home: 0 the M2 stages, 1 KIT, 2 ORBIT, 3 BAUHAUS; dev_mix: 0 the grid, 1 LED meters, 2 dot
+/* HOME's view (GLO HOME VIEW, proj.set.home_view): 0 the M2 stages, 1 KIT, 2 ORBIT, 3 BAUHAUS, 4 MACHINE
+ * (the user wanted the choice in the settings, 2026-12-09); dev_mix: 0 the grid, 1 LED meters, 2 dot
  * matrix (on MUTE). The simulator's "variant H M" sets them; the one the user picks stays */
-static uint8_t dev_home, dev_mix = 1, dev_syn = 1;     /* MIX: the LED meters (the user's pick, 2026-12-09); dev_syn: SYNTH play, 1 the sounds' scenes (the user's pick, 2026-12-09), 0 the scope */
+static uint8_t dev_mix = 1, dev_syn = 1;     /* MIX: the LED meters (the user's pick, 2026-12-09); dev_syn: SYNTH play, 1 the sounds' scenes (the user's pick, 2026-12-09), 0 the scope */
 #define PORT_H 86                              /* a portrait's band: y 0..85 */
 
 typedef struct { float cx, h, ring, lv, tune, dec, tone; uint32_t age; int mu; } vstate_t;
@@ -2781,8 +2802,8 @@ static void draw_drum_home(void)
 {
     int sel = ui.voice;
     char t[24];
-    if (dev_home) {                                    /* a portrait: the instrument itself */
-        switch (dev_home) {
+    if (proj.set.home_view) {                          /* a portrait: the instrument itself */
+        switch (proj.set.home_view) {
         case 1: port_kit(); break;
         case 2: port_orbit(); break;
         case 4: port_machine(); break;
@@ -4310,6 +4331,92 @@ static void fx_pump(float t)
         text_c(120, 112, &FONT_XS, "PLAY: THE KICK PUMPS THE MIX", kneutral(C_GRAY));
 }
 
+/* PERFORM: the effects held on the white keys 1..8 (dsp/amen_perf.h). Above, the mix's wave as the
+ * effect plays it: REPEAT tiles it (as many times as the repeat is short), the playhead on the tile
+ * playing; FILTER DOWN smooths it, FILTER UP strips its lows; ECHO trails ghosts of it; TAPE STOP
+ * stretches it and slows two reels to a halt. Below, the eight pads, lit while held. */
+static const char *const PF_NAME[PF_N] = {"1/4", "1/8", "1/16", "1/32", "LOW", "HIGH", "ECHO", "STOP"};
+static const char *const PF_KEY[PF_N] = {"1", "2", "3", "4", "5", "6", "7", "8"};
+static const char *const PF_SUB[PF_N] = {"REPEAT", "REPEAT", "REPEAT", "REPEAT", "FILTER", "FILTER", "THROW", "TAPE"};
+static float pf_lit[PF_N];
+static void fx_perform(float t)
+{
+    int which = -1, i, j;
+    float pr = engine_perf_vis(&which), px = 0.0f, py = 0.0f;
+    static float act, reel, rate = 1.0f, a = 0.0f, b = 0.0f;
+    static int last = -1;
+    if (which >= 0)
+        last = which;
+    act = ease(act, which >= 0 ? 1.0f : 0.0f, 14.0f);
+    rate = ease(rate, last == PF_STOP && which == PF_STOP ? 1.0f - pr : 1.0f, 30.0f);
+    a = b = 0.0f;
+    {                                                 /* the wave */
+        int tiles = last >= PF_REP4 && last <= PF_REP32 ? 1 << (last - PF_REP4 + 1) : 1;
+        float k = last == PF_FDOWN ? fm_clampf(1.0f - pr * act * 0.97f, 0.03f, 1.0f) : 1.0f;
+        for (i = 0; i < 228; i++) {
+            float u = (float)i, s, y;
+            int si;
+            if (tiles > 1 && act > 0.01f) {           /* REPEAT: the same stretch, tiled */
+                float tw2 = 228.0f / (float)tiles;
+                u = fm_fmodf_pos(u, tw2) * (float)tiles * act + u * (1.0f - act);
+            }
+            if (last == PF_STOP)                      /* TAPE STOP: stretched, slower and slower */
+                u = 228.0f - (228.0f - u) * (0.15f + 0.85f * rate);
+            si = clampi((int)u, 0, 227);
+            s = fx_wave(si, 228) * 1.5f;
+            a += (s - a) * k;                         /* FILTER DOWN */
+            b += (s - b) * 0.08f;
+            if (last == PF_FDOWN)
+                s = s + (a - s) * act;
+            else if (last == PF_FUP)
+                s = s + ((s - b) * (1.0f + pr * 2.0f) - s) * act * pr;
+            if (last == PF_STOP)
+                s *= 0.2f + 0.8f * fm_minf(rate * 4.0f, 1.0f);
+            y = 42.0f - fm_clampf(s, -1.2f, 1.2f) * 15.0f;
+            if (i) {
+                uint16_t c = mixc(kneutral(C_GRAY), mode_col(), act);
+                if (tiles > 1 && act > 0.01f) {       /* the tile playing, lit */
+                    int tile = (int)((float)i * (float)tiles / 228.0f), now = (int)(pr * (float)tiles) % tiles;
+                    (void)now;
+                    c = tile == (int)(pr * (float)tiles) ? mixc(c, C_INK, act * 0.6f) : c;
+                }
+                wcol(6 + i, py, y, 1.6f, c, 1.0f);
+                if (last == PF_ECHO && act > 0.01f)   /* ECHO: ghosts trailing right */
+                    for (j = 1; j <= 3; j++)
+                        if (6 + i + j * 14 < 234)
+                            wcol(6 + i + j * 14, py, y, 1.0f, mode_col(), act * pr * (0.45f - 0.12f * (float)j));
+            }
+            px = (float)i;
+            py = y;
+        }
+        (void)px;
+        if (tiles > 1 && act > 0.01f)                 /* REPEAT: the seams */
+            for (j = 1; j < tiles; j++)
+                aline(6.0f + (float)j * 228.0f / (float)tiles, 24.0f, 6.0f + (float)j * 228.0f / (float)tiles, 60.0f, C_LINE, act);
+        if ((last == PF_FDOWN || last == PF_FUP) && act > 0.01f) {   /* the cutoff, travelling */
+            float x = last == PF_FDOWN ? 228.0f - pr * 210.0f : 12.0f + pr * 200.0f;
+            aline(x, 24.0f, x, 60.0f, mode_col(), act);
+            disc(x, 24.0f, 3.0f, mode_col());
+        }
+        if (last == PF_STOP && act > 0.01f) {         /* the reels, slowing */
+            reel += sc_dt * 6.0f * rate;
+            fx_reel(22.0f, 42.0f, 9.0f, reel, sfade(mode_col(), act));
+            fx_reel(218.0f, 42.0f, 9.0f, reel, sfade(mode_col(), act));
+        }
+    }
+    for (i = 0; i < PF_N; i++) {                      /* the pads: as the white keys 1..8 */
+        int r = i / 4, c = i % 4;
+        float x = 6.0f + (float)c * 57.5f, y = 66.0f + (float)r * 36.0f, on;
+        pf_lit[i] = ease(pf_lit[i], (perf_keys >> i & 1u) ? 1.0f : 0.0f, 24.0f);
+        on = pf_lit[i];
+        fbox(x, y - on * 1.5f, 54.0f, 32.0f, 5.0f, mixc(C_LINE, mode_col(), on), 1.0f);   /* (pressed: lifts a little) */
+        text_c((int32_t)(x + 27.0f), vc(&FONT_T, (int32_t)(y - on * 1.5f) + 2, 16), &FONT_T, PF_NAME[i], mixc(C_INK, C_ONFILL, on));
+        text_c((int32_t)(x + 27.0f), (int32_t)(y - on * 1.5f) + 19, &FONT_XS, PF_SUB[i], mixc(C_GRAY, C_ONFILL, on));
+        text_c((int32_t)(x + 6.0f), (int32_t)(y - on * 1.5f) + 3, &FONT_XS, PF_KEY[i], mixc(C_DIM, C_ONFILL, on));
+    }
+    (void)t;
+}
+
 static void draw_fx(void)
 {
     static float tabx;
@@ -4318,17 +4425,19 @@ static void draw_fx(void)
     focus_run();
     fx_level_run();
     fx_knobs_run();
-    tabx = ease(tabx, (float)(ui.fx * 48), 18.0f);
-    fbox(tabx + 2.0f, 2.0f, 44.0f, 15.0f, 4.0f, mode_col(), 1.0f);   /* the tab, sliding */
+    tabx = ease(tabx, (float)(ui.fx * 40), 18.0f);
+    fbox(tabx + 1.0f, 2.0f, 38.0f, 15.0f, 4.0f, mode_col(), 1.0f);   /* the tab, sliding */
     for (i = 0; i < NFXSLOTS; i++) {
-        float near = sat(1.0f - fm_fabsf(tabx - (float)(i * 48)) / 48.0f);
-        text_c(i * 48 + 24, vc(&FONT_T, 2, 15), &FONT_T, FXSLOT_N[i], mixc(C_GRAY, C_ONFILL, near));
+        static const char *const S[NFXSLOTS] = {"FILTR", "COLOR", "DELAY", "SPACE", "PUMP", "PERF"};
+        float near = sat(1.0f - fm_fabsf(tabx - (float)(i * 40)) / 40.0f);
+        text_c(i * 40 + 20, vc(&FONT_T, 2, 15), &FONT_T, S[i], mixc(C_GRAY, C_ONFILL, near));
     }
     switch (ui.fx) {
     case FX_FILTER: fx_filter(sc_t); break;
     case FX_COLOR: fx_color(sc_t); break;
     case FX_DELAY: fx_delay(sc_t); break;
     case FX_SPACE: fx_space(sc_t); break;
+    case FX_PERFORM: fx_perform(sc_t); break;
     default: fx_pump(sc_t); break;
     }
 }
@@ -4644,6 +4753,17 @@ static void leds(void)
                     d |= 1u << i;
             }
         }
+    }
+    if (proj.set.keyled && ui.page == P_FX && ui.fx == FX_PERFORM) {   /* PERFORM: the eight pads dim, held bright */
+        for (i = 0; i < 16; i++) {
+            k &= ~(1u << WHITE_KEY[i]);
+            d &= ~(1u << WHITE_KEY[i]);
+        }
+        for (i = 0; i < PF_N; i++)
+            if (perf_keys >> i & 1u)
+                k |= 1u << WHITE_KEY[i];
+            else
+                d |= 1u << WHITE_KEY[i];
     }
     k |= ui.keys;
     plat_keys_dim(d & ~k);

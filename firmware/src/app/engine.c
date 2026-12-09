@@ -32,6 +32,7 @@ static drum808_t d808 POOL;
 static bass303_t b303[NBASS] POOL;
 static breaks_t brk POOL;
 static fxbus_t fx POOL;
+static amen_perf_t perf POOL;               /* AMEN-1: FX > PERFORM, after fx (dsp/amen_perf.h) */
 static master_t mst;
 #define DLY_LEN 88200
 static int16_t dly_buf[DLY_LEN] POOL;
@@ -103,7 +104,7 @@ static float mix_pl[NPARTS] = {1, 1, 1, 1, 1}, mix_pr[NPARTS] = {1, 1, 1, 1, 1};
 /* ------------------------------------------------------- command queue --- */
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR):
  * type:4 | a:8 | b:8 | c:12 */
-enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_BRK, C_NOP, C_SYN };
+enum { C_PARAM_T0 = 0, C_DRUM = 8, C_BON, C_BOFF, C_BRK, C_NOP, C_SYN, C_PERF };
 enum { SY_ON, SY_OFF, SY_SET, SY_ENG, SY_ALLOFF, SY_ARP, SY_ARPADD, SY_ARPDEL, SY_ARPCLR };   /* C_SYN's a: what */
 #define CQ 1024u
 static uint32_t cq[CQ];
@@ -345,6 +346,12 @@ void engine_bass_off(int part) { cq_put(C_BOFF, (uint32_t)part, 0, 0); }
 void engine_brk_live(int key, int down) { cq_put(C_BRK, (uint32_t)key, (uint32_t)(down != 0), 0); }
 /* AMEN-1 SYNTH part (dsp/synth.c): played and set through the queue, like the rest */
 static volatile uint8_t syn_poly;        /* AMEN-1: the main loop's, read by midi_in */
+void engine_perf(int fx, int on) { cq_put(C_PERF, (uint32_t)fx, (uint32_t)(on != 0), 0); }
+float engine_perf_vis(int *which)
+{
+    *which = perf.buf_fx >= 0 ? perf.buf_fx : perf.fmode ? (perf.fmode == 1 ? PF_FDOWN : PF_FUP) : fx.throw_g > 0.01f ? PF_ECHO : -1;
+    return perf.buf_fx >= 0 ? perf.vis : perf.fmode ? perf.fpos : fx.throw_g;
+}
 void engine_syn_midi(int poly) { syn_poly = (uint8_t)(poly != 0); }
 void engine_syn_on(int note, int vel) { cq_put(C_SYN, SY_ON, (uint32_t)note & 127u, (uint32_t)vel & 127u); }
 void engine_syn_off(int note) { cq_put(C_SYN, SY_OFF, (uint32_t)note & 127u, 0); }
@@ -931,6 +938,8 @@ static void drain(void)
             bass303_note_off(&b303[a]);
         else if (type == C_BRK && !brk_hold)
             breaks_live(&brk, (int)a, (int)b);
+        else if (type == C_PERF)
+            perf_key(&perf, (int)a, (int)b);
         else if (type == C_SYN) {
             if (a >= SY_ARP)
                 arp_cmd(a, b, v);
@@ -1205,6 +1214,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
     mot_playing = seq.playing;
     {
         PROF_T(pt);
+        perf_process(&perf, &fx, out_l, out_r, (int)n, seq_tempo_steady(&seq));
         master_process_st(&mst, out_l, out_r, (int)n, vol);
         PROF_ADD(6, pt);
     }
@@ -1397,6 +1407,7 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     breaks_init(&brk);
     synth_init();
     fxbus_init(&fx, dly_buf, DLY_LEN);
+    perf_init(&perf);
     master_init(&mst);
     seq_init(&seq, patterns);
     seq.song = song;

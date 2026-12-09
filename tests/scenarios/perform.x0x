@@ -1,0 +1,43 @@
+# M5: FX > PERFORM. The white keys 1..8 hold the performance effects (dsp/amen_perf.h); a key let go
+# ends its effect even on another page; elsewhere the white keys are steps again.
+wait 300
+tapkey w0
+tapkey w2
+tapkey w4
+tapkey w6
+tapkey w8
+tapkey w10
+tapkey w12
+tapkey w14
+expect step0.2 0
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+expect page 8
+tap PLAY
+wait 500
+# REPEAT 1/8 held: the key sets no step
+key w1 down
+wait 400
+key w1 up
+expect step0.2 0
+wait 300
+# TAPE STOP held: the mix stops
+key w7 down
+wait 1200
+peakreset
+wait 400
+expect peak_db_max -60
+# the page left while held, then let go: the mix plays again
+tap HOME
+key w7 up
+wait 800
+peakreset
+wait 600
+expect peak_db_min -30
+# on HOME the white keys are steps again
+tapkey w1
+expect step0.2 1

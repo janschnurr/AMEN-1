@@ -53,6 +53,7 @@ typedef struct {
                                           * RATE ^ 3 (engine.h: 0 = 1/16), HOLD; GLO's KEY VELOCITY ^ 1 (0 MEDIUM). Older projects: C MINOR,
                                           * HINT, no chord, no arp, 1/16 */
     uint8_t warm_off;                    /* AMEN-1: GLO's WARM MASTER, 1 = switched off. Older projects: 0, on */
+    uint8_t home_view;                   /* AMEN-1: GLO's HOME VIEW: 0 STAGE, 1 KIT, 2 ORBIT, 3 BAUHAUS, 4 MACHINE */
 } settings_t;
 
 /* the song and the motion lanes: one blob, split across OBJ_SONG and OBJ_MOTION */
