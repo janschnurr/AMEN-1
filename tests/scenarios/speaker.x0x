@@ -13,8 +13,8 @@ wait 500
 expect peak_db_min -30
 # SPEAKER OFF (GLO, the fourteenth row) with nothing plugged: silent
 tap GLO
-turn SELECT 14
-expect glosel 14
+turn SELECT 13
+expect glosel 13
 turn K1 -1
 tap GLO
 wait 300

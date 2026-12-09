@@ -126,26 +126,12 @@ off next to a real 808 or 909, say what ("snare too long", "kick needs more punc
 
 ### Home
 
-![DRUM home on the 808: each voice a speaker cone over its black key; below, the selected voice's name and its 16 steps.](img/amen-drum-home.png "DRUM home")
+![DRUM home on the 808: the machine's panel, below the selected voice's name and its 16 steps.](img/amen-drum-home.png "DRUM home")
 
-Every instrument has its own stage over the keys, and every stage tells the same things: one
-voice over each black key, as big as its level, leaning with its pan, moving when it plays (as
-long as it decays). Muted voices turn gray with a peach bar. Below are the selected voice's name
-and its 16 steps.
-
-![The five stages, top to bottom: 808 speaker cones, 909 running lights and LED meters, 707 dot-matrix display, 606 balls on a wire, SP-12 record with dust.](img/amen-stages.png "The stages")
-
-- **808:** every voice is a speaker cone. A hit pushes it out and sends a ring off it.
-- **909:** the running lights along the top show the step and the selected voice's hits; every
-  voice is an LED meter.
-- **707:** a dot-matrix display. A voice's column is as tall as its level and flashes on a hit.
-- **606:** balls on a wire. A hit throws a ball up, higher the louder.
-- **SP-12:** a record turning at the tempo, the voices as pads. The more crushed the kit, the
-  more dust.
-
-GLO > HOME VIEW picks another picture for HOME if you like: **STAGE** (the stages above, the
-default), **KIT** (the drum kit itself), **ORBIT**, **BAUHAUS** or **MACHINE** (the instrument as a
-portrait).
+HOME shows the instrument as its machine: every kit (808, 909, 707, 606, SP-12) has its own panel,
+drawn in AMEN-1's style. The knobs show the voices' settings and turn with them, the pads and step
+keys light up as the beat runs and the voices hit. Muted voices go dark. Below are the selected
+voice's name and its 16 steps.
 
 | Knob | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
@@ -325,7 +311,6 @@ nothing happens by accident. GLO again goes back.
 | PERFORMANCE | How hard the FM-1 works (turn knob 1 to open) |
 | PERF TEST | A 15-second load test that puts your project back afterwards |
 | WARM MASTER | Gentle saturation and a soft top on the whole mix: ON (default) or OFF |
-| HOME VIEW | The picture on DRUM home: STAGE, KIT, ORBIT, BAUHAUS, MACHINE |
 | SPEAKER | ON (default), or OFF: silent unless headphones or a cable are in the jack (the FM-1 cannot switch its speaker off on its own; USB audio always plays) |
 | FACTORY RESET | The factory sound and an empty beat (turn twice) |
 | ABOUT | The version, and how full the memory is |

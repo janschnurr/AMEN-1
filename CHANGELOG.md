@@ -7,6 +7,8 @@ Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 - **Three new sounds** from Felucca's FM patches: **FM PAD** (a soft, slowly moving pad) under PAD,
   **MARIMBA** (wooden bars) and **NYLON** (a nylon-string guitar, picked) under LEAD. Each has its own
   picture: ribbons of light, a row of bars with resonator tubes, a guitar's sound hole with its strings.
+- **One look everywhere:** DRUM home always shows the machine's panel (MACHINE), MUTE the LED meters,
+  SYNTH the sound's own picture. The GLO setting HOME VIEW and the other pictures are gone.
 
 ## 1.1.0 – unreleased
 
