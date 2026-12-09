@@ -35,68 +35,120 @@ LANDING = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AMEN-1 for the FM-1</title>
-<meta name="description" content="AMEN-1 is custom firmware for the M-VAVE FM-1: drums and synths for drum & bass and hip-hop.">
+<meta name="description" content="AMEN-1 is custom firmware for the M-VAVE FM-1: five drum machines, four synths and a performance FX chain for drum & bass, hip-hop and house.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
 <style>
 /* AMEN-1 palette (SPEC.md 7.1): aubergine, magenta, lavender, mint, peach */
-:root { --ground: #f6eef8; --ink: #2a1430; --muted: #7a5f86; --rule: #e2d2e8; --accent: #c4157a; --card: #fff;
-        --pink: #ff40a0; --lav: #ba9cff; --mint: #58e8be; --peach: #ffaa78; --hole: #f6eef8; color-scheme: light; }
+:root { --ground: #f7f0f9; --ink: #2a1430; --muted: #75597f; --rule: #e6d8ec; --accent: #c4157a; --card: #fff;
+        --bezel: #1a0e20; --pink: #ff4fa8; --lav: #b99cff; --mint: #58e8be; --peach: #ffaa78; color-scheme: light; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --ground: #1a0e20; --ink: #faecf6; --muted: #9a7ca4; --rule: #3a2444; --accent: #ff5aae;
-                                    --card: #241430; --hole: #1a0e20; color-scheme: dark; }
+  :root:not([data-theme="light"]) { --ground: #160b1b; --ink: #faecf6; --muted: #a88cb2; --rule: #3a2444;
+                                    --accent: #ff6ab8; --card: #22132a; --bezel: #0c060f; color-scheme: dark; }
 }
-:root[data-theme="dark"] { --ground: #1a0e20; --ink: #faecf6; --muted: #9a7ca4; --rule: #3a2444; --accent: #ff5aae;
-                           --card: #241430; --hole: #1a0e20; color-scheme: dark; }
-body { background: var(--ground); color: var(--ink); margin: 0; padding-inline: 16px; padding-block: 48px 64px;
+:root[data-theme="dark"] { --ground: #160b1b; --ink: #faecf6; --muted: #a88cb2; --rule: #3a2444;
+                           --accent: #ff6ab8; --card: #22132a; --bezel: #0c060f; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--ground); color: var(--ink); margin: 0; padding-inline: 16px; padding-block: 40px 64px;
        font: 400 17px/1.6 "Barlow", "Helvetica Neue", Arial, sans-serif; }
-main { max-width: 40rem; margin: 0 auto; }
-.logo { display: flex; align-items: center; gap: 18px; margin: 0 0 .8rem; }
-.logo svg { width: 76px; height: 56px; flex: none; }
-h1 { font: 700 2.6rem/1.1 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0; letter-spacing: .02em; }
-.knobs { display: flex; gap: 6px; margin: 0 0 1.4rem; }
-.knobs i { width: 12px; height: 12px; display: block; }
-.lede { color: var(--muted); margin: 0 0 1.6rem; max-width: 34rem; }
-.status { border: 1px solid var(--rule); border-left: 4px solid var(--peach); background: var(--card); border-radius: 8px;
-          padding: 12px 16px; margin: 0 0 2rem; }
-.ways { display: grid; gap: 12px; margin: 0 0 2rem; }
+main { max-width: 64rem; margin: 0 auto; }
+h1, h2, h3 { font-family: "Barlow Semi Condensed", "Barlow", sans-serif; line-height: 1.1; text-wrap: balance; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.screen { display: block; width: 100%; height: auto; background: var(--bezel); padding: 12px; border-radius: 24px;
+          box-shadow: 0 0 0 1px var(--rule), 0 18px 40px -18px rgba(120, 20, 90, .55); }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 48px; align-items: center; margin: 0 0 72px; }
+.hero h1 { font-size: clamp(3.2rem, 9vw, 5.6rem); font-weight: 700; margin: 0; letter-spacing: .01em; }
+.knobs { display: flex; gap: 8px; margin: 14px 0 22px; }
+.knobs i { width: 22px; height: 10px; display: block; border-radius: 2px; }
+.lede { font-size: 1.2rem; margin: 0 0 28px; max-width: 32rem; }
+.lede b { font-weight: 600; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 18px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font: 600 1.1rem "Barlow Semi Condensed", "Barlow", sans-serif;
+       letter-spacing: .03em; padding: 11px 20px; border-radius: 12px; border: 2px solid var(--accent); color: var(--accent); }
+.btn.main { background: var(--accent); color: var(--ground); }
+.btn:hover { transform: translateY(-1px); }
+.note { color: var(--muted); font-size: .95rem; margin: 0; }
+h2 { font-size: 2.1rem; margin: 0 0 8px; }
+.sub { color: var(--muted); margin: 0 0 28px; max-width: 40rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 28px 24px; margin: 0 0 72px; }
+.grid figure { margin: 0; }
+.grid h3 { font-size: 1.3rem; margin: 14px 0 4px; display: flex; align-items: center; gap: 10px; }
+.grid h3 i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.grid p { margin: 0; color: var(--muted); font-size: .97rem; }
+.ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; margin: 0 0 48px; }
 .ways a { display: block; text-decoration: none; color: var(--ink); background: var(--card); border: 1px solid var(--rule);
-          border-radius: 10px; padding: 14px 18px; }
+          border-radius: 14px; padding: 16px 18px; }
 .ways a:hover { border-color: var(--accent); }
-.ways a:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
 .ways strong { font: 600 1.25rem "Barlow Semi Condensed", "Barlow", sans-serif; color: var(--accent); display: block; }
 .ways span { color: var(--muted); font-size: .95rem; }
+.safe { border: 1px solid var(--rule); border-left: 5px solid var(--mint); background: var(--card); border-radius: 12px;
+        padding: 16px 20px; margin: 0 0 48px; }
+.safe p { margin: 0; }
 code { font-size: .9em; overflow-wrap: anywhere; }
-p.small { color: var(--muted); font-size: .9rem; }
-a { color: var(--accent); }
-a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+footer { color: var(--muted); font-size: .9rem; border-top: 1px solid var(--rule); padding-top: 20px; }
+footer p { margin: 0 0 8px; }
+@media (max-width: 760px) { .hero { grid-template-columns: 1fr; gap: 28px; } .hero .shot { max-width: 360px; } }
 </style>
 </head>
 <body>
 <main>
-<div class="logo">
-  <svg viewBox="0 0 76 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="var(--pink)"/><circle cx="28" cy="28" r="10" fill="var(--hole)"/><rect x="63" y="0" width="13" height="56" fill="var(--lav)"/></svg>
-  <h1>AMEN-1</h1>
+<section class="hero">
+  <div>
+    <h1>AMEN-1</h1>
+    <div class="knobs" aria-hidden="true"><i style="background:var(--pink)"></i><i style="background:var(--lav)"></i><i style="background:var(--mint)"></i><i style="background:var(--peach)"></i></div>
+    <p class="lede">Custom firmware that turns the M-VAVE FM-1 into a pocket box for <b>drum &amp; bass, hip-hop and house</b>.
+      Five drum machines, four synths, one 16-step beat, and an effects chain you play with your fingers.</p>
+    <div class="cta">
+      <a class="btn main" href="emu/">Try it in the browser</a>
+      <a class="btn" href="install/">Install v__VERSION__</a>
+      <a class="btn" href="manual/">Manual</a>
+    </div>
+    <p class="note">Free and open source (GPL-3.0). Installs from Chrome or Edge, and goes back to the stock firmware the same way.</p>
+  </div>
+  <div class="shot"><img class="screen" src="manual/img/amen-boot.gif" width="240" height="240" alt="The AMEN-1 start screen: a drum break runs into a sampler's display, is chopped into four slices, and each slice strikes a pad that spells AMEN."></div>
+</section>
+
+<h2>An instrument, not a menu</h2>
+<p class="sub">Every button does what its label says. Turn PRESETS for an instrument, ALGORITHM for its flavor, and the four
+  knobs, always pink, lilac, mint and peach, shape it. Every sound and effect has its own moving picture of what the knobs do.</p>
+<div class="grid">
+  <figure><img class="screen" src="manual/img/amen-beat.gif" width="240" height="240" loading="lazy" alt="A beat on the 808: the machine's panel plays along, then the step grid."><figcaption>
+    <h3><i style="background:var(--pink)"></i>Five drum machines</h3><p>808, 909, 707, 606 and SP-12, synthesized and tunable, each with flavors from boom bap to DnB. One 16-step beat with swing, mute and live recording.</p></figcaption></figure>
+  <figure><img class="screen" src="manual/img/amen-synth.gif" width="240" height="240" loading="lazy" alt="KEYS RHODES played: tines strike over the keys, the chord name Fmaj7 appears."><figcaption>
+    <h3><i style="background:var(--lav)"></i>Four synths</h3><p>BASS, KEYS, PAD and LEAD: reese and 808 bass, Rhodes and Wurli, warm pads, bells and plucks. The screen names every note and chord.</p></figcaption></figure>
+  <figure><img class="screen" src="manual/img/amen-env.gif" width="240" height="240" loading="lazy" alt="The envelope drawn as a hill in the knobs' colours, a light riding it."><figcaption>
+    <h3><i style="background:var(--mint)"></i>See what you shape</h3><p>The envelope is a hill you reshape with four knobs, the LFO a moving wave, the arp its notes stepping by.</p></figcaption></figure>
+  <figure><img class="screen" src="manual/img/amen-arp.gif" width="240" height="240" loading="lazy" alt="The arpeggiator: held notes as steps, the playing one lit."><figcaption>
+    <h3><i style="background:var(--peach)"></i>Key, scale, chords, arp</h3><p>Lock the keys to a scale, play whole chords from one key, and let the arpeggiator run in time with the beat.</p></figcaption></figure>
+  <figure><img class="screen" src="manual/img/amen-fx.gif" width="240" height="240" loading="lazy" alt="The delay slot: echoes pulsing in time."><figcaption>
+    <h3><i style="background:var(--pink)"></i>One effects chain</h3><p>Track filter, filter, color, delay, space and pump, each drawn as it sounds, with a send per voice.</p></figcaption></figure>
+  <figure><img class="screen" src="manual/img/amen-perform.gif" width="240" height="240" loading="lazy" alt="The perform slot: white keys held, repeat and echo throw lighting up."><figcaption>
+    <h3><i style="background:var(--lav)"></i>Effects you play</h3><p>Hold a key for beat repeat, filter sweeps, echo throws or a tape stop. Let go and the beat is back.</p></figcaption></figure>
 </div>
-<div class="knobs" aria-hidden="true"><i style="background:var(--pink)"></i><i style="background:var(--lav)"></i><i style="background:var(--mint)"></i><i style="background:var(--peach)"></i></div>
-<p class="lede">AMEN-1 is custom firmware for the M-VAVE FM-1: a pocket box for drum &amp; bass and hip-hop.
-Two modes, three layers, four coloured knobs: pick DRUM or SYNTH, an instrument and a flavor, and shape it.
-Version __VERSION__ has AMEN-1's controls and look on X0X's 808, 909 and 303; more kits, synths and effects
-arrive step by step.</p>
-<div class="status">AMEN-1 installs and uninstalls the way X0X and Felucca do, and the installer can put M-VAVE's own
-firmware back. You install it at your own risk.</div>
+
+<h2>Get started</h2>
+<p class="sub">Try it first in the browser: it runs the same code as the FM-1, with sound.</p>
 <nav class="ways" aria-label="AMEN-1">
-  <a href="emu/"><strong>Try it in the browser</strong><span>Listen right here, and play it with a mouse, a touch screen or the keyboard. It runs the same code as the FM-1.</span></a>
-  <a href="install/"><strong>Install v__VERSION__</strong><span>Connect your FM-1 by USB and install from Chrome or Edge. There is nothing to install on your computer.</span></a>
-  <a href="manual/"><strong>Manual</strong><span>Every button, knob and key, mode by mode.</span></a>
-  <a href="backup/"><strong>Back up your project</strong><span>Save your project to a file and load it back later.</span></a>
+  <a href="emu/"><strong>Simulator</strong><span>Play it with a mouse, a touch screen or the keyboard.</span></a>
+  <a href="install/"><strong>Install v__VERSION__</strong><span>Connect your FM-1 by USB and install from Chrome or Edge. Nothing to install on your computer.</span></a>
+  <a href="manual/"><strong>Manual</strong><span>Your first beat in a minute, then every button, knob and key.</span></a>
+  <a href="backup/"><strong>Back up your project</strong><span>Save your beat and sounds to a file and load them back later.</span></a>
   <a href="firmware/__PKG__"><strong>Download __PKG__</strong><span>For the command-line installer: <code>python3 tools/fm1_install.py __PKG__</code></span></a>
   <a href="__REPO__"><strong>Source</strong><span>On GitHub under GPL-3.0. A fork of X0X (Charles Vestal), built on Felucca (Hügelton Instruments).</span></a>
 </nav>
-<p class="small">To go back to the official firmware, use "Back to the stock firmware" at the bottom of the installer, or
-M-VAVE's M-UPGRADE from <a href="https://www.m-vave.com/download">m-vave.com/download</a>. M-VAVE and FM-1 are trademarks
-of their owners. AMEN-1 is not affiliated with M-VAVE, Roland, Teenage Engineering or Hügelton Instruments.</p>
+
+<div class="safe"><p><strong>Always a way back.</strong> AMEN-1 installs and uninstalls the way X0X and Felucca do, and the installer
+  can put M-VAVE's own firmware back ("Back to the stock firmware" at the bottom of the installer, or M-VAVE's M-UPGRADE from
+  <a href="https://www.m-vave.com/download">m-vave.com/download</a>). You install it at your own risk.</p></div>
+
+<footer>
+  <p>AMEN-1 stands on X0X by Charles Vestal and Felucca by Leo Kuroshita (Hügelton Instruments), with drum engines from 8W8, 9W9 and ER-99,
+    the 303 from schwung-303 and Open303. Full credits are in the <a href="manual/#s10">manual</a>.</p>
+  <p>M-VAVE and FM-1 are trademarks of their owners; TR-808, TR-909 and TB-303 are Roland trademarks. AMEN-1 is not affiliated with
+    M-VAVE, Roland, Teenage Engineering or Hügelton Instruments.</p>
+</footer>
 </main>
 </body>
 </html>
@@ -126,7 +178,6 @@ def main(pkg, version, out):
         if page.count(mark) != 1:
             raise SystemExit(f"x0x_installer.html must contain {mark} once")
     (out / "install" / "index.html").write_text(page.replace("/*LIB*/", lib).replace("/*META*/", meta), encoding="utf-8")
-    # the break loop uploader
     # the backup page (self-contained)
     shutil.copy(SRC / "web" / "backup" / "index.html", out / "backup" / "index.html")
     # the manual (a complete page; its images beside it)

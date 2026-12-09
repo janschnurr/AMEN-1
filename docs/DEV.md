@@ -64,7 +64,7 @@ Put the Python venv first on your PATH (`export PATH=~/.venvs/amen1/bin:$PATH`),
 ```
 
 builds `build/x0x.fwsc` (a development build) and checks the image, RAM and pool sizes.
-**RAM is nearly full** (about 98,200 of 98,304 bytes of `.data+.bss` in X0X): new features keep
+**RAM is nearly full** (about 97,200 of 98,304 bytes of `.data+.bss`): new features keep
 their buffers in the pool or in flash.
 
 ```bash
@@ -87,6 +87,14 @@ With `X0X_PROFILE=1` in front, the simulator also prints what drawing a frame co
 within about three times a drum scene); the FM-1's own numbers come from PERF TEST on the device.
 
 ```bash
+python3 tools/make_gifs.py            # or: python3 tools/make_gifs.py env fx
+```
+
+records the manual's and the website's animations (`docs/img/amen-*.gif`) from the simulator, so
+they always show the current firmware. Each one is a short script in `tools/make_gifs.py`. Run it
+after changing a screen, and look at the GIFs before committing them.
+
+```bash
 . ~/emsdk/emsdk_env.sh && sh web/emu/build.sh && cd build/emu && python3 -m http.server 8077
 ```
 
@@ -95,10 +103,10 @@ then open <http://localhost:8077/>: AMEN-1 in the browser.
 ## Releases
 
 ```bash
-tools/release.sh 1.3.0
+tools/release.sh 1.3.1
 ```
 
-builds `build/amen1-1.3.0.fwsc`, runs all tests against it, builds the emulator and the site in
+builds `build/amen1-1.3.1.fwsc`, runs all tests against it, builds the emulator and the site in
 `build/pages`. To try the installer with your own build, serve that folder locally
 (`cd build/pages && python3 -m http.server 8000`, open <http://localhost:8000/install/>; Web MIDI
 needs localhost or https).

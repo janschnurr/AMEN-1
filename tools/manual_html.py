@@ -18,24 +18,26 @@ import sys
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1]
-PART_COLOURS = {"909": "#e8860f", "808": "#e0483e", "303A": "#4fae3a", "303B": "#2e9bd6", "BREAK": "#a066e0"}
+PART_COLOURS = {}                                    # (X0X marked its parts; AMEN-1 has none to mark)
 
 CSS = """
+/* AMEN-1 palette (SPEC.md 7.1): aubergine, magenta, lavender, mint, peach; the four knobs' colours */
 :root {
-  --ground: #f4f5f6; --sheet: #ffffff; --ink: #1c1f23; --muted: #5b626a; --rule: #d9dde1;
-  --accent: #a35a08; --code-bg: #eef0f2; --swatch-ring: rgba(0,0,0,.18);
+  --ground: #f7f0f9; --sheet: #ffffff; --ink: #2a1430; --muted: #75597f; --rule: #e6d8ec;
+  --accent: #c4157a; --code-bg: #f0e4f4; --swatch-ring: rgba(0,0,0,.18); --bezel: #1a0e20;
+  --pink: #ff4fa8; --lav: #b99cff; --mint: #58e8be; --peach: #ffaa78;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --ground: #131518; --sheet: #1a1d21; --ink: #e6e8eb; --muted: #9aa1a9; --rule: #2d3137;
-    --accent: #f0a043; --code-bg: #24282d; --swatch-ring: rgba(255,255,255,.22);
+    --ground: #160b1b; --sheet: #22132a; --ink: #faecf6; --muted: #a88cb2; --rule: #3a2444;
+    --accent: #ff6ab8; --code-bg: #2c1a35; --swatch-ring: rgba(255,255,255,.22); --bezel: #0c060f;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --ground: #131518; --sheet: #1a1d21; --ink: #e6e8eb; --muted: #9aa1a9; --rule: #2d3137;
-  --accent: #f0a043; --code-bg: #24282d; --swatch-ring: rgba(255,255,255,.22);
+  --ground: #160b1b; --sheet: #22132a; --ink: #faecf6; --muted: #a88cb2; --rule: #3a2444;
+  --accent: #ff6ab8; --code-bg: #2c1a35; --swatch-ring: rgba(255,255,255,.22); --bezel: #0c060f;
   color-scheme: dark;
 }
 body {
@@ -46,7 +48,11 @@ body {
 main { max-width: 46rem; margin: 0 auto; }
 h1, h2, h3 { font-family: "Barlow Semi Condensed", "Barlow", "Arial Narrow", sans-serif; text-wrap: balance; line-height: 1.15; }
 h1 { font-size: 2.3rem; font-weight: 700; margin: 0 0 .3rem; letter-spacing: -.01em; }
-h2 { font-size: 1.55rem; font-weight: 600; margin: 3rem 0 .8rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+h1 { font-size: 3rem; letter-spacing: .02em; }
+h1::after { content: ""; display: block; width: 66px; height: 10px; margin-top: .5rem;
+  background: linear-gradient(90deg, var(--pink) 0 25%, var(--lav) 25% 50%, var(--mint) 50% 75%, var(--peach) 75%); border-radius: 2px; }
+h2 { font-size: 1.7rem; font-weight: 700; margin: 3.4rem 0 .9rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); scroll-margin-top: 16px; }
+h3 { scroll-margin-top: 16px; }
 h2 .num { color: var(--accent); margin-right: .35em; font-variant-numeric: tabular-nums; }
 h3 { font-size: 1.2rem; font-weight: 600; margin: 2rem 0 .5rem; }
 p, li { max-width: 65ch; }
@@ -88,12 +94,26 @@ nav.contents ol { columns: 2 14rem; column-gap: 2rem; padding-left: 1.3rem; }
 .figs { display: flex; flex-wrap: wrap; gap: 20px; margin: .4rem 0 1.6rem; }
 figure { margin: 0; flex: 0 1 auto; }
 figure img { display: block; max-width: 100%; height: auto; border-radius: 10px; }
-figure.shot img { width: 300px; image-rendering: pixelated; box-shadow: 0 0 0 1px var(--rule); }
+figure.shot img { width: 320px; background: var(--bezel); padding: 12px; border-radius: 22px;
+  box-shadow: 0 0 0 1px var(--rule), 0 12px 32px -14px rgba(90, 20, 80, .45); }
 figure.wide { flex-basis: 100%; }
 figure.wide img { width: 100%; }
-figcaption { color: var(--muted); font-size: .88rem; margin-top: .4rem; max-width: 300px; }
+figcaption { color: var(--muted); font-size: .88rem; margin-top: .55rem; max-width: 344px; }
+main > .figs:first-of-type { justify-content: center; }
+main > .figs:first-of-type figure.shot img { width: 360px; }
+@media (max-width: 420px) { figure.shot img { width: calc(100vw - 56px); } }
 figure.wide figcaption { max-width: none; }
 nav.contents li { break-inside: avoid; }
+nav.contents a { text-decoration: none; }
+nav.contents a.on { font-weight: 600; }
+@media (min-width: 1180px) {
+  nav.contents { position: fixed; top: 32px; left: max(16px, calc(50% - 23rem - 16rem)); width: 13rem; }
+  nav.contents h2 { border: 0; margin: 0 0 .6rem; padding: 0; font-size: 1rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  nav.contents ol { columns: 1; padding: 0; list-style: none; border-left: 2px solid var(--rule); }
+  nav.contents li { margin: 0; }
+  nav.contents a { display: block; padding: .18rem .8rem; color: var(--muted); margin-left: -2px; border-left: 2px solid transparent; }
+  nav.contents a.on { color: var(--accent); border-left-color: var(--accent); }
+}
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 """
 
@@ -112,6 +132,14 @@ SCRIPT = """<script>
   });
   fit();
   addEventListener("resize", fit);
+  // the contents marks the section on screen
+  const links = new Map([...document.querySelectorAll("nav.contents a")].map((a) => [a.getAttribute("href").slice(1), a]));
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    links.forEach((a) => a.classList.remove("on"));
+    const a = links.get(e.target.id); if (a) a.classList.add("on");
+  }), { rootMargin: "0px 0px -70% 0px" });
+  links.forEach((_, id) => { const h = document.getElementById(id); if (h) io.observe(h); });
 })();
 </script>
 """
@@ -139,7 +167,7 @@ EMBED = False                                         # --fragment: images as da
 def figure(alt, src, caption=None):
     path = IMG_BASE / src
     if EMBED:
-        mime = "image/svg+xml" if src.endswith(".svg") else "image/png"
+        mime = "image/svg+xml" if src.endswith(".svg") else "image/gif" if src.endswith(".gif") else "image/png"
         url = f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
     else:
         url = src
@@ -269,7 +297,7 @@ def main():
     title, what = ("Manual · AMEN-1", "The manual") if not h1 or h1.group(1) == "AMEN-1" else (f"{h1.group(1)} · AMEN-1", h1.group(1))
     body = convert(md)
     page = (f"<title>{html.escape(title)}</title>\n"
-            f'<meta name="description" content="{html.escape(what)} for X0X, groovebox firmware for the M-VAVE FM-1.">\n'
+            f'<meta name="description" content="{html.escape(what)} for AMEN-1, drum and synth firmware for the M-VAVE FM-1.">\n'
             '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
             '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
             '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&'

@@ -1,5 +1,7 @@
 # AMEN-1
 
+![The start screen: a drum break runs into a sampler's display, is chopped into four slices, and each slice strikes a pad that spells AMEN.](img/amen-boot.gif "AMEN-1 starting")
+
 AMEN-1 turns your M-VAVE FM-1 into a pocket box for drum & bass, hip-hop and house. Pick a kit
 (**808, 909, 707, 606, SP-12**) and program a beat, then pick a synth (**BASS, KEYS, PAD, LEAD**) and
 play over it. Every button does what its label says, and the four knobs keep their colours
@@ -13,15 +15,25 @@ same code in your browser, with sound.
 ## Contents
 
 1. Install and go back
-2. The idea: modes, instruments, flavors
+2. The idea: instruments and flavors
 3. Controls
-4. DRUM mode
-5. SYNTH mode
+4. Drums
+5. Synths
 6. Effects
 7. Settings and saving
 8. MIDI and USB audio
 9. Troubleshooting
 10. Credits
+
+---
+
+## Your first beat in a minute
+
+1. Press **black key 1** (kick), then **white keys 1, 7 and 11**.
+2. Press **black key 2** (snare), then **white keys 5 and 13**.
+3. Press **black key 4** (closed hat), then **white keys 3, 9 and 15**.
+4. Press **PLAY**. Turn **ALGORITHM** to hear the kit's flavors, **PRESETS** for another kit.
+5. Turn **PRESETS** past the kits to **KEYS** and play the keys over your beat.
 
 ---
 
@@ -55,8 +67,10 @@ There is no mode switch: a kit makes the keys pads and steps (DRUM), a synth mak
 (SYNTH). The beat keeps playing with the last kit whatever you pick. A flavor is a finished sound to
 start from. Turn through the flavors until one fits, then shape it with the four knobs.
 
-The top line of the screen always shows where you are: the mode as a coloured tab (pink DRUM,
-lilac SYNTH), the instrument and its flavor, the tempo, a mint play sign while it plays and a red
+![Turning PRESETS through the instruments: a row of dots points while you turn, and the page turns when the knob rests.](img/amen-presets.gif "PRESETS")
+
+The top line of the screen always shows where you are: a coloured tab (pink DRUM for a kit,
+lilac SYNTH for a synth), the instrument and its flavor, the tempo, a mint play sign while it plays and a red
 dot while it records. A small gray dot means there are unsaved changes.
 
 The four knobs always have the same colours: **KNOB 1 pink, KNOB 2 lilac, KNOB 3 mint, KNOB 4
@@ -68,7 +82,7 @@ peach.** Every value on the screen is drawn in the colour of the knob that chang
 
 | Control | DRUM | SYNTH |
 |---|---|---|
-| **HOME** | Back to the home view. Tapped there in time: **tap tempo** | Back to the play view (tap tempo too) |
+| **HOME** | Back to the home page. Tapped there in time: **tap tempo** | Back to the play page (tap tempo too) |
 | **EDIT** | The sound of the selected voice | More sound of the instrument |
 | **SEQ** | The step sequencer; **again: MUTE** | Goes to DRUM, step sequencer |
 | **ENV** | Goes to the synth, envelope | Envelope |
@@ -91,7 +105,7 @@ buttons do there.
 
 ---
 
-## 4. DRUM mode
+## 4. Drums
 
 ### The voices
 
@@ -119,12 +133,12 @@ engine. The SP-12's grit is each voice's CRUSH stage. A new flavor sets every so
 kit, but keeps your pans and sends. Your own tweaks are saved with the project, until you choose
 another flavor.
 
-The sounds are first versions, tuned by reading the machines, not yet by ear. If something sounds
-off next to a real 808 or 909, say what ("snare too long", "kick needs more punch").
+The kits are modelled on the machines, not sampled from them (only the 909's hats and cymbals
+are samples, from the open-source ER-99).
 
 ### Home
 
-![DRUM home on the 808: the machine's panel, below the selected voice's name and its 16 steps.](img/amen-drum-home.png "DRUM home")
+![A beat on the 808: the machine's panel plays along, then the SEQ grid with the playhead running and steps being added.](img/amen-beat.gif "A beat")
 
 HOME shows the instrument as its machine: every kit (808, 909, 707, 606, SP-12) has its own panel,
 drawn in AMEN-1's style. The knobs show the voices' settings and turn with them, the pads and step
@@ -137,7 +151,7 @@ voice's name and its 16 steps.
 
 ### Edit
 
-![DRUM edit: a large picture of the voice, with rings that reach further the longer its decay.](img/amen-drum-edit.png "DRUM edit")
+![EDIT on the kick: turning DECAY, TUNE and DRIVE, the rings grow, tighten and glow with the knobs.](img/amen-edit.gif "Shaping a voice")
 
 EDIT shows the selected voice large. Its rings reach further the longer it decays, sit closer
 together the higher it is tuned, and its colour brightens with the tone. Press another black key
@@ -153,7 +167,6 @@ the next thing that shapes their colour (ATTACK, TAIL or DRIVE).
 
 ### The beat
 
-![SEQ: a grid with a row per voice and a column per step; the selected voice's row framed, the playhead a mint column.](img/amen-drum-seq.png "The step sequencer")
 
 A project has **one beat of 16 steps**. Pick a voice with its black key, then press white keys to
 set its steps. Each press turns a step **on or off.** Every hit plays at the same level.
@@ -168,12 +181,12 @@ column; the white keys light the selected voice's steps.
 **Live record:** press REC, then PLAY, and play the pads. Each hit lands on the
 nearest 16th: a little early counts for the next step. Press REC again to stop recording.
 
-**Tap tempo:** on the home view, tap HOME in time. From the third tap the tempo follows (60–200
+**Tap tempo:** on the home page, tap HOME in time. From the third tap the tempo follows (60–200
 BPM). The first HOME from another page only takes you home.
 
 ### Mute
 
-![MUTE: every voice an LED meter, lit as it plays; the muted one dark with a peach line.](img/amen-drum-mute.png "Mute")
+![MUTE: every voice an LED meter, lit as it plays; the snare is muted and goes dark, then comes back.](img/amen-mute.gif "Mute")
 
 Press SEQ again for the MUTE page. Each black key now mutes or unmutes its voice; the lit keys
 are the voices that play. Press SEQ to go back to the steps.
@@ -185,9 +198,9 @@ so your groove keeps playing on the new kit. Instrument and flavor are saved wit
 
 ---
 
-## 5. SYNTH mode
+## 5. Synths
 
-![SYNTH play: the RHODES scene, a tine over every key, the note name, and a small keyboard with the held keys lit.](img/amen-synth-play.png "SYNTH play")
+![KEYS RHODES played: a tine over every key strikes, the chord name appears (Fmaj7), the small keyboard lights the held keys.](img/amen-synth.gif "Playing KEYS")
 
 Every flavor has its own moving picture: the RHODES opened up with a tine over each key, the bells
 on their rail, the organ's drawbars and Leslie, the REESE's two drifting saws, and so on. The parts
@@ -222,11 +235,15 @@ light rides it in real time when you play. **LFO** shows the wave at its rate, i
 target moving with it. **ARP** shows the held notes as steps, the one playing lit. **SEL** turns the
 ring of twelve notes to the key and lights the scale.
 
-![ENV on PAD WARM: the envelope as a hill, pink climb, lilac fall, mint plateau at 87 %, peach slope, the times under each part, a light riding it.](img/amen-synth-env.png "ENV") ACID keeps the 303's knobs (CUTOFF, RESO, ENV MOD, DECAY; EDIT: ACCENT, DRIVE,
+![ENV on PAD WARM: the envelope as a hill in the knobs' colours; a light rides it while a key is held, and the climb gets shorter as ATTACK turns down.](img/amen-env.gif "ENV")
+
+ACID keeps the 303's knobs (CUTOFF, RESO, ENV MOD, DECAY; EDIT: ACCENT, DRIVE,
 SLIDE, SEND).
 
 **Saved.** The instrument, the flavor and every knob as you left it are saved with the settings
 (autosave) and come back after power-off. A new flavor starts from its own sound again.
+
+![SEL: the ring of twelve notes turns to the key, the scale's notes light up.](img/amen-scale.gif "Key and scale")
 
 **Key and scale (SEL).** KEY (C to B), SCALE (MINOR, MAJOR, DORIAN, PHRYGIAN, LYDIAN, MIXOLYD,
 HARM MIN) and MODE: **HINT** lights the scale on the keys (the key's own notes bright, the others
@@ -239,6 +256,8 @@ stacked in thirds from SEL's scale (a key between scale tones takes the one belo
 only clashes). The screen names what you play in Ableton's spelling, chords too (D#m9, A#m11), also
 when you hold several keys yourself. Not on ACID (the 303 plays one note).
 
+![ARP: four held notes as steps, the playing one lit in turn.](img/amen-arp.gif "Arpeggiator")
+
 **Arpeggiator (ARP).** ARP (OFF, UP, DOWN, UP/DN, RANDOM) plays the held notes one after another,
 RATE sets how fast (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 of the tempo). While the beat plays, the arp
 starts again on every beat, so it sits on the drums; stopped, it runs at the tempo by itself. With
@@ -249,7 +268,7 @@ next key you press starts a new set. Not on ACID.
 
 ## 6. Effects
 
-![FX: seven tabs (TRACK, FILTER, COLOR, DELAY, SPACE, PUMP, PERFORM), the selected slot's picture below.](img/amen-fx-delay.png "FX, the DELAY slot")
+![FX DELAY under a beat: the echoes pulse in time and spread further as FEEDBACK turns up and TIME changes.](img/amen-fx.gif "FX, the DELAY slot")
 
 There is one effects chain for everything. Press FX for it; FX again or SELECT picks the slot. The
 SEND knobs (DRUM home, SYNTH EDIT) set how much of each voice goes to the delay and the space.
@@ -266,14 +285,14 @@ SEND knobs (DRUM home, SYNTH EDIT) set how much of each voice goes to the delay 
 
 ### TRACK
 
-The first slot is per track: in DRUM mode its knobs work on the drums, in SYNTH mode on the synth.
+The first slot is per track: with a kit chosen its knobs work on the drums, with a synth on the synth.
 Each track has its own drive and DJ filter, before its sends, so the delay and the space hear it as
 it sounds. Filter only the drums while the bass stays open, or drive the synth and not the beat. The
 other slots (FILTER to PUMP) are for the whole mix.
 
 ### PERFORM
 
-![FX PERFORM: the mix's wave above, eight pads below, lit while held.](img/amen-fx-perform.png "FX, the PERFORM slot")
+![FX PERFORM: white keys held, REPEAT 1/8 and then ECHO THROW light up while the beat stutters.](img/amen-perform.gif "FX, the PERFORM slot")
 
 On the PERFORM slot the white keys 1–8 are effects for the whole mix. **Hold** a key: the effect
 plays; let go: it stops (even if you have left the page in between).
@@ -326,6 +345,10 @@ nothing happens by accident. GLO again goes back.
 AMEN-1 keeps **one project**: the beat, the sound, the tempo and the settings. It saves by itself
 when the beat is stopped and nothing has been touched for four seconds (AUTOSAVED). SAVE saves at
 once, and a cassette labelled with your instrument winds its tape across the screen.
+
+![SAVE: a cassette labelled 808 rises, its reels turn, the tape winds over, and it drops away.](img/amen-save.gif "Saving")
+
+![At rest: four dim circles in the knob colours drift and breathe in tempo, the instrument's name and BPM below.](img/amen-idle.gif "At rest")
 
 **At rest:** after 30 seconds untouched, with nothing playing, the screen dims to four slow
 circles in the knob colours that breathe once a bar at your tempo, under the instrument's name.
