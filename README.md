@@ -4,7 +4,7 @@ AMEN-1 is custom firmware for the M-VAVE FM-1 (made for the pink/purple edition)
 **liquid drum & bass, boom bap and house**. You start ideas on it and finish them in Ableton. It is
 an instrument, not a DAW. Less is more: every button does what its label says, no menu diving.
 
-- **SELECT** picks the mode (DRUM or SYNTH), **PRESETS** the instrument, **ALGORITHM** its flavor.
+- **PRESETS** picks the instrument (the kits 808, 909, 707, 606, SP-12, then the synths BASS, KEYS, PAD, LEAD), **ALGORITHM** its flavor, **SELECT** what the page holds (the voice, the FX slot, the settings row).
 - **DRUM**: synthesized, tunable kits, one 16-step beat (swing, mute, live record, tap tempo);
   black keys are pads, white keys are steps.
 - **SYNTH**: curated basses, keys, pads and leads over the running beat, with subtle piano help

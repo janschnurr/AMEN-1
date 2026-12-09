@@ -150,7 +150,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
       <li>While the FM-1 has focus, shortcuts play it: white keys 1–8 <kbd>Q</kbd>–<kbd>I</kbd>, 9–16 <kbd>A</kbd>–<kbd>K</kbd>;
         black keys 1–11 <kbd>1</kbd>–<kbd>0</kbd>, <kbd>-</kbd>; <kbd>Space</kbd> PLAY, <kbd>Enter</kbd> REC,
         <kbd>Shift</kbd> SEL, <kbd>Esc</kbd> HOME, <kbd>Z</kbd> / <kbd>X</kbd> OCT− / OCT+,
-        <kbd>↑</kbd> <kbd>↓</kbd> turn SELECT (DRUM / SYNTH).</li>
+        <kbd>↑</kbd> <kbd>↓</kbd> turn PRESETS (the instrument), <kbd>←</kbd> <kbd>→</kbd> ALGORITHM (its flavor).</li>
     </ul>
     <label><input type="checkbox" id="shortcuts" checked> Keyboard shortcuts</label>
   </div>
@@ -180,7 +180,7 @@ const BLACK_AFTER = [0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14];
 const BODY = "#c75b9e", TRAY = "#9a3f7c", KEY_W = "#fbeef6", KEY_B = "#efd9ea", KNOB = "#2a1430", BTNC = "#a84c88", LABEL = "#fff4fa";
 const STORE_KEY = "x0x-emu-store", PREFS_KEY = "x0x-emu-prefs";
 // what each control does (the manual's panel drawing), for its description
-const DOES = { MASTER: "Volume.", SELECT: "Mode: DRUM or SYNTH.", PRESETS: "Instrument.", ALGORITHM: "Flavor.",
+const DOES = { MASTER: "Volume.", SELECT: "Picks the voice, FX slot or settings row.", PRESETS: "Instrument: the kits, then the synths.", ALGORITHM: "Flavor.",
   KNOB: "One of the page's four values.", "OCT-": "Synth octave down.", "OCT+": "Synth octave up.", FX: "Effects; again: next slot.",
   SEL: "Key and scale.", ENV: "Synth envelope.", LFO: "Synth LFO.", EDIT: "Sound.", GLO: "Settings.",
   HOME: "Back home; tapped there: tap tempo.", SAVE: "Save.", ARP: "Arpeggiator and chords.", SEQ: "Steps; again: mute.",
@@ -508,7 +508,8 @@ addEventListener("keydown", (e) => {
     if (!e.repeat && !shift) shift = { code: e.code, timer: setTimeout(shiftCommit, 300), down: false };
     return;
   }
-  if (e.code === "ArrowUp" || e.code === "ArrowDown") { shiftCommit(); turn(knobs.SELECT, e.code === "ArrowUp" ? 1 : -1); e.preventDefault(); return; }
+  if (e.code === "ArrowUp" || e.code === "ArrowDown") { shiftCommit(); turn(knobs.PRESETS, e.code === "ArrowUp" ? 1 : -1); e.preventDefault(); return; }
+  if (e.code === "ArrowLeft" || e.code === "ArrowRight") { shiftCommit(); turn(knobs.ALGORITHM, e.code === "ArrowRight" ? 1 : -1); e.preventDefault(); return; }
   const m = KEYMAP[e.code];
   if (!m) return;
   e.preventDefault();
