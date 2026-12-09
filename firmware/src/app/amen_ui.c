@@ -3708,6 +3708,297 @@ static void draw_soon(void)
                                                                       : "ARP AND CHORDS: TURN ARP OR CHORD", C_GRAY);
 }
 
+/* ------------------------------------------------- ENV, LFO, ARP, SEL: their scenes --- */
+/* The synth's pages, each a picture of what its knobs do, in the knobs' colours (SP_HOST order: the
+ * page's knob j is colour j), live with what plays. Smooth like the scenes: by the clock, subpixel */
+static float ktime_s(float x) { return 0.001f * fm_exp2f(x * 13.3f); }   /* synth.c ktime, x 0..1 */
+static void fmt_time(char *t, float s)
+{
+    if (s < 1.0f)
+        put_s(put_i(t, (int)(s * 1000.0f + 0.5f)), "ms");
+    else {
+        char *p = put_i(t, (int)s);
+        *p++ = '.';
+        put_s(put_i(p, (int)(s * 10.0f) % 10), "s");
+    }
+}
+static int syn_held(void) { return ui.keys || ui.note; }
+
+/* ENV: the envelope as a hill. ATTACK the climb (pink), DECAY the fall (lavender), SUSTAIN the plateau's
+ * height (mint), RELEASE the slope down when you let go (peach); each part as wide as it lasts (on a
+ * log scale), its time under it. A note runs a light along it in real time: up, down, waiting on the
+ * plateau while held, down when let go; the bar on the right is the level now */
+static void page_env(void)
+{
+    static float vs[4], pos, lvl;
+    static int was;
+    static uint32_t on_t, off_t;
+    float a, d, s, r, wa, wd, ws = 46.0f, wr, x0 = 18.0f, top = 18.0f, base = 104.0f, xs, ys, now_s, lv;
+    int j, held = syn_held();
+    uint32_t now = plat_ms();
+    char t[12];
+    for (j = 0; j < 4; j++)
+        vs[j] = ease(vs[j], syn_p01(SP_ATK + j), 20.0f);
+    a = vs[0]; d = vs[1]; s = vs[2]; r = vs[3];
+    wa = 8.0f + a * 46.0f; wd = 8.0f + d * 46.0f; wr = 8.0f + r * 56.0f;
+    xs = x0 + wa + wd;
+    ys = base - (base - top) * s;
+    if (held && !was)
+        on_t = ui.note_t ? ui.note_t : now;
+    if (!held && was)
+        off_t = now;
+    was = held;
+    /* where the note is: the playhead's x and its level */
+    if (held || now - off_t < 12000u) {
+        float ta = ktime_s(a), td = ktime_s(d), tr = ktime_s(r);
+        if (held) {
+            now_s = (float)(now - on_t) / 1000.0f;
+            if (now_s < ta) {
+                lv = now_s / ta;
+                pos = x0 + wa * lv;
+            } else {
+                float k = fm_expf(-(now_s - ta) / td);
+                lv = s + (1.0f - s) * k;
+                pos = now_s - ta < td * 4.0f ? x0 + wa + wd * (1.0f - k) : xs + fm_fmodf_pos((now_s - ta - td * 4.0f) * 18.0f, ws);
+            }
+            lvl = lv;
+        } else {
+            float k = fm_expf(-(float)(now - off_t) / 1000.0f / tr);
+            lv = lvl * k;
+            pos = xs + ws + wr * (1.0f - k);
+        }
+    } else {
+        lv = 0.0f;
+        pos = -1.0f;
+    }
+    /* the hill, filled faintly, each part in its colour */
+    {
+        float px[5] = {x0, x0 + wa, xs, xs + ws, xs + ws + wr}, py[5] = {base, top, ys, ys, base};
+        int32_t x;
+        for (x = (int32_t)x0; x < (int32_t)px[4]; x++) {
+            float fx = (float)x + 0.5f, y;
+            int seg = fx < px[1] ? 0 : fx < px[2] ? 1 : fx < px[3] ? 2 : 3;
+            float u = (fx - px[seg]) / fm_maxf(px[seg + 1] - px[seg], 1.0f);
+            if (seg == 1 || seg == 3)                  /* the falls are exponential */
+                u = (1.0f - fm_expf(-u * 4.0f)) / (1.0f - fm_expf(-4.0f));
+            y = py[seg] + (py[seg + 1] - py[seg]) * u;
+            wcol(x, y, base, 1.0f, kc(seg), 0.10f + (pos >= 0.0f && fx <= pos ? 0.22f : 0.0f));
+        }
+        for (j = 0; j < 4; j++) {
+            int c, n = 24;
+            float lx = px[j], ly = py[j];
+            for (c = 1; c <= n; c++) {
+                float u = (float)c / (float)n, uu = (j == 1 || j == 3) ? (1.0f - fm_expf(-u * 4.0f)) / (1.0f - fm_expf(-4.0f)) : u;
+                float nx = px[j] + (px[j + 1] - px[j]) * u, ny = py[j] + (py[j + 1] - py[j]) * uu;
+                thick(lx, ly, nx, ny, 1.4f * kz(j), kc(j));
+                lx = nx;
+                ly = ny;
+            }
+        }
+        cv_rect(14, (int32_t)base + 1, 212, 1, C_LINE);
+        /* the times under the parts; SUSTAIN's level on its plateau */
+        fmt_time(t, ktime_s(a));
+        text_c((int32_t)(x0 + wa * 0.5f), (int32_t)base + 6, &FONT_T, t, kc(0));
+        fmt_time(t, ktime_s(d));
+        text_c((int32_t)(x0 + wa + wd * 0.5f), (int32_t)base + 16, &FONT_T, t, kc(1));
+        put_s(put_i(t, (int)(s * 100.0f + 0.5f)), "%");
+        text_c((int32_t)(xs + ws * 0.5f), (int32_t)ys - 12, &FONT_T, t, kc(2));
+        fmt_time(t, ktime_s(r));
+        text_c((int32_t)(xs + ws + wr * 0.5f), (int32_t)base + 6, &FONT_T, t, kc(3));
+    }
+    if (pos >= 0.0f) {                                 /* the note's light, riding the hill */
+        float py = base - (base - top) * lv;
+        disc(pos, py, 6.0f, sfade(C_ACT, 0.35f));
+        disc(pos, py, 3.0f, C_INK);
+    }
+    /* the level now: a bar at the right edge */
+    fbox(228.0f, top, 6.0f, base - top, 3.0f, C_LINE, 0.8f);
+    if (lv > 0.01f)
+        fbox(228.0f, base - (base - top) * lv, 6.0f, (base - top) * lv, 3.0f, C_ACT, 1.0f);
+    if (pos < 0.0f)
+        text_c(120, (int32_t)top - 4, &FONT_T, "PLAY A KEY", C_DIM);
+}
+
+/* LFO: the wave it moves things with, travelling at its RATE (pink; above a few Hz drawn as the blur
+ * of its swing), as tall as its DEPTH (lavender brackets), and on the right what it moves, moving:
+ * TARGET (mint) PITCH a note going up and down, CUTOFF a filter's slope, AMP a pulsing disc, SHAPE a
+ * wave between round and square. VOICES (peach): one dot (MONO) or four (POLY) */
+static void page_lfo(void)
+{
+    static float ph, vr, vd;
+    float hz, depth, mid = 60.0f, amp, l, seen, py = 0.0f;
+    int32_t x;
+    int dest = ui.syn[SP_LDEST] & 3, mono = ui.syn[SP_MONO] & 1, k;
+    vr = ease(vr, (float)ui.syn[SP_LRATE], 20.0f);
+    vd = ease(vd, syn_p01(SP_LDEPTH), 20.0f);
+    hz = 0.05f * fm_exp2f(vr * (8.64f / 127.0f));
+    depth = vd;
+    ph = fm_fmodf_pos(ph + hz * sc_dt, 1.0f);
+    l = fm_sinf(ph * FM_TWO_PI) * depth;               /* the LFO's value now, -1..1 */
+    amp = 6.0f + depth * 34.0f;
+    seen = fm_minf(hz, 3.0f);                          /* what the eye can follow */
+    for (x = 14; x < 160; x++) {
+        float u = (float)(x - 14) / 146.0f, y;
+        float cyc = 2.0f;                              /* two cycles across */
+        y = mid - fm_sinf((u * cyc - ph * seen / fm_maxf(hz, 0.001f)) * FM_TWO_PI) * amp;
+        if (hz > 3.0f)                                 /* fast: its swing as a blur */
+            wcol(x, mid - amp, mid + amp, 1.0f, kc(0), 0.12f + 0.1f * sat(hz / 20.0f));
+        if (x > 14)
+            wcol(x, py, y, 1.4f * kz(0), kc(0), hz > 3.0f ? 0.55f : 1.0f);
+        py = y;
+    }
+    cv_rect(14, (int32_t)mid, 146, 1, C_LINE);
+    fbox(10.0f, mid - amp, 2.0f * kz(1), amp * 2.0f, 1.0f, kc(1), 0.9f);   /* DEPTH */
+    fbox(10.0f, mid - amp, 6.0f, 1.5f, 0.5f, kc(1), 0.9f);
+    fbox(10.0f, mid + amp - 1.5f, 6.0f, 1.5f, 0.5f, kc(1), 0.9f);
+    {
+        char t[12], *p = put_i(t, (int)hz);
+        *p++ = '.';
+        put_s(put_i(p, (int)(hz * 10.0f) % 10), " HZ");
+        text_c(87, 104, &FONT_T, t, kc(0));
+    }
+    /* what it moves */
+    fbox(170.0f, 20.0f, 60.0f, 80.0f, 8.0f, C_LINE, 0.45f);
+    if (kfoc[2] > 0.01f)
+        fbox(170.0f, 20.0f, 60.0f, 80.0f, 8.0f, C_KNOB(2), kfoc[2] * 0.18f);
+    switch (dest) {
+    case 0:                                            /* PITCH: a note, up and down */
+        cv_rect(176, 60, 48, 1, dim(C_LINE, 12));
+        disc(200.0f, 60.0f - l * 24.0f, 6.0f * kz(2), kc(2));
+        thick(205.0f, 60.0f - l * 24.0f, 205.0f, 44.0f - l * 24.0f, 1.5f, kc(2));
+        break;
+    case 1: {                                          /* CUTOFF: the slope slides */
+        float fc = 196.0f + l * 18.0f, lx = 176.0f, ly = 50.0f;
+        int32_t c;
+        for (c = 177; c <= 224; c++) {
+            float y = (float)c < fc ? 50.0f : 50.0f + ((float)c - fc) * 1.6f;
+            thick(lx, ly, (float)c, fm_minf(y, 92.0f), 1.3f * kz(2), kc(2));
+            lx = (float)c;
+            ly = fm_minf(y, 92.0f);
+        }
+        break;
+    }
+    case 2:                                            /* AMP: a disc, breathing */
+        disc(200.0f, 60.0f, (10.0f + 12.0f * (0.5f + 0.5f * l)) * kz(2), sfade(kc(2), 0.4f + 0.6f * (0.5f + 0.5f * l)));
+        break;
+    default: {                                         /* SHAPE: round to square */
+        float sq = 0.5f + 0.5f * l, lx = 176.0f, ly = 60.0f;
+        int32_t c;
+        for (c = 177; c <= 224; c++) {
+            float s = fm_sinf((float)(c - 176) / 48.0f * FM_TWO_PI * 1.5f), y;
+            y = 60.0f - 18.0f * (s * (1.0f - sq) + (s > 0.0f ? 1.0f : -1.0f) * sq * fm_minf(fm_fabsf(s) * 6.0f, 1.0f));
+            thick(lx, ly, (float)c, y, 1.3f * kz(2), kc(2));
+            lx = (float)c;
+            ly = y;
+        }
+        break;
+    }
+    }
+    text_c(200, 104, &FONT_T, SN_DEST[dest], kc(2));
+    for (k = 0; k < (mono ? 1 : 4); k++)               /* VOICES */
+        disc(200.0f - (mono ? 0.0f : 13.5f) + (float)k * 9.0f, 116.0f, 2.6f * kz(3), kc(3));
+    text_c(200, 124, &FONT_T, mono ? "MONO" : "POLY", kc(3));
+}
+
+/* ARP: the held notes as steps, low to high, in the order the arp takes them; a light jumps to the one
+ * it plays (at its RATE, lavender ticks along the floor: one per note). ARP off: the notes as a chord,
+ * stacked. CHORD (mint) shows its notes on each key; HOLD (peach) a latch over them */
+static void page_arp(void)
+{
+    static float glow[24] X0X_POOL;
+    static uint32_t last_cnt;
+    uint8_t h[24];
+    int n = held_notes(h), i, j, mode = proj.set.harm[4], rate = proj.set.harm[5] % ENGINE_NARPRATE, cur;
+    float w, x0 = 16.0f, base = 100.0f;
+    static const uint8_t TICKS[ENGINE_NARPRATE] = {4, 8, 12, 16, 24, 32};   /* the arp's notes per bar */
+    for (i = 1; i < n; i++)                            /* low to high */
+        for (j = i; j > 0 && h[j - 1] > h[j]; j--) {
+            uint8_t s = h[j]; h[j] = h[j - 1]; h[j - 1] = s;
+        }
+    if (mode == 2)                                     /* DOWN: high to low */
+        for (i = 0; i < n / 2; i++) {
+            uint8_t s = h[i]; h[i] = h[n - 1 - i]; h[n - 1 - i] = s;
+        }
+    cur = n ? (int)(eng_arp_notes % (uint32_t)n) : -1;
+    if (mode == 3 && n > 1) {                          /* UP/DOWN: there and back */
+        int p = (int)(eng_arp_notes % (uint32_t)(2 * n - 2));
+        cur = p < n ? p : 2 * n - 2 - p;
+    }
+    if (eng_arp_notes != last_cnt && cur >= 0) {
+        glow[cur] = 1.0f;
+        last_cnt = eng_arp_notes;
+    }
+    for (i = 0; i < 24; i++)
+        glow[i] = ease(glow[i], 0.0f, 9.0f);
+    w = n ? fm_minf(34.0f, 200.0f / (float)n) : 34.0f;
+    for (i = 0; i < TICKS[rate]; i++) {                /* RATE: the floor's ticks, one per note in a bar */
+        float tx = 16.0f + (float)i * 208.0f / (float)TICKS[rate], beat = (float)(i * 4 % TICKS[rate] == 0);
+        fbox(tx, base + 5.0f, 1.6f * kz(1), 3.0f + beat * 3.0f, 0.8f, kc(1), 0.75f + 0.25f * beat);
+    }
+    for (i = 0; i < n; i++) {
+        float y = base - 8.0f - note_pos(h[i]) * 70.0f, x = mode ? x0 + (float)i * w : 104.0f;
+        float g = mode ? glow[i] : 0.6f;
+        fbox(x, y, w - 4.0f, base - y, 4.0f, mixc(C_LINE, kc(0), 0.35f + 0.65f * g), 0.5f + 0.5f * g);
+        fbox(x, y, w - 4.0f, 4.0f, 2.0f, mixc(kc(0), C_INK, g), 1.0f);
+        if (proj.set.harm[3])                          /* CHORD: its notes, dots in the bar */
+            for (j = 0; j < 3; j++)
+                disc(x + (w - 4.0f) * 0.5f, y + 10.0f + (float)j * 7.0f, 1.8f * kz(2), sfade(kc(2), 0.6f + 0.4f * g));
+    }
+    if (proj.set.harm[6])                              /* HOLD: the latch over them */
+        thick(14.0f, 16.0f, 226.0f, 16.0f, 2.0f * kz(3), kc(3));
+    if (!n)
+        text_c(120, 50, &FONT_XS, mode ? "HOLD KEYS: THEY PLAY IN TURN" : "ARP OFF: KEYS PLAY AS THEY ARE", C_DIM);
+}
+
+/* SEL: the twelve notes round (C on top), turning smoothly to a new KEY (pink) so the key note stays on
+ * top; the SCALE's notes lit (lavender), the ones you play flash; MODE (mint) LOCK closes the ring
+ * (only its notes play), HINT leaves it open */
+static void page_scale(void)
+{
+    static float rot;
+    static float flash[12] X0X_POOL;
+    int key = proj.set.harm[0] % 12, i, lock = proj.set.harm[2] == 1;
+    uint32_t pcs = syn_held_pcs();
+    float target = -(float)key * 0.5236f, d = target - rot;
+    char t[24];
+    while (d > FM_PI) d -= FM_TWO_PI;
+    while (d < -FM_PI) d += FM_TWO_PI;
+    rot = ease(rot, rot + d, 9.0f);
+    if (lock)
+        circle(120.0f, 52.0f, 30.0f, sfade(kc(2), 0.7f));
+    for (i = 0; i < 12; i++) {
+        float a = (float)i * 0.5236f + rot - 1.5708f, x = 120.0f + fm_cosf(a) * 30.0f, y = 52.0f + fm_sinf(a) * 30.0f;
+        int dg = scale_degree(i, proj.set.harm[0], proj.set.harm[1]);
+        flash[i] = ease(flash[i], (pcs >> i & 1u) ? 1.0f : 0.0f, 14.0f);
+        if (flash[i] > 0.02f)
+            disc(x, y, 9.0f + flash[i] * 3.0f, sfade(C_ACT, flash[i] * 0.45f));
+        disc(x, y, dg == 0 ? 7.0f * kz(0) : dg > 0 ? 5.0f * kz(1) : 2.5f, dg == 0 ? kc(0) : dg > 0 ? kc(1) : C_LINE);
+        if (dg >= 0) {
+            text_c((int32_t)(120.0f + fm_cosf(a) * 46.0f), (int32_t)(52.0f + fm_sinf(a) * 46.0f) - 4, &FONT_T, HNOTE_N[i],
+                   dg == 0 ? kc(0) : sfade(kc(1), 0.8f));
+        }
+    }
+    put_s(put_s(put_s(t, HNOTE_N[key]), " "), SCALE_N[proj.set.harm[1] % NSCALE]);
+    text_c(120, vc(&FONT_M, 100, 22), &FONT_M, t, C_INK);
+    text_c(120, vc(&FONT_XS, 122, 12), &FONT_XS, lock ? "LOCK: ONLY THE LIT NOTES PLAY" : "HINT: THE KEYS LIGHT THE SCALE", kc(2));
+}
+
+static void draw_synpage(void)
+{
+    sc_clock();
+    focus_run();
+    if (syn_acid() && ui.page != P_SCALE) {
+        draw_soon();
+        return;
+    }
+    switch (ui.page) {
+    case P_ENV: page_env(); break;
+    case P_LFO: page_lfo(); break;
+    case P_ARP: page_arp(); break;
+    default: page_scale(); break;
+    }
+}
+
 /* FX: the slots as tabs, the slot's picture */
 /* ---- FX: one picture per slot, in the SYNTH scenes' manner (the same smoothness rules and helpers):
  * each knob's part in its colour, lit while it turns; the pictures move with the master's sound.
@@ -4360,7 +4651,7 @@ static void draw_main(void)
     case P_ENV:
     case P_LFO:
     case P_ARP:
-    case P_SCALE: draw_soon(); break;
+    case P_SCALE: draw_synpage(); break;
     case P_FX: draw_fx(); break;
     case P_GLO: draw_glo(); break;
     default: break;
