@@ -264,12 +264,20 @@ SEND knobs (DRUM home, SYNTH EDIT) set how much of each voice goes to the delay 
 
 | Slot | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 | Picture |
 |---|---|---|---|---|---|
+| TRACK | FILTER (the track's own DJ filter: left low-pass, right high-pass, middle off) | RESO | DRIVE | LEVEL | both tracks as tones: the filter's curve over them, the one you play big |
 | FILTER | FILTER (TYPE DJ: left low-pass, right high-pass, middle off) or CUTOFF (LP, BP, HP) | RESO | TYPE: DJ, LP, BP, HP | | the filter's curve over the spectrum, and your sound through it |
 | COLOR | DRIVE | TYPE: OFF, DIODE, SOFT, SAT, FUZZ, PDIST, FOLD, CRUSH, TAPE | WOBBLE (wow and flutter, as a worn tape) | COMP | your sound's wave through the character; tape reels for TAPE and WOBBLE |
 | DELAY | TIME | FEEDBACK | TONE | PING (the echoes left and right) | the echoes, spaced by the time, pulsing in its rhythm |
 | SPACE | TYPE: ROOM, HALL, SPRING | SIZE | TONE | MIX | a room, a hall's arches or a spring, with your hits rippling through |
 | PUMP | AMOUNT | RELEASE | | | the mix ducking on the kick, over time |
 | PERFORM | | | | | the white keys 1–8 play effects on the whole mix (below) |
+
+### TRACK
+
+The first slot is per track: in DRUM mode its knobs work on the drums, in SYNTH mode on the synth.
+Each track has its own drive and DJ filter, before its sends, so the delay and the space hear it as
+it sounds. Filter only the drums while the bass stays open, or drive the synth and not the beat. The
+other slots (FILTER to PUMP) are for the whole mix.
 
 ### PERFORM
 

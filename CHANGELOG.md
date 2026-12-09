@@ -2,6 +2,13 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.1.0 – unreleased
+
+- **Effects per track:** a new first FX slot, TRACK. The drums and the synth each get their own
+  drive, DJ filter with resonance, and level; the knobs work on the track of the mode you are in.
+  The delay and the space hear each track as it is filtered.
+- Older projects open with the track filters off.
+
 ## 1.0.2 – unreleased
 
 - **SPEAKER** (GLO): OFF keeps the FM-1 silent unless headphones or a cable are in the jack, so it
