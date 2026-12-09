@@ -36,8 +36,8 @@ static const char *const MODE_N[2] = {"DRUM", "SYNTH"};
 enum { P_HOME, P_EDIT, P_SEQ, P_MUTE, P_ENV, P_LFO, P_ARP, P_SCALE, P_FX, P_GLO, P_PERF, NPAGES };
 static const char *const PAGE_N[NPAGES] = {"HOME", "EDIT", "SEQ", "MUTE", "ENVELOPE", "LFO", "ARP", "KEY + SCALE",
                                            "FX", "SETTINGS", "PERFORMANCE"};
-enum { FX_FILTER, FX_COLOR, FX_DELAY, FX_SPACE, FX_PUMP, FX_PERFORM, NFXSLOTS };
-static const char *const FXSLOT_N[NFXSLOTS] = {"FILTER", "COLOR", "DELAY", "SPACE", "PUMP", "PERFORM"};
+enum { FX_TRACK, FX_FILTER, FX_COLOR, FX_DELAY, FX_SPACE, FX_PUMP, FX_PERFORM, NFXSLOTS };
+static const char *const FXSLOT_N[NFXSLOTS] = {"TRACK", "FILTER", "COLOR", "DELAY", "SPACE", "PUMP", "PERFORM"};
 static uint8_t perf_keys;                             /* FX > PERFORM: the pads held (bit: PF_*) */
 
 /* instruments and their flavors (SPEC.md 6, 7): the drums' in amen_kits.h; the synth's come in M3 */
@@ -1038,7 +1038,15 @@ static void pset(int t, int v, int i, int val)
                           &proj.sound.v[T_MST][0][MST_MAKEUP]);
     else if (t == T_MST && i == MST_DJF && !proj.sound.v[T_MST][0][MST_FTYPE])
         master_djf_pots(val, &proj.sound.v[T_MST][0][MST_MODE], &proj.sound.v[T_MST][0][MST_CUTOFF]);
-    else if (t == T_MST && i == MST_FTYPE) {          /* AMEN-1: as master_set */
+    if (t == T_MIX && (i == MX_LEVEL || i >= MX_FILT) && (v == PART_909 || v == PART_808 || v == PART_303A || v == PART_BRK)) {
+        int twin = v == PART_909 ? PART_808 : v == PART_808 ? PART_909 : v == PART_303A ? PART_BRK : PART_303A;
+        if (proj.sound.v[T_MIX][twin][i] != val) {    /* AMEN-1: a track is both its machines (909 and 808;
+                                                       * ACID and the synth): the one not playing follows */
+            proj.sound.v[T_MIX][twin][i] = (uint8_t)val;
+            engine_set(T_MIX, twin, i, val);
+        }
+    }
+    if (t == T_MST && i == MST_FTYPE) {               /* AMEN-1: as master_set */
         if (!val)
             master_djf_pots(proj.sound.v[T_MST][0][MST_DJF], &proj.sound.v[T_MST][0][MST_MODE], &proj.sound.v[T_MST][0][MST_CUTOFF]);
         else
@@ -1150,6 +1158,14 @@ static void page_knobs(knob_t k[4])
         break;
     case P_FX:
         switch (ui.fx) {
+        case FX_TRACK: {                              /* the mode's track: its own insert, and its level */
+            int p = ui.mode == M_DRUM ? kit() : syn_acid() ? PART_303A : PART_BRK;
+            k[0] = KN(K_PARAM, T_MIX, p, MX_FILT, 0, "FILTER");
+            k[1] = KN(K_PARAM, T_MIX, p, MX_RESO, 0, "RESO");
+            k[2] = KN(K_PARAM, T_MIX, p, MX_DRIVE, 0, "DRIVE");
+            k[3] = KN(K_PARAM, T_MIX, p, MX_LEVEL, 0, "LEVEL");
+            break;
+        }
         case FX_FILTER:                               /* TYPE DJ: one knob, low-pass left, high-pass right */
             k[0] = pget(T_MST, 0, MST_FTYPE) ? KN(K_PARAM, T_MST, 0, MST_CUTOFF, 0, "CUTOFF")
                                              : KN(K_PARAM, T_MST, 0, MST_DJF, 0, "FILTER");
@@ -1586,7 +1602,10 @@ static int is_pan(const knob_t *k)
     const x0x_param_t *d = k->kind == K_PARAM ? engine_param(k->t, k->v, k->i) : 0;
     return d && same_ci(d->name, "Pan");
 }
-static int bipolar(const knob_t *k) { return is_pan(k) || (k->kind == K_PARAM && k->t == T_MST && k->i == MST_DJF); }
+static int bipolar(const knob_t *k)
+{
+    return is_pan(k) || (k->kind == K_PARAM && ((k->t == T_MST && k->i == MST_DJF) || (k->t == T_MIX && k->i == MX_FILT)));
+}
 static void kset(const knob_t *k, int v)
 {
     int m = kmax(k);
@@ -1675,6 +1694,15 @@ static void kvalue(const knob_t *k, int v, char *num, char *unit)
         put_s(num, caps_of(d->names[v <= d->max ? v : 0]));
     } else if (k->t == T_MST) {
         engine_master_format(k->i, num);
+    } else if (k->t == T_MIX && k->i == MX_FILT) {    /* AMEN-1: as the master's FILTER reads */
+        if (v < 60) {
+            put_i(put_s(num, "LP "), v * 100 / 60);
+            put_s(unit, "%");
+        } else if (v > 68) {
+            put_i(put_s(num, "HP "), (v - 69) * 100 / 58);
+            put_s(unit, "%");
+        } else
+            put_s(num, "OFF");
     } else if (is_pan(k)) {
         if (v == 64)
             put_s(num, "C");
@@ -4420,6 +4448,75 @@ static void fx_perform(float t)
     (void)t;
 }
 
+/* TRACK: each track's own insert (engine.c trk_process), the track of the mode you are in on the
+ * knobs, the other one below, smaller. A track is drawn as a tone: its harmonics as the filter leaves
+ * them (a low-pass takes the upper ones away, a high-pass the lower; RESO lifts the one at the cutoff),
+ * squared off by DRIVE, as tall as LEVEL and moving with the track's own peak. The filter's curve over
+ * it in FILTER's colour, the cutoff's resonance a dot in RESO's. */
+static int trk_part(int mode) { return mode == M_DRUM ? kit() : syn_acid() ? PART_303A : PART_BRK; }
+static float trk_gain(int fp, float rs, float h)     /* the filter's gain on harmonic h (a likeness) */
+{
+    float r, x;
+    if (fp < 60) {
+        r = 1.0f + (float)fp / 60.0f * 9.0f;           /* the cutoff, in harmonics */
+        x = h / r;
+        return 1.0f / (1.0f + x * x * x * x) * (1.0f + rs * 2.5f * fm_expf(-(x - 1.0f) * (x - 1.0f) * 6.0f));
+    }
+    if (fp > 68) {
+        r = 1.0f + (float)(fp - 69) / 58.0f * 7.0f;
+        x = h / r;
+        return x * x * x * x / (1.0f + x * x * x * x) * (1.0f + rs * 2.5f * fm_expf(-(x - 1.0f) * (x - 1.0f) * 6.0f));
+    }
+    return 1.0f;
+}
+static void trk_lane(int mode, float y0, float h, float big, float t)
+{
+    static float pkg[2];
+    int part = trk_part(mode), fp = pget(T_MIX, part, MX_FILT), c, hh;
+    float rs = (float)pget(T_MIX, part, MX_RESO) / 127.0f, dr = (float)pget(T_MIX, part, MX_DRIVE) / 127.0f;
+    float lv = (float)pget(T_MIX, part, MX_LEVEL) / 127.0f, a[7], py = 0.0f, mid = y0 + h * 0.5f;
+    float dg = 1.0f + dr * 5.0f, nrm = 0.0f, amp;
+    uint16_t wc = big > 0.5f ? kc(2) : kneutral(C_GRAY), fc = big > 0.5f ? kc(0) : kneutral(C_DIM);
+    pkg[mode] = ease(pkg[mode], fm_minf((float)eng_peak[part] / 16000.0f, 1.0f), 10.0f);
+    for (hh = 1; hh <= 6; hh++) {
+        a[hh] = trk_gain(fp, rs, (float)hh) / (float)hh;
+        nrm += a[hh];
+    }
+    amp = (h * 0.42f) * (0.25f + 0.75f * lv) * (0.35f + 0.65f * pkg[mode]) / fm_maxf(nrm, 0.3f) * fm_minf(nrm, 1.4f);
+    fbox(4.0f, y0, 232.0f, h, 6.0f, C_LINE, 0.35f + 0.25f * big);
+    text_c(30, (int32_t)(y0 + 3.0f), &FONT_XS, mode == M_DRUM ? "DRUM" : "SYNTH", big > 0.5f ? mode_col() : C_GRAY);
+    fbox(8.0f, y0 + h - 4.0f - (h - 16.0f) * lv, 3.0f, (h - 16.0f) * lv, 1.5f, big > 0.5f ? kc(3) : kneutral(C_DIM), 1.0f);   /* LEVEL */
+    for (c = 0; c < 212; c++) {                       /* the tone: two cycles, drifting */
+        float u = (float)c / 212.0f * FM_TWO_PI * 2.0f + t * 1.3f, s = 0.0f, y;
+        for (hh = 1; hh <= 6; hh++)
+            s += a[hh] * fm_sinf(u * (float)hh);
+        s = fm_tanhf(s * dg / fm_maxf(nrm, 0.3f)) / fm_tanhf(dg) * fm_maxf(nrm, 0.3f);
+        y = mid - s * amp;
+        if (c)
+            wcol(18 + c, py, y, (1.2f + dr * 1.6f * big) * (big > 0.5f ? kz(2) : 1.0f), wc, 1.0f);
+        py = y;
+    }
+    if (fp < 60 || fp > 68) {                         /* the filter's curve across the lane */
+        float px = 0.0f, pyc = 0.0f;
+        for (c = 0; c <= 40; c++) {
+            float hx = 0.5f + (float)c / 40.0f * 9.5f, g = fm_minf(trk_gain(fp, rs, hx), 2.5f), x = 18.0f + (float)c / 40.0f * 212.0f;
+            float y = y0 + h - 4.0f - g / 2.5f * (h - 10.0f);
+            if (c)
+                aline(px, pyc, x, y, fc, big > 0.5f ? 0.9f : 0.5f);
+            px = x;
+            pyc = y;
+        }
+    }
+}
+static void fx_track(float t)
+{
+    static float m = 0.0f;
+    int other = ui.mode == M_DRUM ? M_SYNTH : M_DRUM;
+    m = ease(m, (float)ui.mode, 12.0f);
+    trk_lane(ui.mode, 22.0f, 74.0f, 1.0f, t);
+    trk_lane(other, 100.0f, 36.0f, 0.0f, t);
+}
+
 static void draw_fx(void)
 {
     static float tabx;
@@ -4428,14 +4525,15 @@ static void draw_fx(void)
     focus_run();
     fx_level_run();
     fx_knobs_run();
-    tabx = ease(tabx, (float)(ui.fx * 40), 18.0f);
-    fbox(tabx + 1.0f, 2.0f, 38.0f, 15.0f, 4.0f, mode_col(), 1.0f);   /* the tab, sliding */
+    tabx = ease(tabx, (float)(ui.fx * 34), 18.0f);
+    fbox(tabx + 1.0f, 2.0f, 32.0f, 15.0f, 4.0f, mode_col(), 1.0f);   /* the tab, sliding */
     for (i = 0; i < NFXSLOTS; i++) {
-        static const char *const S[NFXSLOTS] = {"FILTR", "COLOR", "DELAY", "SPACE", "PUMP", "PERF"};
-        float near = sat(1.0f - fm_fabsf(tabx - (float)(i * 40)) / 40.0f);
-        text_c(i * 40 + 20, vc(&FONT_T, 2, 15), &FONT_T, S[i], mixc(C_GRAY, C_ONFILL, near));
+        static const char *const S[NFXSLOTS] = {"TRK", "FILT", "COLR", "DLY", "SPC", "PUMP", "PERF"};
+        float near = sat(1.0f - fm_fabsf(tabx - (float)(i * 34)) / 34.0f);
+        text_c(i * 34 + 17, vc(&FONT_T, 2, 15), &FONT_T, S[i], mixc(C_GRAY, C_ONFILL, near));
     }
     switch (ui.fx) {
+    case FX_TRACK: fx_track(sc_t); break;
     case FX_FILTER: fx_filter(sc_t); break;
     case FX_COLOR: fx_color(sc_t); break;
     case FX_DELAY: fx_delay(sc_t); break;

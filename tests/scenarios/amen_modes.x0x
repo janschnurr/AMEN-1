@@ -70,19 +70,22 @@ expect step0.9 1
 tap FX
 expect page 8
 expect fx 0
+shot fx_track.png
+tap FX
+expect fx 1
 wait 100
 shot fx_filter.png
 tap FX
-expect fx 1
+expect fx 2
 shot fx_color.png
 tap FX
-expect fx 2
+expect fx 3
 shot fx_delay.png
 tap FX
-expect fx 3
+expect fx 4
 shot fx_space.png
 tap FX
-expect fx 4
+expect fx 5
 wait 100
 shot fx_pump.png
 # SELECT: SYNTH, with a wipe

@@ -88,7 +88,7 @@ int main(void)
                     break;
             }
         }
-    CHECK(mapped == 125, "%d CCs mapped (125: 909 37, 808 38, two 303s 32, the break 7, the mix 11)", mapped);
+    CHECK(mapped == 140, "%d CCs mapped (140: 909 37, 808 38, two 303s 32, the break 7, the mix 26: AMEN-1 adds each part's FILTER, RESO, DRIVE)", mapped);
     /* a part's level also goes out on MIX MIDI CH's 102-106 */
     nsent = 0;
     engine_cc_send(T_MIX, PART_303B, MX_LEVEL, 100);

@@ -563,6 +563,9 @@ int project_load(void)
             proj.sound.v[T_FX][0][FX_DL_PING] ? 127 : 0;
     if (sound_ok && proj.set.snd_rev < 7)             /* before the 303's drive was rescaled */
         sound_rev7();
+    if (sound_ok && proj.set.snd_rev < 8)             /* AMEN-1: before the tracks' inserts: their filters off */
+        for (i = 0; i < NPARTS; i++)
+            proj.sound.v[T_MIX][i][MX_FILT] = 64;
     proj.set.snd_rev = PROJ_SND_REV;
     return bad ? -1 : 0;
 }

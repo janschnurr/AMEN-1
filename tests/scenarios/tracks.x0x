@@ -1,0 +1,42 @@
+# M5+: FX > TRACK. Each track has its own drive and DJ filter before its sends; the knobs work on the
+# track of the mode you are in. Closing the drum track's low-pass quietens the beat; the setting is
+# the drum track's (both machines), saved, and the synth track stays open.
+wait 300
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+tapkey b1
+tapkey w2
+tapkey w10
+tap PLAY
+wait 500
+peakreset
+wait 1000
+expect peak_db_min -20
+tap FX
+expect fx 0
+turn K1 -64 200
+expect sound5.0.4 0
+expect sound5.1.4 0
+expect sound5.4.4 64
+wait 600
+peakreset
+wait 1000
+expect peak_db_max -24
+# open again: as loud as before
+turn K1 64 200
+expect sound5.0.4 64
+wait 600
+peakreset
+wait 1000
+expect peak_db_min -20
+# the synth's track: its own knob, the drums' left alone
+turn SELECT 1
+expect mode 1
+tap FX
+expect fx 0
+turn K3 40 100
+expect sound5.4.6 40
+expect sound5.2.6 40
+expect sound5.0.6 0

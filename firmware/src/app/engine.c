@@ -94,9 +94,60 @@ static void guard_apply(void)
 
 /* mixer: per part Level, Rev send, Dly send (a drum machine's add to its voices' own sends) */
 static const x0x_param_t MIX_P[MX_NPARAMS] = {{"LEVEL", 127, 100, 0}, {"REV", 127, 0, 0}, {"DLY", 127, 0, 0},
-                                               {"PAN", 127, 64, 0}};
+                                               {"PAN", 127, 64, 0},
+                                               {"FILTER", 127, 64, 0}, {"RESO", 127, 0, 0}, {"DRIVE", 127, 0, 0}};
 static const char *const PART_NAMES[NPARTS] = {"909", "808", "303 A", "303 B", "BREAK"};
 static float mix_level[NPARTS], mix_rev[NPARTS], mix_dly[NPARTS];
+/* AMEN-1: each part's insert (FX > TRACK): drive, then a DJ filter (left of the middle a low-pass
+ * closing, right of it a high-pass opening; a topology-preserving state-variable filter), on its dry
+ * sides and its sends alike, so the delay and the space hear the track as it sounds. Idle: nothing */
+typedef struct {
+    float ic1[4], ic2[4];       /* the filter, a state per channel (L, R, rev, dly) */
+    float pos, drv;             /* the knobs, gliding */
+    uint8_t fp, rp, dp;         /* the pots (apply_param) */
+} trk_t;
+static trk_t trk[NPARTS] POOL;
+static void trk_process(int p, float *const *ch, int nch, uint32_t n)
+{
+    trk_t *t = &trk[p];
+    float a = fm_minf((float)n / 1100.0f, 1.0f), g, k, a1, a2, a3, fc, dg, comp;
+    int mode, c;
+    uint32_t i;
+    t->pos += ((float)t->fp - t->pos) * a;
+    t->drv += ((float)t->dp * (1.0f / 127.0f) - t->drv) * a;
+    if (fm_fabsf((float)t->fp - t->pos) < 0.01f)
+        t->pos = (float)t->fp;
+    mode = t->pos < 60.0f ? 1 : t->pos > 68.0f ? 2 : 0;
+    if (t->drv > 0.002f) {                            /* drive: a soft clip, its loudness held near */
+        dg = 1.0f + t->drv * 6.0f;
+        comp = 1.0f / (0.6f + 0.4f * dg);
+        for (c = 0; c < nch; c++)
+            for (i = 0; i < n; i++)
+                ch[c][i] = fm_tanhf(ch[c][i] * dg) * comp;
+    }
+    if (!mode) {
+        for (c = 0; c < 4; c++)
+            t->ic1[c] = t->ic2[c] = 0.0f;
+        return;
+    }
+    fc = mode == 1 ? 20.0f * fm_exp2f(t->pos / 60.0f * 10.0f) : 20.0f * fm_exp2f((t->pos - 68.0f) / 59.0f * 9.5f);
+    g = fm_tanf(FM_PI * fm_minf(fc, 19000.0f) / 44100.0f);
+    k = 2.0f - 1.85f * (float)t->rp / 127.0f;
+    a1 = 1.0f / (1.0f + g * (g + k));
+    a2 = g * a1;
+    a3 = g * a2;
+    for (c = 0; c < nch; c++) {
+        float *x = ch[c], i1 = t->ic1[c], i2 = t->ic2[c];
+        for (i = 0; i < n; i++) {
+            float v3 = x[i] - i2, v1 = a1 * i1 + a2 * v3, v2 = i2 + a2 * i1 + a3 * v3;
+            i1 = 2.0f * v1 - i1;
+            i2 = 2.0f * v2 - i2;
+            x[i] = mode == 1 ? v2 : x[i] - k * v1 - v2;
+        }
+        t->ic1[c] = fm_flush(i1);
+        t->ic2[c] = fm_flush(i2);
+    }
+}
 /* pan: a balance law. Centre is full level on both sides (a centred mix is the mono one exactly);
  * turning toward a side fades the other out along a quarter cosine, the near side stays at 1 */
 static float mix_pl[NPARTS] = {1, 1, 1, 1, 1}, mix_pr[NPARTS] = {1, 1, 1, 1, 1};
@@ -207,6 +258,12 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
             mix_dly[v] = (float)val / 127.0f;
         else if (i == MX_PAN)
             x0x_pan_gains(val, &mix_pl[v], &mix_pr[v]);
+        else if (i == MX_FILT)
+            trk[v].fp = (uint8_t)val;
+        else if (i == MX_RESO)
+            trk[v].rp = (uint8_t)val;
+        else if (i == MX_DRIVE)
+            trk[v].dp = (uint8_t)val;
         break;
     case T_MST: master_set(&mst, i, val); break;
     default: break;
@@ -678,7 +735,8 @@ static const uint8_t DRUM_POT[NKIT][NDRUM][3] = {
      {0, 2, 1}, {0, 1, 2}}};
 static const uint8_t DRUM_CC0[3] = {102, 20, 70};       /* voice 1's Level, Tune, Decay; voice k: + k */
 static const uint8_t KIT_ACCENT[NKIT] = {0, 1};         /* the kit's Accent pot */
-static const uint8_t MIX_CC[MX_NPARAMS] = {7, 91, 93, 10};   /* a part's level, sends, pan */
+static const uint8_t MIX_CC[MX_NPARAMS] = {7, 91, 93, 10, 85, 86, 87};   /* a part's level, sends, pan;
+                                                                      * AMEN-1: its filter, reso, drive (CCs GM leaves free) */
 #define MIX_LEVEL_CC 102                                /* MIX MIDI CH: the parts' levels, 102-106 */
 static const struct { uint8_t cc, t, v, i; } MIXCH_MAP[] = {   /* MIX MIDI CH; the aliases last */
     {16, T_FX, 0, FX_DRIVE},       {17, T_MST, 0, MST_COMP1},    {18, T_MST, 0, MST_PUMP},
@@ -1139,6 +1197,10 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
             drum909_pan_settle(&d909);                    /* silent: pans move at once, no glide */
         } else {
             drum909_render_st(&d909, dry_l, dry_r, rev, dly, (int)n);
+            {   /* AMEN-1: its insert (the 909 is alone in the mix so far) */
+                float *const ch[4] = {dry_l, dry_r, rev, dly};
+                trk_process(PART_909, ch, 4, n);
+            }
             mix_targets(PART_909, mix_level[PART_909]);
             for (i = 0; i < n; i++)                       /* the kit send: the whole machine, both sides */
                 mono[i] = (dry_l[i] + dry_r[i]) * 0.5f;   /* (centred: L exactly) */
@@ -1174,6 +1236,8 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
     else
         PROF_ADD(PR_808, pt);                             /* what the first core waited for the second */
     if (d808_was_active) {
+        float *const ch[4] = {t0, tr, t1, t2};
+        trk_process(PART_808, ch, 4, n);              /* AMEN-1: its insert */
         mix_targets(PART_808, mix_level[PART_808]);
         add_glide(dry_l, t0, &mix_glide[PART_808][GL_L], n);
         add_glide(dry_r, tr, &mix_glide[PART_808][GL_R], n);
@@ -1187,6 +1251,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         int p = PART_303A + b;
         if (idle[b])
             continue;
+        trk_process(p, &bb[b], 1, n);                  /* AMEN-1: its insert */
         mix_targets(p, mix_level[p]);
         add_glide(dry_l, bb[b], &mix_glide[p][GL_L], n);
         add_glide(dry_r, bb[b], &mix_glide[p][GL_R], n);
@@ -1196,6 +1261,10 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
     }
     if (!brk_silent_now) {
         float g = mix_level[PART_BRK];
+        {
+            float *const ch[1] = {kbuf};
+            trk_process(PART_BRK, ch, 1, n);          /* AMEN-1: its insert (the synth) */
+        }
         mix_targets(PART_BRK, g);
         add_glide(dry_l, kbuf, &mix_glide[PART_BRK][GL_L], n);
         add_glide(dry_r, kbuf, &mix_glide[PART_BRK][GL_R], n);
@@ -1446,6 +1515,10 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     synth_init();
     fxbus_init(&fx, dly_buf, DLY_LEN);
     perf_init(&perf);
+    for (int p = 0; p < NPARTS; p++) {                /* the inserts: filters off until a sound says */
+        trk[p].fp = 64;
+        trk[p].pos = 64.0f;
+    }
     master_init(&mst);
     seq_init(&seq, patterns);
     seq.song = song;

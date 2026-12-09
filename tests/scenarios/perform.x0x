@@ -16,6 +16,7 @@ tap FX
 tap FX
 tap FX
 tap FX
+tap FX
 expect page 8
 tap PLAY
 wait 500
