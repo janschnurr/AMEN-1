@@ -88,11 +88,9 @@ typedef struct {
     uint32_t dirty;
     uint32_t act_t;                    /* the last time anything was touched (autosave waits for quiet) */
     uint32_t saved_t;                  /* the last autosave */
-    uint32_t trans_t;                  /* when the last mode change began (its wipe), 0 none */
     uint32_t page_t;                   /* when the page last changed (its slide) */
 } ui_t;
 static ui_t ui;
-#define TRANS_MS 220u                  /* the mode change's wipe (SPEC.md 9.3: under 250 ms) */
 #define PAGE_MS 180u                   /* a page turn (SPEC.md 9.3: under 250 ms) */
 
 /* something the project keeps changed: SAVE (or the autosave) has work to do */
@@ -128,7 +126,6 @@ static struct {
 } perf = {.test = PT_IDLE};
 
 static int kit(void) { return DINST[ui.inst[M_DRUM]].kit; }   /* the drum engine: 0 = 909, 1 = 808 */
-static int inst_num(int m) { return m == M_DRUM ? NDINST : NSINST; }
 static int flav_num(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].nflav : SINST[ui.inst[M_SYNTH]].nflav; }
 static const char *inst_name(int m) { return m == M_DRUM ? DINST[ui.inst[M_DRUM]].name : SINST[ui.inst[M_SYNTH]].name; }
 static const sflavor_t *sflav(void) { return &SINST[ui.inst[M_SYNTH]].flav[ui.flav[M_SYNTH]]; }
@@ -624,17 +621,6 @@ static const capm_t *caps(const felucca_font_t *f)
     }
     return &capm[i];
 }
-/* parts of a line ("A 909 GR", "B 909 FL") with a real gap between them: a proportional face's
- * space is too narrow to separate them. A NULL ends the list. */
-static int32_t segs(int32_t x, int32_t y, const felucca_font_t *f, uint16_t c, int32_t gap, const char *a,
-                    const char *b, const char *d, const char *e)
-{
-    const char *p[4] = {a, b, d, e};
-    int i;
-    for (i = 0; i < 4 && p[i]; i++)
-        x = cv_text(x, y, f, p[i], c) + gap;
-    return x;
-}
 
 /* the y to draw f at so its capitals sit centred in [y0, y0 + h) */
 static int32_t vc(const felucca_font_t *f, int32_t y0, int32_t h)
@@ -761,7 +747,6 @@ static void rframe(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16
 /* the radius that suits a box of height h: soft, never round */
 static int32_t rad_of(int32_t h) { return h >= 30 ? 6 : h >= 18 ? 4 : h >= 9 ? 3 : 2; }
 static void box(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { rbox(x, y, w, h, rad_of(h < w ? h : w), c); }
-static void frame(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { rframe(x, y, w, h, rad_of(h < w ? h : w), c); }
 
 /* an anti-aliased disc of radius r (float) at (cx, cy) */
 static void disc(float cx, float cy, float r, uint16_t c)
@@ -1510,11 +1495,13 @@ static void synth_restore(void)
 }
 
 static int8_t page_dir = 1;            /* the page turn's direction: +1 forward (from the left), -1 back */
+static uint32_t footer_t;              /* when the page last showed (its footer's few seconds) */
 static void page_set(int p)
 {
     if (p != ui.page) {                                /* a page turn: the new page uncovered behind a lit edge */
         page_dir = (int8_t)(p > ui.page ? 1 : -1);
         ui.page_t = plat_ms() | 1u;
+        footer_t = plat_ms();
     }
     if (p != ui.page && ui.page != P_GLO && ui.page != P_PERF)
         ui.prev_page = ui.page;
@@ -1523,7 +1510,6 @@ static void page_set(int p)
     ui.arm_t = 0;
 }
 #define V_PERF P_PERF                                  /* editor.c opens the PERF screen and runs its test */
-static void set_view(int v) { page_set(v); }
 
 static void mode_set(int m)
 {
@@ -1536,6 +1522,7 @@ static void mode_set(int m)
     ui.touched = -1;
     page_dir = (int8_t)(m == M_SYNTH ? 1 : -1);        /* a page turn: the synths come after the kits */
     ui.page_t = plat_ms() | 1u;
+    footer_t = plat_ms();
     ann_say(MODE_N[m], 0, ANN_NOW);                    /* to a screen reader: the turn and the tab show it */
 }
 
@@ -2208,7 +2195,6 @@ static uint32_t hit_age(int role)
 }
 static float lvl(int role) { return pot01(kit_target(), veng(role), "Level"); }
 static float pan(int role) { return pot01(kit_target(), veng(role), "Pan") - 0.5f; }
-static float vx(int role) { return (float)black_x(role) + pan(role) * 8.0f + 0.5f; }
 static float decay_ms(int role)              /* how long a hit's picture lasts: the voice's DECAY */
 {
     return 140.0f + pot01(kit_target(), veng(role), "Decay") * 700.0f;
@@ -2217,17 +2203,6 @@ static float fade(uint32_t age, float len)   /* 1 at the hit, falling to 0 at le
 {
     float u = 1.0f - (float)age / len;
     return u > 0.0f ? u * u : 0.0f;
-}
-static uint16_t vcol(int role, float h)      /* a voice's colour: selected pink, others lilac, mint on a hit */
-{
-    if (muted(role))
-        return C_DIM;
-    return blend(role == ui.voice ? C_DRUM : C_AMB, C_ACT, (int)(h * 12.0f));
-}
-static void mute_bar(int role, int32_t y)
-{
-    if (muted(role))
-        cv_rect(black_x(role) - 5, y, 11, 2, C_WARN);
 }
 
 /* concentric anti-aliased rings, n of them from r0 every gap, in one pass over their box; nothing
@@ -2271,12 +2246,6 @@ static void vstate(int role, vstate_t *v)
     v->mu = muted(role);
     if (v->mu)
         v->h = v->ring = 0.0f;
-}
-static uint16_t pcol(int role, const vstate_t *v, uint16_t base)
-{
-    if (v->mu)
-        return C_DIM;
-    return blend(dim(base, 9 + (int)(v->lv * 7.0f)), role == ui.voice ? C_INK : C_ACT, (int)(v->h * 13.0f));
 }
 
 /* SP-12: the picture sampled and held in blocks, as the crusher does to the sound */
@@ -2325,38 +2294,6 @@ static void thick(float x0, float y0, float x1, float y1, float w, uint16_t c)  
     }
 }
 
-/* A: KIT. The instrument drawn as a drum kit, flat and geometric: kick in front with the
- * instrument's badge, toms on it, the floor tom, snare, hats, the cymbals. A hit flashes its piece
- * and rings it as long as it decays; TUNE sizes a drum (lower = bigger), the hats open on the open
- * hat. Each instrument draws it its own way: 808 solid, 909 outlined with an LED, 707 in dots,
- * 606 small, SP-12 crushed */
-static void kit_drum(float cx, float cy, float r, int role, const vstate_t *v, uint16_t base, int style)
-{
-    uint16_t c = pcol(role, v, base);
-    r *= 1.0f + v->h * 0.08f;
-    if (v->ring > 0.0f)
-        circle(cx, cy, r + 2.0f + (1.0f - v->ring) * (6.0f + v->dec * 10.0f), dim(C_ACT, (int)(v->ring * 10.0f)));
-    if (style == 1) {                                  /* outlined, with a red-eye LED */
-        circle(cx, cy, r, c);
-        circle(cx, cy, r - 2.5f, dim(c, 8));
-        disc(cx + r * 0.62f, cy - r * 0.62f, 1.6f, v->h > 0.1f ? C_ACT : dim(C_DRUM, 8));
-    } else if (style == 2) {                           /* 707: dots on a grid inside the shell */
-        int32_t x, y;
-        circle(cx, cy, r, dim(c, 10));
-        for (y = (int32_t)(cy - r); y <= (int32_t)(cy + r); y += 3)
-            for (x = (int32_t)(cx - r); x <= (int32_t)(cx + r); x += 3) {
-                float dx = (float)x - cx, dy = (float)y - cy;
-                if (dx * dx + dy * dy < (r - 2.0f) * (r - 2.0f))
-                    cv_rect(x, y, 2, 2, (x / 3 + y / 3) & 1 ? c : dim(c, 7));
-            }
-    } else {
-        disc(cx, cy, r, dim(c, 6 + (int)(v->tone * 4.0f)));
-        circle(cx, cy, r, c);
-        disc(cx, cy, r * 0.42f, c);
-    }
-    if (role == ui.voice)
-        circle(cx, cy, r + 3.0f, C_INK);
-}
 /* D: MACHINE. The instrument's own machine, abstracted: its layout in a few flat shapes, alive. The
  * knobs point where the voices' pots are, the faders sit at their levels, a hit lights its column,
  * the step buttons run with the playhead and glow on the selected voice's steps */
@@ -2502,8 +2439,8 @@ static void draw_drum_home(void)
     port_machine();                                    /* the instrument's machine */
     cv_rect(0, PORT_H + 1, 240, 1, C_LINE);
     cv_text(6, vc(&FONT_B, PORT_H + 4, 20), &FONT_B, ROLE_N[kit()][sel], C_INK);
-    text_r(234, vc(&FONT_XS, PORT_H + 4, 20), &FONT_XS, muted(sel) ? "MUTED" : ui.rec ? "REC" : "TAP HOME: TEMPO",
-           muted(sel) ? C_WARN : ui.rec ? C_REC : C_DIM);
+    if (muted(sel) || ui.rec)
+        text_r(234, vc(&FONT_XS, PORT_H + 4, 20), &FONT_XS, muted(sel) ? "MUTED" : "REC", muted(sel) ? C_WARN : C_REC);
     step_lane(124, sel, C_DRUM);
 }
 
@@ -2632,17 +2569,6 @@ static float syn_kv(int j)
         return m ? (float)kget(&k[j & 3]) / (float)m : 0.0f;
     }
 }
-/* the colour of a SYNTH parameter in the picture: its knob's, when a play-page knob turns it */
-static uint16_t syn_pcol(int sp, uint16_t other)
-{
-    int j;
-    if (syn_acid())
-        return other;
-    for (j = 0; j < 4; j++)
-        if (sflav()->macro[j] == sp)
-            return C_KNOB(j);
-    return other;
-}
 static float syn_p01(int sp)
 {
     const sparam_t *q = sparam(sflav()->eng, sp);
@@ -2679,17 +2605,6 @@ static void syn_info(void)                            /* the info layer: note or
 }
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
-static float syn_wave(int w, float ph)               /* -1..1, ph in cycles */
-{
-    float f = ph - fm_floorf(ph);
-    switch (w) {
-    case 1: return f < 0.5f ? 0.8f : -0.8f;
-    case 2: return f < 0.5f ? 4.0f * f - 1.0f : 3.0f - 4.0f * f;
-    case 3: return fm_sinf(f * FM_TWO_PI);
-    case 4: return f < 0.3f ? 0.8f : -0.8f;
-    default: return 1.0f - 2.0f * f;
-    }
-}
 /* ---- SYNTH scenes: every sound its own picture, as the OP-1's engines have (the user's picks,
  * 2026-12-09: REESE and STRINGS pictured as what they do, RHODES, ORGAN and BELL as the instrument).
  * The knobs are in the picture: each knob's part is drawn in its colour, and while a knob turns its part
@@ -3701,57 +3616,11 @@ static void draw_synth_play(void)
     mini_keys(112, 24);
 }
 
-/* a page whose engine comes later: its picture, its name, when */
+/* ENV, LFO, ARP on ACID: X0X's 303 has its own; the page says so */
 static void draw_soon(void)
 {
-    uint16_t c = dim(C_SYNTH, 9);
-    int i;
-    switch (ui.page) {
-    case P_ENV:                                       /* attack, decay, sustain, release */
-        cv_line(40, 70, 70, 14, c);
-        cv_line(70, 14, 100, 40, c);
-        cv_line(100, 40, 160, 40, c);
-        cv_line(160, 40, 200, 70, c);
-        cv_rect(40, 71, 160, 1, C_LINE);
-        break;
-    case P_LFO: {
-        int32_t py = 42;
-        for (i = 0; i <= 160; i++) {
-            int32_t y = 42 - (int32_t)(fm_sinf((float)i * 0.0785f) * 26.0f);
-            if (i)
-                cv_line(40 + i - 1, py, 40 + i, y, c);
-            py = y;
-        }
-        break;
-    }
-    case P_ARP:                                       /* notes stepping up */
-        for (i = 0; i < 8; i++)
-            box(44 + i * 20, 62 - (i % 4) * 14, 14, 8, c);
-        break;
-    default:                                          /* the twelve keys round, a scale's lit */
-        for (i = 0; i < 12; i++) {                    /* SEL: the twelve notes round (C on top), the scale lit */
-            float a = (float)i * 0.5236f - 1.5708f;
-            int dg = scale_degree(i, proj.set.harm[0], proj.set.harm[1]);
-            disc(120.5f + fm_cosf(a) * 28.0f, 42.5f + fm_sinf(a) * 28.0f, dg == 0 ? 6.5f : dg > 0 ? 5.0f : 3.0f,
-                 dg == 0 ? C_SYNTH : dg > 0 ? c : C_LINE);
-        }
-        {
-            char t[24];
-            put_s(put_s(put_s(t, HNOTE_N[proj.set.harm[0] % 12]), " "), SCALE_N[proj.set.harm[1] % NSCALE]);
-            text_c(120, vc(&FONT_M, 82, 26), &FONT_M, t, C_INK);
-            text_c(120, vc(&FONT_XS, 112, 14), &FONT_XS, proj.set.harm[2] == 1 ? "LOCK: ONLY THE LIT KEYS PLAY"
-                                                                                   : "HINT: THE SCALE LIGHTS THE KEYS", C_GRAY);
-        }
-        return;
-    }
-    text_c(120, vc(&FONT_M, 82, 26), &FONT_M, PAGE_N[ui.page], C_INK);
-    if (syn_acid())
-        text_c(120, vc(&FONT_XS, 112, 14), &FONT_XS, "NOT ON ACID: THE 303 HAS ITS OWN", C_GRAY);
-    else if (ui.page == P_ARP)
-        text_c(120, vc(&FONT_XS, 112, 14), &FONT_XS, proj.set.harm[4] ? (proj.set.harm[6] ? "HOLD: THE NOTES PLAY ON"
-                                                                                           : "HOLD KEYS: THEIR NOTES IN TURN")
-                                                    : proj.set.harm[3] ? "CHORD: ONE KEY, A CHORD IN KEY"
-                                                                      : "ARP AND CHORDS: TURN ARP OR CHORD", C_GRAY);
+    text_c(120, vc(&FONT_M, 40, 26), &FONT_M, PAGE_N[ui.page], C_INK);
+    text_c(120, vc(&FONT_XS, 74, 14), &FONT_XS, "NOT ON ACID: THE 303 HAS ITS OWN", C_GRAY);
 }
 
 /* ------------------------------------------------- ENV, LFO, ARP, SEL: their scenes --- */
@@ -4669,11 +4538,6 @@ static void draw_header(void)
 /* -------------------------------------------------------------- the main area --- */
 /* the mode change's wipe: a field in the new mode's colour sweeps in from the left and out to the
  * right (ease-out both ways), the mode's name on it as it passes the middle; under 250 ms */
-static int32_t ease_out(int32_t t, int32_t n)        /* 0..n -> 0..n, cubic ease-out */
-{
-    int32_t u = n - t;
-    return n - (int32_t)((int64_t)u * u * u / ((int64_t)n * n));
-}
 /* a page turn: the new page uncovered behind an edge in the mode's colour, from the left going forward
  * (to a later page), from the right going back; what is not uncovered yet is plain background */
 static void draw_flip(uint32_t el)
@@ -4689,21 +4553,7 @@ static void draw_flip(uint32_t el)
         cv_rect(240 - e, 0, 2, MAIN_H, c);
     }
 }
-static void draw_wipe(uint32_t el)
-{
-    int32_t t2 = (int32_t)(el * 2u), n = (int32_t)TRANS_MS;
-    int32_t x1 = 240 * ease_out(t2 < n ? t2 : n, n) / n;
-    int32_t x0 = 240 * ease_out(t2 > n ? t2 - n : 0, n) / n;
-    uint16_t c = mode_col();
-    if (x1 <= x0)
-        return;
-    cv_rect(x0, 0, x1 - x0, MAIN_H, c);
-    if (x1 - 12 > x0)
-        cv_rect(x1 - 6, 0, 6, MAIN_H, blend(c, C_INK, 6));   /* the leading edge, lit */
-    if (x0 < 50 && x1 > 190)
-        text_c(120, vc(&FONT_M, 0, MAIN_H), &FONT_M, MODE_N[ui.mode], C_ONFILL);
-}
-int ui_animating(void) { return ui.trans_t != 0 || ui.page_t != 0; }
+int ui_animating(void) { return ui.page_t != 0; }
 
 static void draw_main(void)
 {
@@ -4730,17 +4580,10 @@ static void draw_main(void)
     }
     if (ui.page_t) {
         uint32_t el = plat_ms() - ui.page_t;
-        if (el >= PAGE_MS || ui.trans_t)               /* the mode's wipe has the stage */
+        if (el >= PAGE_MS)
             ui.page_t = 0;
         else
             draw_flip(el);
-    }
-    if (ui.trans_t) {
-        uint32_t el = plat_ms() - ui.trans_t;
-        if (el >= TRANS_MS)
-            ui.trans_t = 0;
-        else
-            draw_wipe(el);
     }
     cv_commit_rect(1, 0, MAIN_Y);
 }
@@ -4772,18 +4615,22 @@ static void knob_tag(char *t)
     }
 }
 
-/* the strip's last line: what the keys and buttons do here */
+/* the strip's last line: what the keys and buttons do here, for a few seconds after the page shows,
+ * then gone (less on the screen; the manual has it) */
+#define FOOTER_MS 3000u
 static const char *footer(void)
 {
     if (perf_testing())
         return "HOME OR PLAY: STOP THE TEST";
+    if (plat_ms() - footer_t >= FOOTER_MS)
+        return "";
     switch (ui.page) {
     case P_HOME:
         return ui.mode == M_DRUM ? "BLACK KEYS PLAY   WHITE KEYS STEP" : "PLAY THE KEYS   OCT- OCT+: OCTAVE";
-    case P_EDIT: return ui.mode == M_DRUM ? "HOME: BACK   SEQ: STEPS" : "HOME: BACK   OCT- OCT+: OCTAVE";
+    case P_EDIT: return ui.mode == M_DRUM ? "SELECT: VOICE   SEQ: STEPS" : "HOME: BACK   OCT- OCT+: OCTAVE";
     case P_SEQ: return "WHITE KEY: STEP ON/OFF   SEQ: MUTE";
     case P_MUTE: return "BLACK KEYS MUTE   SEQ: STEPS";
-    case P_FX: return "FX AGAIN: NEXT SLOT";
+    case P_FX: return "SELECT OR FX: SLOT";
     case P_GLO: return "SELECT: ROW   KNOB 1: VALUE   GLO: BACK";
     case P_PERF: return "GLO: BACK";
     default: return "HOME: BACK";
@@ -4961,7 +4808,6 @@ void ui_init(void)
     ui.mode = M_DRUM;
     ui.page = ui.prev_page = P_HOME;
     ui.touched = -1;
-    ui.trans_t = 0;
     palette_set(0);
     for (i = 0; i < 4; i++)
         blit_hash[i] = 0;
@@ -5040,7 +4886,7 @@ uint32_t ui_frame_ms(void)
         return 66u;
     if (load >= 70u)
         return 50u;
-    if (ui.trans_t || ui.page_t || load < 50u)
+    if (ui.page_t || load < 50u)
         return 16u;
     return 33u;
 }

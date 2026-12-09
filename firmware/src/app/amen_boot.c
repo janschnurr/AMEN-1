@@ -137,4 +137,3 @@ static void amen_boot_frame(uint32_t t)
     lcd_sync();
 }
 
-static void amen_boot_screen(void) { amen_boot_frame(AMEN_BOOT_MS); }

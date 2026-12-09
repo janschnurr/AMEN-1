@@ -145,7 +145,7 @@ def generate():
     # one-bar WAVs from X0X_BREAK_BANK (made by tools/import_breaks.py; not in this tree)
     bank = os.environ.get("X0X_BREAK_BANK")
     cmd = ([sys.executable, str(tools / "gen_break_bank.py"), bank, str(GEN / "x0x_break_bank.h")] if bank
-           else ["sh", str(tools / "gen_builtin_break.sh"), str(GEN)])
+           else [sys.executable, str(tools / "gen_amen_break.py"), str(GEN / "x0x_break_bank.h")])   # AMEN-1: none
     r = subprocess.run(cmd, capture_output=True, text=True)
     sys.stdout.write(r.stdout)
     if r.returncode:
