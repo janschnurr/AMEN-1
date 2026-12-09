@@ -86,6 +86,7 @@ void engine_bass_on(int part, int note, int accent, int slide);
 void engine_bass_off(int part);
 void engine_brk_live(int key, int down);
 /* AMEN-1 SYNTH part (dsp/synth.h: SP_* parameters, SYN_* engines) */
+void engine_syn_midi(int poly);         /* AMEN-1: SYNTH MIDI CH's notes play the synth (1) or the 303 (0, ACID) */
 void engine_syn_on(int note, int vel);
 void engine_syn_off(int note);
 void engine_syn_all_off(void);

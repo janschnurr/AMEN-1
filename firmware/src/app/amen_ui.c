@@ -1186,8 +1186,9 @@ static void page_knobs(knob_t k[4])
 }
 
 /* ------------------------------------------------------------ settings --- */
-enum { G_CLEAR, G_DCH, G_SCH, G_CLK, G_LIGHTS, G_VEL, G_OUT, G_USB, G_CORE, G_PERF, G_TEST, G_WARM, G_RESET, G_ABOUT, NG };
-static const char *const GLO_N[NG] = {"CLEAR BEAT", "DRUM MIDI CH", "SYNTH MIDI CH", "CLOCK OUT", "KEY LIGHTS", "KEY VELOCITY",
+enum { G_CLEAR, G_DCH, G_SCH, G_CLK, G_NOTES, G_LIGHTS, G_VEL, G_OUT, G_USB, G_CORE, G_PERF, G_TEST, G_WARM, G_RESET, G_ABOUT, NG };
+static const char *const GLO_N[NG] = {"CLEAR BEAT", "DRUM MIDI CH", "SYNTH MIDI CH", "CLOCK OUT", "NOTES OUT",
+                                      "KEY LIGHTS", "KEY VELOCITY",
                                       "OUTPUT", "USB AUDIO", "2ND CORE", "PERFORMANCE", "PERF TEST",
                                       "WARM MASTER", "FACTORY RESET", "ABOUT"};
 static const char *const ONOFF_N[] = {"OFF", "ON"};
@@ -1217,6 +1218,7 @@ static int glo_get(int g)
     case G_DCH: return ch_get(PART_909);
     case G_SCH: return ch_get(PART_303A);
     case G_CLK: return seq.send_clock;
+    case G_NOTES: return seq.send_notes;
     case G_LIGHTS: return proj.set.keyled;
     case G_VEL: return (proj.set.harm[7] ^ 1) % 3;
     case G_OUT: return proj.set.out_loud;
@@ -1237,7 +1239,8 @@ static void glo_value(int g, char *t)
         else
             put_s(t, "OFF");
         break;
-    case G_CLK: put_s(t, ONOFF_N[v & 1]); break;
+    case G_CLK:
+    case G_NOTES: put_s(t, ONOFF_N[v & 1]); break;
     case G_LIGHTS: put_s(t, LIGHTS_N[v % 3]); break;
     case G_VEL: put_s(t, VEL_N[v % 3]); break;
     case G_OUT: put_s(t, OUT_N[v & 1]); break;
@@ -1259,6 +1262,7 @@ static void glo_set(int g, int v)
         break;
     case G_SCH: seq.ch[PART_303A] = (uint8_t)(v ? v - 1 : (int)SEQ_CH_OFF); break;
     case G_CLK: seq.send_clock = (uint8_t)v; break;
+    case G_NOTES: seq.send_notes = (uint8_t)v; break;
     case G_LIGHTS: proj.set.keyled = (uint8_t)v; break;
     case G_VEL: proj.set.harm[7] = (uint8_t)(v ^ 1); arp_send(); break;
     case G_OUT: proj.set.out_loud = (uint8_t)v; engine_out_loud(v); break;
@@ -1385,10 +1389,12 @@ static void drum_inst(int to)
 /* the arp's mode and rate to the engine (ARP's knobs, the flavor: none on ACID) */
 static void arp_send(void);
 static int arp_on(void);
+static void note_out(int part, int on, int note, int vel);
 static void synth_release(void)
 {
     if (ui.note) {
         engine_bass_off(0);
+        note_out(PART_303A, 0, ui.note, 0);
         ui.note = 0;
     }
     engine_syn_all_off();
@@ -1682,11 +1688,22 @@ static void kturn(const knob_t *k, int e, int role)
 }
 
 /* ================================================================= input === */
+/* AMEN-1: what is played by hand goes out as MIDI notes on its part's channel (GLO), as the steps do */
+static void note_out(int part, int on, int note, int vel)
+{
+    uint8_t ch = seq.ch[part];
+    if (ch >= 16 || !seq.send_notes)
+        return;
+    plat_midi_out_main((on ? 0x09u : 0x08u) | (uint32_t)((on ? 0x90 : 0x80) | ch) << 8 | (uint32_t)(note & 127) << 16 |
+                       (uint32_t)(on ? vel & 127 : 0) << 24);
+}
 static void live_hit(int role)
 {
     const seq_track_t *t = &seq.t[TRK_DRUM + kit()];
     int s, v = veng(role);
     engine_drum(kit(), v, 0.8f);
+    note_out(TRK_DRUM + kit(), 1, seq_gm_drum(kit(), v), 100);
+    note_out(TRK_DRUM + kit(), 0, seq_gm_drum(kit(), v), 0);
     if (!ui.rec || !seq.playing)
         return;
     /* quantised to the nearest 16th: in the second half of a step the hit belongs to the next one */
@@ -1754,8 +1771,10 @@ static void synth_key(int k, int down)
             for (i = 0; i < c; i++)
                 if (arp_on())
                     engine_arp_add(t[i]);
-                else
+                else {
                     engine_syn_on(t[i], key_vel());
+                    note_out(PART_303A, 1, t[i], key_vel());
+                }
             ui.last_note = (uint8_t)n;
             ui.note_t = plat_ms();
             for (i = 0; i < c; i++)
@@ -1785,8 +1804,10 @@ static void synth_key(int k, int down)
                     continue;
                 if (arp_on())
                     engine_arp_del(t[i]);
-                else
+                else {
                     engine_syn_off(t[i]);
+                    note_out(PART_303A, 0, t[i], 0);
+                }
             }
         }
         return;
@@ -1796,6 +1817,9 @@ static void synth_key(int k, int down)
         if (!in_key(n))
             return;
         engine_bass_on(0, n, 0, ui.note != 0);        /* a key held: glide into this one */
+        note_out(PART_303A, 1, n, 100);
+        if (ui.note)
+            note_out(PART_303A, 0, ui.note, 0);
         ui.note = (uint8_t)n;
         ui.note_key = (uint8_t)k;
         ui.last_note = (uint8_t)n;
@@ -1809,6 +1833,8 @@ static void synth_key(int k, int down)
         for (j = NKEYS - 1; j >= 0 && !(ui.keys >> j & 1u); j--)
             ;
         engine_bass_on(0, knote(j), 0, 1);
+        note_out(PART_303A, 1, knote(j), 100);
+        note_out(PART_303A, 0, ui.note, 0);
         ui.note = (uint8_t)knote(j);
         ui.note_key = (uint8_t)j;
         ui.last_note = ui.note;
@@ -4683,6 +4709,7 @@ void ui_frame(void)
 {
     uint32_t i;
     input();
+    engine_syn_midi(!syn_acid());
     autosave();
     perf_test_tick();
     if (ui.page == P_PERF && !perf_testing())

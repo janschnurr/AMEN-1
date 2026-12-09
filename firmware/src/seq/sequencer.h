@@ -161,6 +161,7 @@ uint32_t seq_until_event(seq_t *s, uint32_t n);
 void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o);
 
 /* main loop / MIDI side (all are flag writes picked up at the next block) */
+int seq_gm_drum(int kit, int voice); /* AMEN-1: a drum voice's GM note (as the steps send it) */
 void seq_start(seq_t *s);             /* from step 1 of the current (or cued) pattern */
 void seq_stop(seq_t *s);
 void seq_continue(seq_t *s);

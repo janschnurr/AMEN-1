@@ -11,6 +11,8 @@ static const uint8_t GM_DRUM[NKIT][NDRUM] = {
     {36, 38, 41, 45, 50, 37, 39, 56, 49, 46, 42},   /* 808: BD SD LT MT HT RS CP CB CY OH CH */
 };
 
+int seq_gm_drum(int kit, int voice) { return GM_DRUM[kit & 1][voice % NDRUM]; }   /* AMEN-1: live hits out */
+
 void seq_init(seq_t *s, pattern_t *patterns)
 {
     uint32_t i;

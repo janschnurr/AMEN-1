@@ -344,6 +344,8 @@ void engine_bass_on(int part, int note, int accent, int slide)
 void engine_bass_off(int part) { cq_put(C_BOFF, (uint32_t)part, 0, 0); }
 void engine_brk_live(int key, int down) { cq_put(C_BRK, (uint32_t)key, (uint32_t)(down != 0), 0); }
 /* AMEN-1 SYNTH part (dsp/synth.c): played and set through the queue, like the rest */
+static volatile uint8_t syn_poly;        /* AMEN-1: the main loop's, read by midi_in */
+void engine_syn_midi(int poly) { syn_poly = (uint8_t)(poly != 0); }
 void engine_syn_on(int note, int vel) { cq_put(C_SYN, SY_ON, (uint32_t)note & 127u, (uint32_t)vel & 127u); }
 void engine_syn_off(int note) { cq_put(C_SYN, SY_OFF, (uint32_t)note & 127u, 0); }
 void engine_syn_all_off(void) { cq_put(C_SYN, SY_ALLOFF, 0, 0); }
@@ -888,6 +890,13 @@ static void midi_in(uint32_t pkt)
                 if ((k ? GM8 : GM)[v] == d1)
                     s_drum(0, k, v, (float)d2 / 127.0f);
         }
+    if (syn_poly && seq.ch[PART_303A] == ch) {         /* AMEN-1: SYNTH MIDI CH plays the synth's flavor */
+        if (ty == 0x90)
+            synth_note_on(d1, d2);
+        else if (ty == 0x80)
+            synth_note_off(d1);
+        return;
+    }
     for (k = 0; k < NBASS; k++)                         /* the 303s: overlapping notes slide */
         if (seq.ch[TRK_BASS0 + k] == ch) {
             if (ty == 0x90) {
