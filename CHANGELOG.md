@@ -2,11 +2,17 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
-## 1.0.1 – unreleased
+## 1.0.2 – unreleased
 
-- **BRIGHTNESS** (GLO): the screen FULL, HIGH, MID or LOW, for playing in the dark or saving
-  battery. To be confirmed on the device that the dimmed screen does not flicker.
-- A speaker on/off setting is not possible yet: the FM-1's speaker amplifier has no known control.
+- **SPEAKER** (GLO): OFF keeps the FM-1 silent unless headphones or a cable are in the jack, so it
+  can't blare out by accident. The speaker amplifier itself has no known switch, so this listens to
+  the jack's plug switch instead (as the community documented it). USB audio always plays.
+- **BRIGHTNESS from 1.0.1 removed again:** the backlight's pin also enables the key matrix, so
+  dimming it would have made keys and knobs miss. Please don't use 1.0.1.
+
+## 1.0.1 – withdrawn
+
+- BRIGHTNESS (GLO). Withdrawn in 1.0.2: dimming would disturb the keys.
 
 ## 1.0.0 (M5, polish and Ableton) – unreleased
 

@@ -71,6 +71,7 @@ const char *engine_voice_name(int target, int voice);
 
 /* main loop -> ISR */
 void engine_set(int target, int voice, int i, int value);   /* queued; the sound_t mirror is the caller's */
+void engine_speaker(int on);           /* AMEN-1: GLO SPEAKER (off: silent unless the jack has a plug) */
 void engine_warm(int on);              /* AMEN-1: the warm master (dsp/amen_fx.h) */
 float engine_pump_db(void);            /* AMEN-1: PUMP's duck now, dB (>= 0) */
 float engine_comp_gr_db(void);         /* AMEN-1: the master compressor's reduction, dB, peak-held */

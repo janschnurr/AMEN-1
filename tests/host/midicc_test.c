@@ -16,6 +16,7 @@ int plat_cpu2_wait(void) { return 0; }
 uint32_t plat_cycles(void) { return 0; }
 int plat_midi_in(uint32_t *p) { (void)p; return 0; }
 uint32_t plat_master(void) { return 4096; }
+int plat_headphones(void) { return 1; }
 int plat_slot_zones(int k) { (void)k; return 0; }
 const uint8_t *plat_slot(int k, int z, uint32_t *n, uint32_t *r, char nm[9]) { (void)k; (void)z; (void)n; (void)r; (void)nm; return 0; }
 static uint32_t sent[4], nsent;

@@ -318,7 +318,7 @@ nothing happens by accident. GLO again goes back.
 | PERF TEST | A 15-second load test that puts your project back afterwards |
 | WARM MASTER | Gentle saturation and a soft top on the whole mix: ON (default) or OFF |
 | HOME VIEW | The picture on DRUM home: STAGE, KIT, ORBIT, BAUHAUS, MACHINE |
-| BRIGHTNESS | The screen: FULL (default), HIGH, MID, LOW |
+| SPEAKER | ON (default), or OFF: silent unless headphones or a cable are in the jack (the FM-1 cannot switch its speaker off on its own; USB audio always plays) |
 | FACTORY RESET | The factory sound and an empty beat (turn twice) |
 | ABOUT | The version, and how full the memory is |
 

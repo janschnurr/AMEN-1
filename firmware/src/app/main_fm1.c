@@ -152,17 +152,6 @@ void fm1_timer5_irq(void)
     }
     if (++sub == 10u)
         sub = 0;
-    {                                               /* AMEN-1: GLO BRIGHTNESS (plat_backlight) */
-        static uint8_t bl_pulsed;
-        uint8_t d = bl_duty;
-        if (d < 10u) {
-            fm1_lcd_bl(sub < d);
-            bl_pulsed = 1;
-        } else if (bl_pulsed) {
-            fm1_lcd_bl(1);                          /* full again: on, and left alone */
-            bl_pulsed = 0;
-        }
-    }
     {
         static uint32_t last, acc;
         uint32_t now = fm1_ticks();

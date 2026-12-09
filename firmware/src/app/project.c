@@ -579,7 +579,7 @@ void project_apply_io(void)
     }
     engine_out_loud(proj.set.out_loud);
     engine_warm(!proj.set.warm_off);
-    plat_backlight(proj.set.bright);
+    engine_speaker(!proj.set.spk_off);
     engine_usb_full(proj.set.usb_full);
     project_apply_cc();
 }

@@ -236,10 +236,48 @@ float engine_pump_db(void) { return mst.pump; }
 float engine_comp_gr_db(void) { return mst.gr_view; }
 float engine_delay_ms(void) { return fx.dl_time_ms; }
 
+/* AMEN-1: GLO SPEAKER OFF: the jack's output (the speaker's too: they share it) silent while nothing is
+ * plugged, faded over ~10 ms; the jack read held steady for 200 ms (a plug bounces ~150 ms). After the
+ * USB tap: USB audio always plays */
+static volatile uint8_t spk_off;
+void engine_speaker(int on) { spk_off = (uint8_t)!on; }
+static void speaker_gate(int32_t *out_lr, uint32_t n)
+{
+    static float g = 1.0f;
+    static uint8_t plugged = 1, seen = 1;
+    static uint32_t steady;
+    float tgt;
+    uint32_t i;
+    uint8_t now = (uint8_t)(plat_headphones() != 0);
+    if (now != seen) {
+        seen = now;
+        steady = 0;
+    } else if (steady < 8820u) {
+        steady += n;
+        if (steady >= 8820u)
+            plugged = now;
+    }
+    tgt = spk_off && !plugged ? 0.0f : 1.0f;
+    if (g == tgt) {
+        if (tgt == 0.0f)
+            for (i = 0; i < 2u * n; i++)
+                out_lr[i] = 0;
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        g += (tgt - g) * 0.0022651f;
+        if (fm_fabsf(tgt - g) < 1e-4f)
+            g = tgt;
+        out_lr[2u * i] = (int32_t)((float)out_lr[2u * i] * g);
+        out_lr[2u * i + 1u] = (int32_t)((float)out_lr[2u * i + 1u] * g);
+    }
+}
+
 void engine_volume(int32_t *out_lr, uint32_t n)
 {
     float vol = (float)plat_master() / 4096.0f, v = vol_after < 0.0f ? vol : vol_after;
     uint32_t i;
+    speaker_gate(out_lr, n);
     if (!usb_full) {
         vol_after = -1.0f;
         return;

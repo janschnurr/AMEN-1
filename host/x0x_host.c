@@ -33,6 +33,7 @@
  *   lane T V I S VALUE           set step S of the motion lane on sound pot T V I (in the part's
  *                                current pattern) to VALUE, making the lane if need be
  *   lanefill T V I A B           every step of that lane: A on the even ones, B on the odd
+ *   jack 0|1                     the headphone jack empty / plugged (GLO SPEAKER)
  *   midiclear                    forget the CCs sent (expect ccCH.N, ccouts, ccblockmax, notedrops)
  *   midirate N                   the computer takes N MIDI packets a second (0: as fast as they come)
  *   settrunc N                   the saved settings cut to N bytes (as an older firmware saved them)
@@ -132,7 +133,8 @@ void plat_leds(uint32_t b, uint32_t k)
 }
 static int glow_on = 1;                 /* the device's button glow (plat_glow); the lights printed are the bright ones */
 void plat_glow(int on) { glow_on = on; }
-void plat_backlight(int level) { (void)level; }
+static int host_jack = 1;                         /* the headphone jack: scenario "jack 0|1" */
+int plat_headphones(void) { return host_jack; }
 void plat_play_red(int red) { (void)red; }
 void plat_keys_dim(uint32_t k) { dim_keys = k; }      /* dim keys: "o" in the leds print */      /* the device's PLAY colour: green, red while recording */
 
@@ -1240,6 +1242,8 @@ int main(int argc, char **argv)
             engine_brk_loops();
         } else if (!strcmp(cmd, "midiclear")) {
             cc_last_clear();
+        } else if (!strcmp(cmd, "jack")) {            /* AMEN-1: the headphone jack, 1 plugged, 0 empty */
+            host_jack = atoi(a);
         } else if (!strcmp(cmd, "midirate")) {
             midi_rate = (uint32_t)atoi(a);
         } else if (!strcmp(cmd, "settrunc")) {        /* the saved settings cut to N bytes: as a firmware before

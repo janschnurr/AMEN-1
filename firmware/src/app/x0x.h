@@ -54,7 +54,7 @@ typedef struct {
                                           * HINT, no chord, no arp, 1/16 */
     uint8_t warm_off;                    /* AMEN-1: GLO's WARM MASTER, 1 = switched off. Older projects: 0, on */
     uint8_t home_view;                   /* AMEN-1: GLO's HOME VIEW: 0 STAGE, 1 KIT, 2 ORBIT, 3 BAUHAUS, 4 MACHINE */
-    uint8_t bright;                      /* AMEN-1: GLO's BRIGHTNESS: 0 FULL, 1 HIGH, 2 MID, 3 LOW */
+    uint8_t spk_off;                     /* AMEN-1: GLO's SPEAKER: 1 = OFF (silent unless something is in the jack) */
 } settings_t;
 
 /* the song and the motion lanes: one blob, split across OBJ_SONG and OBJ_MOTION */

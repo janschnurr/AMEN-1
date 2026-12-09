@@ -53,6 +53,9 @@ maps the same origins to files.
 
 ## AMEN-1's own
 
+The headphone jack's switch (PB5) and the backlight pin's second role (the key matrix's /OE) are
+from the community's [fm1-dev wiki](https://github.com/fm1-dev/wiki) (docs/Pinout.md).
+
 AMEN-1's performance effects in `firmware/src/dsp/amen_perf.c` (REPEAT, the filter throws, ECHO,
 TAPE STOP) are AMEN-1's own code; the filter is the well-known topology-preserving state-variable
 filter (V. Zavalishin, "The Art of VA Filter Design").
