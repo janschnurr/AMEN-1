@@ -201,22 +201,32 @@ so your groove keeps playing on the new kit. Instrument and flavor are saved wit
 
 ![SYNTH play: the sound's wave as it plays, the note name, and a small keyboard with the held keys lit.](img/amen-synth-play.png "SYNTH play")
 
-Turn SELECT to the right for SYNTH. All 27 keys play the instrument. In 0.1 that is BASS, flavor
-ACID (X0X's 303). Hold one key and press another to glide into it. OCT− and OCT+ move the
-keyboard by octaves; the lowest key plays F1 at octave 0.
+Turn SELECT to the right for SYNTH. All 27 keys play the instrument, every key its own voice (up to
+six at once). PRESETS picks the instrument, ALGORITHM its flavor:
 
-The screen shows the wave as it plays, the note in Ableton's names (A#, never B♭) and a small
-keyboard with the held keys lit. The beat keeps playing while you jam.
+| Instrument | Flavors | Engine |
+|---|---|---|
+| BASS | SUB · REESE · 808 BASS · ACID · FM | ANALOG; ACID is X0X's 303; FM |
+| KEYS | RHODES · WURLI · ORGAN · HOUSE ORG · HOUSE PNO | FM; the organs on WHEEL (tonewheel organ) |
+| PAD | WARM · AIR · STRINGS | ANALOG |
+| LEAD | BELL · PLUCK · SOFT LEAD | BELL on FM, the others ANALOG |
 
-| Knob | 1 | 2 | 3 | 4 |
-|---|---|---|---|---|
-| Play | CUTOFF | RESO | ENV MOD | DECAY |
-| EDIT | ACCENT | DRIVE | SLIDE | SEND |
+The basses and SOFT LEAD play one note at a time: hold a key and press another to glide into it.
+OCT− and OCT+ move the keyboard by octaves; the lowest key plays F1 at octave 0. The beat keeps
+playing while you jam.
 
-![ENV: a page that is not ready yet shows its picture and says when it arrives.](img/amen-synth-env.png "A page that comes in M3")
+**Knobs.** On the play page the four knobs are the flavor's macros: the four things that change it
+most (for example DETUNE, CUTOFF, RESO and GLIDE on REESE; BRIGHT, FEEDBK, RELEASE and VIBRATO on the
+FM keys). EDIT has four more of the flavor's own and SEND (how much goes to delay and space). ENV is
+the envelope (ATTACK, DECAY, SUSTAIN, RELEASE), LFO the wobble (RATE, DEPTH, TARGET: pitch, cutoff,
+volume or shape) and VOICES (POLY or MONO). The FM sounds bring their own envelopes: ENV can only
+make them shorter. ACID keeps the 303's knobs (CUTOFF, RESO, ENV MOD, DECAY; EDIT: ACCENT, DRIVE,
+SLIDE, SEND).
 
-ENV, LFO, ARP and SEL already open their pages, but the engines behind them come in M3. Until
-then the pages show what they will be and their knobs are empty.
+**Saved.** The instrument, the flavor and every knob as you left it are saved with the settings
+(autosave) and come back after power-off. A new flavor starts from its own sound again.
+
+ARP and SEL (key and scale, chords) come later in M3.
 
 ---
 

@@ -1353,6 +1353,17 @@ static void synth_release(void)
 }
 
 /* the SYNTH flavor: its engine and every parameter of the part */
+_Static_assert(sizeof proj.set.syn == SP_NUM, "settings_t.syn holds every SYNTH parameter");
+
+/* the SYNTH choice and its sound as played, into the settings (saved with them) */
+static void synth_store(void)
+{
+    int i;
+    proj.set.syn_sel = (uint8_t)(0x80u | ui.inst[M_SYNTH] | ui.flav[M_SYNTH] << 3);
+    for (i = 0; i < SP_NUM; i++)
+        proj.set.syn[i] = (int8_t)ui.syn[i];
+}
+
 static void synth_flavor_apply(void)
 {
     const sflavor_t *f = sflav();
@@ -1364,6 +1375,25 @@ static void synth_flavor_apply(void)
     for (i = 0; i < SP_NUM; i++) {
         ui.syn[i] = f->p[i];
         engine_syn_set(i, f->p[i]);
+    }
+}
+
+/* the saved SYNTH choice and sound (proj.set.syn_sel, syn[]), or BASS SUB as it comes */
+static void synth_restore(void)
+{
+    int in = proj.set.syn_sel & 7u, fl = proj.set.syn_sel >> 3 & 7u, i;
+    ui.inst[M_SYNTH] = (uint8_t)(in < NSINST ? in : 0);
+    ui.flav[M_SYNTH] = (uint8_t)(fl < SINST[ui.inst[M_SYNTH]].nflav ? fl : 0);
+    synth_flavor_apply();
+    if (!(proj.set.syn_sel & 0x80u) || syn_acid())
+        return;
+    for (i = 0; i < SP_NUM; i++) {
+        const sparam_t *sp = sparam(sflav()->eng, i);
+        int v = proj.set.syn[i];
+        if (v < sp->lo || v > sp->hi)
+            continue;                                  /* not this engine's: the flavor's value stays */
+        ui.syn[i] = (int16_t)v;
+        engine_syn_set(i, v);
     }
 }
 
@@ -1444,6 +1474,7 @@ static void glo_turn(int e)
         seq.accent_q7 = proj.set.accent_q7;
         project_apply_io();
         amen_apply();
+        synth_restore();
         mark_dirty();
         say("FACTORY SOUND + BEAT", 0);
     }
@@ -1509,6 +1540,8 @@ static void kset(const knob_t *k, int v)
     case K_SYN:
         ui.syn[k->i] = (int16_t)(v + sparam(sflav()->eng, k->i)->lo);
         engine_syn_set(k->i, ui.syn[k->i]);
+        synth_store();
+        mark_dirty();
         break;
     default: break;
     }
@@ -1768,6 +1801,8 @@ static void input(void)
                 ui.inst[M_SYNTH] = (uint8_t)n;
                 ui.flav[M_SYNTH] = 0;
                 synth_flavor_apply();
+                synth_store();
+                mark_dirty();
             }
             say_mode_inst();
         }
@@ -1781,6 +1816,8 @@ static void input(void)
             else {
                 ui.flav[M_SYNTH] = (uint8_t)n;
                 synth_flavor_apply();
+                synth_store();
+                mark_dirty();
             }
             say_mode_inst();
         }
@@ -3184,7 +3221,7 @@ void ui_init(void)
     for (i = 0; i < 4; i++)
         blit_hash[i] = 0;
     amen_apply();
-    synth_flavor_apply();
+    synth_restore();
 }
 
 /* AUTOSAVE: changes are saved by themselves while the beat is stopped and nothing has been touched

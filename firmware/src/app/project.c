@@ -49,6 +49,7 @@ void project_defaults(void)
     proj.set.accent_q7 = 88;
     proj.set.stereo = PROJ_STEREO;
     proj.set.snd_rev = PROJ_SND_REV;
+    proj.set.syn_sel = 0;                /* AMEN-1: BASS SUB as it comes (an older save has none) */
     engine_sound_defaults(&proj.sound);
     arrange_defaults();
     /* the 303 lines start empty, like the drums: OCT+ on TB-3PO (or keyboard mode) writes one */

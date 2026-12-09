@@ -1,0 +1,24 @@
+# M3: the SYNTH instrument, flavor and the sound as turned are saved with the settings (autosave) and
+# come back after a power cycle; settings saved by a firmware before them load as BASS SUB.
+wait 300
+turn SELECT 1
+expect mode 1
+turn PRESET 1
+turn ALGO 1
+expect sinst 1
+expect sflav 1
+turn K1 10
+expect knob1 80
+wait 9000
+reboot
+turn SELECT 1
+expect sinst 1
+expect sflav 1
+expect knob1 80
+# the settings as the firmware before wrote them (30 bytes and its zero padding: no syn_sel yet; cut to
+# the 30 here, the padding would hold this save's byte)
+settrunc 34
+reboot
+turn SELECT 1
+expect sinst 0
+expect sflav 0
