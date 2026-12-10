@@ -25,7 +25,7 @@ instrument, not a DAW: every button does what its label says, and there are no m
   (SUB, REESE, RHODES, ORGAN, WARM, BELL … grouped BASS · KEYS · PAD · LEAD).
 - **ALGORITHM** picks its preset, a finished sound to start from, or one of your own four
   (USER 1–4: SAVE keeps the sound there).
-- **The four knobs** shape it. They are always pink, lilac, mint and peach, and every value on
+- **The four knobs** shape it. They are always pink, mint, lemon and pumpkin, and every value on
   screen is drawn in the colour of the knob that changes it.
 
 | | |

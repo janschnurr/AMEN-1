@@ -2,7 +2,13 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
-## 1.6.0 – unreleased
+## 1.6.1 – unreleased
+
+- **New knob colours, made to match printed knob caps:** KNOB 1 soft pink, KNOB 2 mint, KNOB 3 lemon,
+  KNOB 4 pumpkin. Four tones that stay easy to tell apart and go with the pink/lilac case. Every value
+  on the screen still takes its knob's colour; warnings are pumpkin too.
+
+## 1.6.0 – 2026-12-10
 
 - **Record the synth into the beat:** in SYNTH, REC and PLAY record the keys you play (chords too, up
   to four notes a step) on the nearest 16th, each note as long as you held it. The beat plays them

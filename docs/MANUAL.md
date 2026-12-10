@@ -85,8 +85,8 @@ The top line of the screen always shows where you are: a coloured tab (pink DRUM
 lilac BASS, KEYS, PAD or LEAD for a synth), the instrument and its preset (a USER one in the tab's colour), the tempo, a mint play sign while it plays and a red
 dot while it records. A small gray dot means there are unsaved changes.
 
-The four knobs always have the same colours: **KNOB 1 pink, KNOB 2 lilac, KNOB 3 mint, KNOB 4
-peach.** Every value on the screen is drawn in the colour of the knob that changes it.
+The four knobs always have the same colours: **KNOB 1 pink, KNOB 2 mint, KNOB 3 lemon, KNOB 4
+pumpkin.** Every value on the screen is drawn in the colour of the knob that changes it.
 
 ---
 

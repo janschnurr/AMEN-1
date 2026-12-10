@@ -27,7 +27,8 @@ static int32_t cv_y0, cv_y1;     /* X0X: the rows drawing may touch (cv_band) */
  * C_LINE, C_DIM, C_GRAY; secondary text C_AMB; values C_HI), and each theme adds its background
  * (never pure black), its ink, the colour text takes on a filled chip, the four knobs' fixed
  * colours (OP-1 principle: a parameter is always drawn in its knob's colour), the active-state
- * accent (mint), the warning colour (peach), recording, and the two modes' colours. */
+ * accent (mint), the warning colour (pumpkin, as knob 4), recording, and the two modes' colours.
+ * Knobs: sakura pink, mint, lemon, pumpkin, matched to printed knob caps on the pink/lilac case. */
 typedef struct {
     const char *name;
     uint16_t c[5];               /* line, dim, gray, secondary, values / highlight */
@@ -39,8 +40,8 @@ typedef struct {
 static const palette_t PALETTES[] = {   /* AMEN-1: one palette, pink / lilac (SPEC.md 9.2) */
     {"AMEN", {RGB(48, 30, 58), RGB(86, 62, 100), RGB(156, 128, 170), RGB(196, 170, 255), RGB(255, 90, 174)},
      RGB(26, 14, 32), RGB(250, 236, 246), RGB(26, 14, 32),
-     {RGB(255, 79, 168), RGB(185, 156, 255), RGB(88, 232, 190), RGB(255, 170, 120)},
-     RGB(88, 232, 190), RGB(255, 170, 120), RGB(255, 84, 104), RGB(255, 79, 168), RGB(185, 156, 255)},
+     {RGB(255, 150, 200), RGB(88, 232, 190), RGB(250, 228, 90), RGB(255, 140, 40)},
+     RGB(88, 232, 190), RGB(255, 140, 40), RGB(255, 84, 104), RGB(255, 79, 168), RGB(185, 156, 255)},
 };
 #define NPALETTES (sizeof(PALETTES) / sizeof(PALETTES[0]))
 static uint16_t pal[5];

@@ -26,6 +26,7 @@ CSS = """
   --ground: #f7f0f9; --sheet: #ffffff; --ink: #2a1430; --muted: #75597f; --rule: #e6d8ec;
   --accent: #c4157a; --code-bg: #f0e4f4; --swatch-ring: rgba(0,0,0,.18); --bezel: #1a0e20;
   --pink: #ff4fa8; --lav: #b99cff; --mint: #58e8be; --peach: #ffaa78;
+  --k1: #ff96c8; --k2: #58e8be; --k3: #fae45a; --k4: #ff8c28;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -50,7 +51,7 @@ h1, h2, h3 { font-family: "Barlow Semi Condensed", "Barlow", "Arial Narrow", san
 h1 { font-size: 2.3rem; font-weight: 700; margin: 0 0 .3rem; letter-spacing: -.01em; }
 h1 { font-size: 3rem; letter-spacing: .02em; }
 h1::after { content: ""; display: block; width: 66px; height: 10px; margin-top: .5rem;
-  background: linear-gradient(90deg, var(--pink) 0 25%, var(--lav) 25% 50%, var(--mint) 50% 75%, var(--peach) 75%); border-radius: 2px; }
+  background: linear-gradient(90deg, var(--k1) 0 25%, var(--k2) 25% 50%, var(--k3) 50% 75%, var(--k4) 75%); border-radius: 2px; }
 h2 { font-size: 1.7rem; font-weight: 700; margin: 3.4rem 0 .9rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); scroll-margin-top: 16px; }
 h3 { scroll-margin-top: 16px; }
 h2 .num { color: var(--accent); margin-right: .35em; font-variant-numeric: tabular-nums; }

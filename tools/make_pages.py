@@ -42,7 +42,8 @@ LANDING = """<!doctype html>
 <style>
 /* AMEN-1 palette (SPEC.md 7.1): aubergine, magenta, lavender, mint, peach */
 :root { --ground: #f7f0f9; --ink: #2a1430; --muted: #75597f; --rule: #e6d8ec; --accent: #c4157a; --card: #fff;
-        --bezel: #1a0e20; --pink: #ff4fa8; --lav: #b99cff; --mint: #58e8be; --peach: #ffaa78; color-scheme: light; }
+        --bezel: #1a0e20; --pink: #ff4fa8; --lav: #b99cff; --mint: #58e8be; --peach: #ffaa78;
+  --k1: #ff96c8; --k2: #58e8be; --k3: #fae45a; --k4: #ff8c28; color-scheme: light; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --ground: #160b1b; --ink: #faecf6; --muted: #a88cb2; --rule: #3a2444;
                                     --accent: #ff6ab8; --card: #22132a; --bezel: #0c060f; color-scheme: dark; }
@@ -97,7 +98,7 @@ footer p { margin: 0 0 8px; }
 <section class="hero">
   <div>
     <h1>AMEN-1</h1>
-    <div class="knobs" aria-hidden="true"><i style="background:var(--pink)"></i><i style="background:var(--lav)"></i><i style="background:var(--mint)"></i><i style="background:var(--peach)"></i></div>
+    <div class="knobs" aria-hidden="true"><i style="background:var(--k1)"></i><i style="background:var(--k2)"></i><i style="background:var(--k3)"></i><i style="background:var(--k4)"></i></div>
     <p class="lede">Custom firmware that turns the M-VAVE FM-1 into a pocket box for <b>drum &amp; bass, hip-hop and house</b>.
       Five drum machines, four synths, one beat of up to four bars, and an effects chain you play with your fingers.</p>
     <div class="cta">
@@ -112,7 +113,7 @@ footer p { margin: 0 0 8px; }
 
 <h2>An instrument, not a menu</h2>
 <p class="sub">Every button does what its label says. Turn PRESETS for an instrument, ALGORITHM for its preset, and the four
-  knobs, always pink, lilac, mint and peach, shape it. Every sound and effect has its own moving picture of what the knobs do.</p>
+  knobs, always pink, mint, lemon and pumpkin, shape it. Every sound and effect has its own moving picture of what the knobs do.</p>
 <div class="grid">
   <figure><img class="screen" src="manual/img/amen-beat.gif" width="240" height="240" loading="lazy" alt="A beat on the 808: the machine's panel plays along, then the step grid."><figcaption>
     <h3><i style="background:var(--pink)"></i>Five drum machines</h3><p>808, 909, 707, 606 and SP-12, synthesized and tunable, each with presets from boom bap to DnB, plus four of your own. One beat of up to four bars with swing, mute and live recording.</p></figcaption></figure>

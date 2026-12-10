@@ -77,7 +77,7 @@ A preset is a finished sound to start from. You turn through presets until one f
 
 ### 5.3 Knobs per page (4 knobs = 4 fixed colors)
 
-| Page | K1 pink | K2 lavender | K3 mint | K4 peach |
+| Page | K1 pink | K2 mint | K3 lemon | K4 pumpkin |
 |---|---|---|---|---|
 | DRUM home | LEVEL | PAN | SEND | TEMPO |
 | DRUM edit | TUNE | DECAY | TONE | CHARACTER (snappy / noise / drive, per voice) |
@@ -168,7 +168,7 @@ Always on:
 
 - One palette: **AMEN** (pink/purple, matching the case). No palette switching.
 - Background: very dark aubergine, not pure black. Primary: pink/magenta. Secondary: lavender. Active: mint. Warning: peach/amber.
-- **Knob colors:** K1 pink · K2 lavender · K3 mint · K4 peach. Every parameter is shown in its knob's color everywhere.
+- **Knob colors:** K1 sakura pink · K2 mint · K3 lemon · K4 pumpkin (matched to printed knob caps that suit the pink/lilac case). Every parameter is shown in its knob's color everywhere.
 
 ### 9.3 Style
 
