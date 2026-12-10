@@ -4216,20 +4216,20 @@ static void syn_scene(int variant)
     t = sc_t;
     focus_run();
     for (j = 0; j < 4; j++) {                            /* knob values glide, so a turn is a motion, not steps */
-        vs[j] = ease(vs[j], syn_kv(j), 45.0f);
+        vs[j] = ease(vs[j], syn_kv(j), 90.0f);
         v[j] = vs[j];
     }
     if (!syn_acid())
         for (j = 0; j < SP_NUM; j++)
-            sv[j] = ease(sv[j], syn_p01(j), 45.0f);
-    lvs = ease(lvs, lv, lv > lvs ? 40.0f : 7.0f);         /* the level: quick up, slow down */
+            sv[j] = ease(sv[j], syn_p01(j), 90.0f);
+    lvs = ease(lvs, lv, lv > lvs ? 60.0f : 25.0f);        /* the level: at once up, down as the sound */
     lv = lvs;
     {                                                    /* the live clock runs only while it sounds */
         uint8_t h[24];
         float live = fm_maxf(sat(lv * 4.0f), kany());
         if (held_notes(h) > 0)
             live = 1.0f;
-        sc_live = ease(sc_live, live, live > sc_live ? 14.0f : 3.0f);
+        sc_live = ease(sc_live, live, live > sc_live ? 30.0f : 9.0f);
         sc_ldt = sc_dt * sc_live;
         sc_lt += sc_ldt;
         if (sc_lt > 3600.0f)
@@ -4304,7 +4304,7 @@ static void page_env(void)
     uint32_t now = plat_ms();
     char t[12];
     for (j = 0; j < 4; j++)
-        vs[j] = ease(vs[j], syn_p01(SP_ATK + j), 45.0f);
+        vs[j] = ease(vs[j], syn_p01(SP_ATK + j), 90.0f);
     a = vs[0]; d = vs[1]; s = vs[2]; r = vs[3];
     wa = 8.0f + a * 46.0f; wd = 8.0f + d * 46.0f; wr = 8.0f + r * 56.0f;
     xs = x0 + wa + wd;
@@ -4399,8 +4399,8 @@ static void page_lfo(void)
     float hz, depth, mid = 60.0f, amp, l, seen, py = 0.0f;
     int32_t x;
     int dest = ui.syn[SP_LDEST] & 3, mono = ui.syn[SP_MONO] & 1, k;
-    vr = ease(vr, (float)ui.syn[SP_LRATE], 45.0f);
-    vd = ease(vd, syn_p01(SP_LDEPTH), 45.0f);
+    vr = ease(vr, (float)ui.syn[SP_LRATE], 90.0f);
+    vd = ease(vd, syn_p01(SP_LDEPTH), 90.0f);
     hz = 0.05f * fm_exp2f(vr * (8.64f / 127.0f));
     depth = vd;
     ph = fm_fmodf_pos(ph + hz * sc_dt, 1.0f);
@@ -4612,7 +4612,7 @@ static void fx_knobs_run(void)
     page_knobs(k);
     for (j = 0; j < 4; j++) {
         int m = kmax(&k[j]);
-        fx_k[j] = ease(fx_k[j], m ? (float)kget(&k[j]) / (float)m : 0.0f, 45.0f);
+        fx_k[j] = ease(fx_k[j], m ? (float)kget(&k[j]) / (float)m : 0.0f, 90.0f);
     }
 }
 
@@ -5685,6 +5685,7 @@ static void draw_idle(void)
     }
 }
 
+static float fall_pk, fall_hit;
 void ui_frame(void)
 {
     uint32_t i;
@@ -5694,14 +5695,24 @@ void ui_frame(void)
     perf_test_tick();
     if (ui.page == P_PERF && !perf_testing())
         perf_window(0);
+    {                                                  /* meters and hits fall by the clock, not the frame:
+                                                        * at 15 frames a second as fast as at 60, so the
+                                                        * pictures die away with the sound */
+        static uint32_t fall_t;
+        uint32_t now = plat_ms(), el = fall_t ? now - fall_t : 16u;
+        fall_t = now;
+        el = el > 200u ? 200u : el;
+        fall_pk = fm_expf(-(float)el / 55.0f);
+        fall_hit = fm_expf(-(float)el / 110.0f);
+    }
     for (i = 0; i < NPARTS; i++)
-        eng_peak[i] = (uint16_t)(eng_peak[i] - (eng_peak[i] >> 3));
+        eng_peak[i] = (uint16_t)((float)eng_peak[i] * fall_pk);
     for (i = 0; i < NKIT * NDRUM; i++) {               /* the drum voices' hits fall away */
         static uint8_t seen[NKIT * NDRUM];
         volatile uint8_t *h = &eng_hit[i / NDRUM][i % NDRUM];
         if (*h > seen[i])                              /* a new hit: its time, for the stages */
             hit_t[i / NDRUM][i % NDRUM] = plat_ms() | 1u;
-        *h = (uint8_t)(*h - (*h >> 3) - (*h ? 1 : 0));
+        *h = (uint8_t)(*h ? (float)*h * fall_hit - 0.5f : 0.0f);
         seen[i] = *h;
     }
     if (idle_now()) {
