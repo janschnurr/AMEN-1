@@ -2,7 +2,7 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
-## 1.6.1 – unreleased
+## 1.6.1 – 2026-12-10
 
 - **New knob colours, made to match printed knob caps:** KNOB 1 soft pink, KNOB 2 mint, KNOB 3 lemon,
   KNOB 4 pumpkin. Four tones that stay easy to tell apart and go with the pink/lilac case. Every value
