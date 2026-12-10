@@ -92,7 +92,7 @@ int main(void)
       c0 = clock(); for (i = 0; i < 10; i++) run(44100);
       printf("six FM voices: %.1f ns a sample (host)\n", (double)(clock() - c0) / CLOCKS_PER_SEC * 1e9 / (10.0 * 44100)); }
     synth_all_off(0); run(44100 * 3);
-    {   /* 1.7: three parts share the six voices: a bass and a lead keep theirs while a big chord plays */
+    {   /* 1.7: three parts share the eight voices: a bass and a lead keep theirs while a big chord plays */
         int i;
         synth_engine(0, SYN_ANALOG); synth_engine(1, SYN_FM); synth_engine(2, SYN_ANALOG);
         synth_set(0, SP_MONO, 1); synth_set(2, SP_MONO, 1); synth_set(1, SP_MONO, 0);
@@ -101,23 +101,23 @@ int main(void)
         synth_note_on(2, 72, 100);
         for (i = 0; i < 6; i++) synth_note_on(1, 48 + i * 3, 100);
         run(4410);
-        CHECK(synth_voices(-1) <= 6, "the parts share six voices, %d sound", synth_voices(-1));
+        CHECK(synth_voices(-1) <= 8, "the parts share eight voices, %d sound", synth_voices(-1));
         CHECK(synth_voices(0) == 1 && synth_voices(2) == 1, "bass %d and lead %d keep a voice each", synth_voices(0), synth_voices(2));
-        CHECK(synth_voices(1) == 4, "the chord has the four left, got %d", synth_voices(1));
+        CHECK(synth_voices(1) == 6, "the chord has the six left, got %d", synth_voices(1));
         synth_note_on(0, 38, 100);                     /* the bass again (legato) and a new lead note: still one each */
         synth_note_off(2, 72); run(44100); synth_note_on(2, 74, 100); run(4410);
-        CHECK(synth_voices(0) == 1 && synth_voices(2) == 1 && synth_voices(-1) <= 6, "mono parts again: %d %d of %d",
+        CHECK(synth_voices(0) == 1 && synth_voices(2) == 1 && synth_voices(-1) <= 8, "mono parts again: %d %d of %d",
               synth_voices(0), synth_voices(2), synth_voices(-1));
         { float pb = synth_peak_take(0), pc = synth_peak_take(1);
           CHECK(pb > 0.0f && pc > 0.0f && synth_peak_take(1) == 0.0f, "each part its peak: %f %f", (double)pb, (double)pc); }
         synth_all_off(0); synth_all_off(1); synth_all_off(2);
         for (i = 0; i < 44100 * 3; i += 128) synth_render(buf, 128);
         CHECK(synth_voices(-1) == 0, "all parts end, %d left (%d %d %d)", synth_voices(-1), synth_voices(0), synth_voices(1), synth_voices(2));
-        synth_engine(1, SYN_ANALOG);                   /* the worst case: six voices across the parts */
+        synth_engine(1, SYN_ANALOG);                   /* the worst case: eight voices across the parts */
         synth_note_on(0, 36, 100); synth_note_on(2, 72, 100);
-        for (i = 0; i < 4; i++) synth_note_on(1, 48 + i * 3, 100);
+        for (i = 0; i < 6; i++) synth_note_on(1, 48 + i * 3, 100);
         { clock_t c0 = clock(); for (i = 0; i < 20; i++) run(44100);
-          printf("six ANALOG voices over three parts: %.1f ns a sample (host)\n", (double)(clock() - c0) / CLOCKS_PER_SEC * 1e9 / (20.0 * 44100)); }
+          printf("eight ANALOG voices over three parts: %.1f ns a sample (host)\n", (double)(clock() - c0) / CLOCKS_PER_SEC * 1e9 / (20.0 * 44100)); }
     }
     printf(fails ? "synth: FAILED\n" : "synth: ok\n");
     return fails != 0;

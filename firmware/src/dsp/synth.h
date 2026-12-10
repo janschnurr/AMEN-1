@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* AMEN-1 SYNTH part: a six-voice synth hosting Felucca's engines (SPEC.md 7).
+/* AMEN-1 SYNTH part: an eight-voice synth hosting Felucca's engines (SPEC.md 7).
  *
  * The engines (firmware/src/felucca/: ANALOG, WHEEL; Felucca-Engines, MIT, by Leo Kuroshita /
  * Hügelton Instruments) are fixed point and expect a host with voices, an ADSR, glide and a
@@ -29,7 +29,7 @@ enum {
 };
 
 /* SYN_NPART parts (AMEN-1 1.7: the beat's BASS, CHORDS and LEAD layers), each its own engine, sound
- * and voices; together they share NVOICE (6) voices, so three parts cost what one did */
+ * and voices; together they share NVOICE (8) voices, so three parts cost what one did */
 #define SYN_NPART 3
 void synth_init(void);
 void synth_engine(int part, int e);           /* switches at once (the part's voices end) */

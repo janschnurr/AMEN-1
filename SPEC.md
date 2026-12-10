@@ -115,7 +115,7 @@ Knob 4 is TEMPO on every DRUM page, so tempo is always in the same place.
 - **Mute** per voice on the MUTE page (SEQ again): black keys toggle mutes.
 - Clear the beat in GLO (with confirmation).
 - The beat keeps running in SYNTH mode, so you can jam bass over it.
-- **Synth layers (1.7, decided 2026-12-10):** three lines of synth notes in the beat, BASS (BASS group), CHORDS (KEYS, PAD) and LEAD, each with its own synth, preset and knobs. The synth chosen says the layer the keys play and record; the others play on. They share the six synth voices (bass and lead mono, a chord the rest). PRESETS into another layer lands on its current synth.
+- **Synth layers (1.7, decided 2026-12-10):** three lines of synth notes in the beat, BASS (BASS group), CHORDS (KEYS, PAD) and LEAD, each with its own synth, preset and knobs. The synth chosen says the layer the keys play and record; the others play on. They share the eight synth voices (bass and lead mono, a chord the rest). PRESETS into another layer lands on its current synth.
 
 ## 7. SYNTH mode
 

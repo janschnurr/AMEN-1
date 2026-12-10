@@ -34,6 +34,8 @@ wait 300
 expect perftest 0
 expect patptr 0
 wait 7000
+# 1.7: it holds every synth voice too, on all three layers
+expect synv 8
 shot p02_running.png
 wait 9000
 expect perftest 3
@@ -48,6 +50,9 @@ expect tempo 120
 expect mute 25167871
 expect muted2 1
 expect step0.9 1
+# the synth's held voices let go
+wait 3000
+expect synv 0
 # run it again and stop it halfway with HOME: everything back as well
 tap GLO
 tap GLO

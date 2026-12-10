@@ -14,8 +14,10 @@ Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 - **Three little layer meters** left of the tempo: each rises with its layer's sound; the one you
   play is lilac, a layer with notes gray.
 - **SEQ in SYNTH** shows the other layers' notes as faint outlines behind the layer you are on.
-- The three layers share the six synth voices (a bass and a lead keep one each, a chord gets the
-  rest), so the sound engine works no harder than before. Silent layers cost nothing.
+- **Eight synth voices** (was six), shared by the three layers: a bass and a lead keep one each, a
+  chord gets the rest. Silent layers cost nothing.
+- **PERF TEST now holds all eight synth voices** (on FM, the dearest engine) on top of its beats, so it
+  shows the real worst case.
 - Each synth scene follows its own layer's sound, not the others'.
 - **Knobs and meters follow the sound closely:** levels and drum hits fall by the clock, so they die
   away with the sound at any frame rate, and the pictures follow a turned knob within ~30 ms.

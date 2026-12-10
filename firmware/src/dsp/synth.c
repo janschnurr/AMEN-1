@@ -5,8 +5,9 @@
 #include "synth.h"
 #include "fastmath.h"
 
-#define NVOICE 6                 /* voices in all: the parts share them (one budget, the CPU's) */
+#define NVOICE 8                 /* voices in all: the parts share them (one budget, the CPU's; 1.7: 8, was 6) */
 #define NPART SYN_NPART
+_Static_assert(NVOICE == 8, "engine.h PERF_SYN_VOICES: PERF TEST holds them all");
 
 /* the part's state lives in the .pool RAM region on the device (the .data/.bss RAM is full) */
 #ifdef X0X_HOST

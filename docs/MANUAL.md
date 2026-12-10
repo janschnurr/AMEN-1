@@ -234,7 +234,7 @@ rest steps back. On RHODES, WURLI and HOUSE PNO each key strikes its own tine, r
 BELL each note name rings its own tube.
 
 Turn PRESETS past the kits to a synth. All 27 keys play the instrument, every key its own voice (up to
-six at once, shared by the three layers). PRESETS picks the instrument (the top line's tab says its
+eight at once, shared by the three layers). PRESETS picks the instrument (the top line's tab says its
 layer), ALGORITHM its preset: three factory presets each, then USER 1–4.
 
 | Group | Instrument | Factory presets | Engine |
@@ -313,7 +313,7 @@ next key you press starts a new set. Not on ACID.
 The beat holds three layers of synth notes next to the drums: **BASS** (the BASS synths), **CHORDS**
 (KEYS and PAD) and **LEAD**. The synth you pick says the layer you play and record; each layer keeps its
 own synth, preset and knobs, and the other two play on. Record a bass on REESE, turn PRESETS on to
-RHODES and record chords over it, then a lead on BELL. The three share six voices: a bass and a lead
+RHODES and record chords over it, then a lead on BELL. The three share eight voices: a bass and a lead
 keep one each, a chord gets the rest.
 
 Press **REC**, then **PLAY**, and play the keys: each key's notes (its whole chord with CHORD on) land on the nearest 16th, as the pads do, and

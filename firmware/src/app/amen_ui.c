@@ -413,6 +413,33 @@ static void perf_build(void)
     }
 }
 
+/* 1.7: PERF TEST holds every synth voice the whole time, on all three layers and on FM (the dearest engine):
+ * a bass and a lead note and the rest a chord, on FM PAD (it sustains); the beat's own synth notes rest. Off:
+ * the layers' notes and sounds back */
+static void synth_restore(void);
+static void perf_syn(int on)
+{
+    int L, i;
+    for (L = 0; L < NLAYER; L++) {
+        engine_synpart(L, on ? 0 : synp_of(L));
+        engine_syn_to(L);
+        engine_syn_all_off();
+        if (!on)
+            continue;
+        engine_syn_engine(SYN_FM);
+        engine_syn_set(SP_E0, 5);                      /* FM PAD */
+        engine_syn_set(SP_ATK, 0);
+        engine_syn_set(SP_SUS, 127);
+        engine_syn_set(SP_REL, 40);
+        engine_syn_set(SP_MONO, L != LY_CHORDS);
+        for (i = 0; i < (L == LY_CHORDS ? PERF_SYN_VOICES - 2 : 1); i++)
+            engine_syn_on(36 + L * 12 + i * 4, 100);
+    }
+    engine_syn_to(layer());
+    if (!on)
+        synth_restore();
+}
+
 static void perf_restore(void)
 {
     int p;
@@ -429,6 +456,7 @@ static void perf_restore(void)
     engine_motion_enable(1);
     engine_guard_enable(1);
     engine_brk_loops();
+    perf_syn(0);
 }
 
 static void perf_test_start(void)
@@ -486,6 +514,7 @@ static void perf_test_tick(void)
         engine_motion_enable(0);
         engine_guard_enable(0);
         engine_brk_loops();
+        perf_syn(1);
         seq_start(&seq);
         perf.phase = 1;
         perf.test_t0 = now;
