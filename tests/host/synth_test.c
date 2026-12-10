@@ -28,7 +28,19 @@ static void wav(const char *name, const float *x, int n)
 
 static float peak(int a, int b) { float p = 0; int i; for (i = a; i < b; i++) { if (!isfinite(buf[i])) return 1e9f; if (fabsf(buf[i]) > p) p = fabsf(buf[i]); } return p; }
 
-static void run(int n) { int i; for (i = 0; i < n; i += 128) synth_render(buf + i, 128); }
+static float pb_[3][128];
+static void render_mix(float *o, int n)
+{
+    float *const ob[3] = {pb_[0], pb_[1], pb_[2]};
+    int m = synth_render(ob, n), i, p;
+    for (i = 0; i < n; i++) {
+        o[i] = 0.0f;
+        for (p = 0; p < 3; p++)
+            if (m >> p & 1)
+                o[i] += pb_[p][i];
+    }
+}
+static void run(int n) { int i; for (i = 0; i < n; i += 128) render_mix(buf + i, 128); }
 
 int main(void)
 {
@@ -41,7 +53,7 @@ int main(void)
     synth_note_off(0, 48); synth_note_off(0, 55); synth_note_off(0, 60); synth_note_off(0, 63);
     {
         int i;
-        for (i = 44100; i < 44100 * 3; i += 128) synth_render(buf + i, 128);
+        for (i = 44100; i < 44100 * 3; i += 128) render_mix(buf + i, 128);
     }
     printf("analog chord peak %.3f, tail peak %.5f\n", peak(0, 44100), peak(44100 * 2, 44100 * 3));
     CHECK(peak(0, 44100) > 0.05f && peak(0, 44100) < 2.0f, "chord level %.3f", peak(0, 44100));
@@ -71,7 +83,7 @@ int main(void)
     synth_note_on(0, 51, 90); synth_note_on(0, 55, 90); synth_note_on(0, 58, 90); synth_note_on(0, 62, 90);
     run(44100);
     synth_all_off(0);
-    { int i; for (i = 44100; i < 44100 * 3; i += 128) synth_render(buf + i, 128); }
+    { int i; for (i = 44100; i < 44100 * 3; i += 128) render_mix(buf + i, 128); }
     printf("fm rhodes peak %.3f\n", peak(0, 44100));
     CHECK(peak(0, 44100) > 0.05f && peak(0, 44100) < 2.0f, "rhodes level %.3f", peak(0, 44100));
     CHECK(synth_voices(0) == 0, "fm voices end by themselves, %d left", synth_voices(0));
@@ -111,7 +123,7 @@ int main(void)
         { float pb = synth_peak_take(0), pc = synth_peak_take(1);
           CHECK(pb > 0.0f && pc > 0.0f && synth_peak_take(1) == 0.0f, "each part its peak: %f %f", (double)pb, (double)pc); }
         synth_all_off(0); synth_all_off(1); synth_all_off(2);
-        for (i = 0; i < 44100 * 3; i += 128) synth_render(buf, 128);
+        for (i = 0; i < 44100 * 3; i += 128) render_mix(buf, 128);
         CHECK(synth_voices(-1) == 0, "all parts end, %d left (%d %d %d)", synth_voices(-1), synth_voices(0), synth_voices(1), synth_voices(2));
         synth_engine(1, SYN_ANALOG);                   /* the worst case: eight voices across the parts */
         synth_note_on(0, 36, 100); synth_note_on(2, 72, 100);

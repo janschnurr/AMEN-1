@@ -95,7 +95,8 @@ float engine_perf_vis(int *fx);         /* AMEN-1: the effect sounding (-1 none)
 void engine_syn_midi(int poly);         /* AMEN-1: SYNTH MIDI CH's notes play the synth (1) or the 303 (0, ACID) */
 void engine_syn_layer(int layer, int acid_mask);   /* AMEN-1 1.7: the layer the keys play (0 BASS 1 CHORDS
                                                     * 2 LEAD, its commands go there) and the layers on the 303 */
-#define PERF_SYN_VOICES 8                 /* dsp/synth.c NVOICE: the synth voices PERF TEST holds */
+#define PERF_SYN_VOICES 8
+void engine_part_mute(uint32_t mask);   /* 1.7: MIXER: a bit per part (PART_*) muted */                 /* dsp/synth.c NVOICE: the synth voices PERF TEST holds */
 void engine_syn_to(int layer);           /* the next commands to that layer only (the keys stay where they are) */
 float engine_syn_peak(int layer);        /* the layer's peak since the last call, 1 = full scale (the screen) */
 void engine_syn_on(int note, int vel);

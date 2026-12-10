@@ -37,7 +37,8 @@ wait 350
 expect mode 1
 tap FX
 expect fx 0
-turn K3 40 100
-expect sound5.4.6 40
+turn K2 40 100
 expect sound5.2.6 40
+expect sound5.4.6 0
+expect sound5.3.6 0
 expect sound5.0.6 0

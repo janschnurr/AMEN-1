@@ -40,6 +40,6 @@ void synth_note_on(int part, int note, int vel);   /* note: MIDI, vel 1..127 */
 void synth_note_off(int part, int note);
 void synth_all_off(int part);
 /* writes n (<= 256) samples into out, every part mixed; returns 0 when nothing sounds (out is zeros) */
-int synth_render(float *out, int n);
+int synth_render(float *const *out, int n);   /* out[part], n each; returns the parts written (bits) */
 int synth_voices(int part);                   /* voices sounding (the screen); part < 0: all */
 float synth_peak_take(int part);              /* the part's peak (1 = full scale) since the last call (the screen) */

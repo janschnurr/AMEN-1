@@ -1422,6 +1422,16 @@ __attribute__((noinline)) static void scale_glide(float *buf, glide_t *g, uint32
  * and the break into kbuf; arg bit 8: not timed (the cycle counter is the first core's). Nothing
  * here is mixed: the first core does that afterwards, in one core's order */
 static int brk_silent_now = 1;
+/* 1.7: the synth's tracks, each into its own mixer part: BASS with the 303 A (ACID is a bass too), CHORDS the
+ * break's old slot, LEAD the second 303's (unused in AMEN-1) */
+static float syn_bass[256] POOL, syn_lead[256] POOL;
+static int syn_mask;
+/* 1.7: the MIXER's track mutes (a bit per part); a muted part glides to silence */
+static volatile uint8_t part_mute;
+void engine_part_mute(uint32_t mask) { part_mute = (uint8_t)mask; }
+static float plevel(int p) { return part_mute >> p & 1u ? 0.0f : mix_level[p]; }
+/* the 303 under the synth's BASS track's level: its old -5 dB part level (74) against the synth's 120 */
+#define ACID_TRIM 0.38f
 static uint8_t d808_was_active;
 static void core2_job(uint32_t arg)
 {
@@ -1438,7 +1448,11 @@ static void core2_job(uint32_t arg)
         pt = plat_cycles();
     }
     /* AMEN-1: the SYNTH part plays here, in the retired break player's place (and its mix slot) */
-    brk_silent_now = !synth_render(kbuf, (int)n);
+    {
+        float *const o[SYN_NPART] = {syn_bass, kbuf, syn_lead};
+        syn_mask = synth_render(o, (int)n);
+        brk_silent_now = !(syn_mask & 2);
+    }
     if (timed)
         PROF_ADD(PR_BRK, pt);
 }
@@ -1473,7 +1487,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
                 float *const ch[4] = {dry_l, dry_r, rev, dly};
                 trk_process(PART_909, ch, 4, n);
             }
-            mix_targets(PART_909, mix_level[PART_909]);
+            mix_targets(PART_909, plevel(PART_909));
             for (i = 0; i < n; i++)                       /* the kit send: the whole machine, both sides */
                 mono[i] = (dry_l[i] + dry_r[i]) * 0.5f;   /* (centred: L exactly) */
             scale_glide(dry_l, &mix_glide[PART_909][GL_L], n);   /* then the part's PAN over the kit */
@@ -1510,7 +1524,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
     if (d808_was_active) {
         float *const ch[4] = {t0, tr, t1, t2};
         trk_process(PART_808, ch, 4, n);              /* AMEN-1: its insert */
-        mix_targets(PART_808, mix_level[PART_808]);
+        mix_targets(PART_808, plevel(PART_808));
         add_glide(dry_l, t0, &mix_glide[PART_808][GL_L], n);
         add_glide(dry_r, tr, &mix_glide[PART_808][GL_R], n);
         add_glide(rev, t1, &mix_glide[PART_808][GL_VREV], n);
@@ -1520,11 +1534,24 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         kit_sends(PART_808, t0, n);
     }
     for (b = 0; b < NBASS; b++) {
-        int p = PART_303A + b;
+        int p = PART_303A + b, sp = b ? 4 : 1;
+        if (!idle[b])
+            for (i = 0; i < n; i++)
+                bb[b][i] *= ACID_TRIM;
+        if (syn_mask & sp) {                           /* 1.7: the synth's BASS (A) or LEAD (B) track */
+            const float *s = b ? syn_lead : syn_bass;
+            if (idle[b])
+                for (i = 0; i < n; i++)
+                    bb[b][i] = s[i];
+            else
+                for (i = 0; i < n; i++)
+                    bb[b][i] += s[i];
+            idle[b] = 0;
+        }
         if (idle[b])
             continue;
         trk_process(p, &bb[b], 1, n);                  /* AMEN-1: its insert */
-        mix_targets(p, mix_level[p]);
+        mix_targets(p, plevel(p));
         add_glide(dry_l, bb[b], &mix_glide[p][GL_L], n);
         add_glide(dry_r, bb[b], &mix_glide[p][GL_R], n);
         add_glide(rev, bb[b], &mix_glide[p][GL_REV], n);
@@ -1532,7 +1559,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         meter(p, bb[b], mix_level[p], n);
     }
     if (!brk_silent_now) {
-        float g = mix_level[PART_BRK];
+        float g = plevel(PART_BRK);
         {
             float *const ch[1] = {kbuf};
             trk_process(PART_BRK, ch, 1, n);          /* AMEN-1: its insert (the synth) */

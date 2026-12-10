@@ -5,11 +5,11 @@ inst 10
 wait 350
 expect sinst 5
 expect sflav 0
-# SEL: D# MINOR, LOCK
+# SEL: D# MINOR, LOCK (MODE: OFF, HINT, LOCK; OFF by default)
 tap SEL
 turn K1 3
 turn K2 0
-turn K3 1
+turn K3 2
 shot sel.png
 leds
 # ARP: CHORD 9TH

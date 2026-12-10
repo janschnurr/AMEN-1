@@ -79,15 +79,22 @@ typedef struct {
 /* AMEN-1 1.6: the SYNTH's notes in the beat, kept in a pattern place AMEN-1 never plays (one beat per project:
  * pattern 1), so it costs no RAM and is saved with the patterns. Per step up to SYNP_N notes (0: none), each with
  * its length in steps (1..64). A place without the magic (an older project, the defaults) is cleared first. */
-#define SYNP_N 4
-#define SYNP_MAGIC 0x53594E31u        /* "SYN1" */
+#define SYNP_N 6                      /* 1.7: six (was four, "SYN1": amen_ui.c moves those over) */
+#define SYNP_MAGIC 0x53594E32u        /* "SYN2" */
+#define SYNP_MAGIC1 0x53594E31u       /* "SYN1": 1.6's four notes a step, in one place */
 typedef struct {
     uint32_t magic;
     uint8_t rsv[12];
     uint8_t note[NSTEPS][SYNP_N];
     uint8_t len[NSTEPS][SYNP_N];
 } synpart_t;
-typedef char synpart_fits[sizeof(synpart_t) <= sizeof(pattern_t) ? 1 : -1];
+typedef char synpart_fits[sizeof(synpart_t) <= 2 * sizeof(pattern_t) ? 1 : -1];   /* (two places, side by side) */
+typedef struct {                      /* 1.6's layout, read once to move its notes over */
+    uint32_t magic;
+    uint8_t rsv[12];
+    uint8_t note[NSTEPS][4];
+    uint8_t len[NSTEPS][4];
+} synpart1_t;
 
 static inline int bstep_gate(const bstep_t *s) { return s->flags & BS_GATE_MASK; }
 

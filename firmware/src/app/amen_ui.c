@@ -38,6 +38,9 @@ static const char *const PAGE_N[NPAGES] = {"HOME", "EDIT", "SEQ", "MUTE", "ENVEL
                                            "FX", "SETTINGS", "PERFORMANCE"};
 enum { FX_TRACK, FX_FILTER, FX_COLOR, FX_DELAY, FX_SPACE, FX_PUMP, FX_PERFORM, NFXSLOTS };
 static const char *const FXSLOT_N[NFXSLOTS] = {"TRACK", "FILTER", "COLOR", "DELAY", "SPACE", "PUMP", "PERFORM"};
+/* 1.7: FX tapped: TRACK, the track played's own; held (FX_HOLD_MS): the global slots, the one used last */
+#define FX_HOLD_MS 400u
+static uint8_t fx_glob = FX_FILTER;
 static uint8_t perf_keys;                             /* FX > PERFORM: the pads held (bit: PF_*) */
 
 /* instruments and their flavors (SPEC.md 6, 7): the drums' in amen_kits.h; the synth's come in M3 */
@@ -192,7 +195,16 @@ typedef struct {
 typedef struct {
     uint32_t magic;
     synlayer_t l[NLAYER];
+    uint8_t mixv;                                      /* MIX17: the tracks' mixer parts set up (below) */
+    uint8_t mute;                                      /* MIXER: a bit per track (0 DRUM, 1 BASS, 2 CHORDS, 3 LEAD) */
 } synlayers_t;
+#define MIX17 0xA7u
+/* 1.7: a track per mixer part (engine.c): DRUM the kit's, BASS the 303 A's (ACID is a bass), CHORDS the break's
+ * old one, LEAD the 303 B's */
+enum { TR_DRUM, TR_BASS, TR_CHORDS, TR_LEAD, NTRACK };
+static const char *const TRACK_N[NTRACK] = {"DRUM", "BASS", "CHORDS", "LEAD"};
+static int track(void);
+static int track_part(int t);
 _Static_assert(sizeof(synlayers_t) <= sizeof(pattern_t), "the layers' sounds fit a pattern place");
 static synlayers_t *synl(void) { return (synlayers_t *)(void *)&proj.pat[4]; }
 static int layer_of(int inst)
@@ -202,7 +214,8 @@ static int layer_of(int inst)
     return g == 0 ? LY_BASS : g == NSINST - 1 ? LY_LEAD : LY_CHORDS;
 }
 static int layer(void) { return layer_of(ui.inst[M_SYNTH]); }
-static synpart_t *synp_of(int L) { return (synpart_t *)(void *)&proj.pat[1 + L]; }
+/* 1.7: six notes a step take two places each: 9-10, 11-12, 13-14 (places 1..3 held 1.6's and the first 1.7's four) */
+static synpart_t *synp_of(int L) { return (synpart_t *)(void *)&proj.pat[9 + 2 * L]; }
 static synpart_t *synp(void) { return synp_of(layer()); }   /* the layer played's notes */
 static void stx_check(void);
 static void synp_check(void)                           /* a place without the magic: empty first */
@@ -211,8 +224,16 @@ static void synp_check(void)                           /* a place without the ma
     for (L = 0; L < NLAYER; L++) {
         synpart_t *sp = synp_of(L);
         if (sp->magic != SYNP_MAGIC) {
+            const synpart1_t *o = (const synpart1_t *)(const void *)&proj.pat[1 + L];
             memset(sp, 0, sizeof(synpart_t));
             sp->magic = SYNP_MAGIC;
+            if (o->magic == SYNP_MAGIC1) {             /* four notes a step: moved over as they were */
+                int st;
+                for (st = 0; st < NSTEPS; st++) {
+                    memcpy(sp->note[st], o->note[st], 4);
+                    memcpy(sp->len[st], o->len[st], 4);
+                }
+            }
         }
         engine_synpart(L, sp);
     }
@@ -1199,10 +1220,11 @@ static void pset(int t, int v, int i, int val)
                           &proj.sound.v[T_MST][0][MST_MAKEUP]);
     else if (t == T_MST && i == MST_DJF && !proj.sound.v[T_MST][0][MST_FTYPE])
         master_djf_pots(val, &proj.sound.v[T_MST][0][MST_MODE], &proj.sound.v[T_MST][0][MST_CUTOFF]);
-    if (t == T_MIX && (i == MX_LEVEL || i >= MX_FILT) && (v == PART_909 || v == PART_808 || v == PART_303A || v == PART_BRK)) {
-        int twin = v == PART_909 ? PART_808 : v == PART_808 ? PART_909 : v == PART_303A ? PART_BRK : PART_303A;
-        if (proj.sound.v[T_MIX][twin][i] != val) {    /* AMEN-1: a track is both its machines (909 and 808;
-                                                       * ACID and the synth): the one not playing follows */
+    if (t == T_MIX && (v == PART_909 || v == PART_808)) {
+        int twin = v == PART_909 ? PART_808 : PART_909;
+        if (proj.sound.v[T_MIX][twin][i] != val) {    /* AMEN-1: the DRUM track is both its machines (909 and 808): the
+                                                       * one not playing follows (1.7: the synth's tracks are each
+                                                       * their own part, ACID the BASS track's with its synths) */
             proj.sound.v[T_MIX][twin][i] = (uint8_t)val;
             engine_set(T_MIX, twin, i, val);
         }
@@ -1245,8 +1267,8 @@ static void voice_knob(knob_t *k, int t, int v, const char *const *names, uint32
 
 static void page_knobs(knob_t k[4])
 {
-    static const char *const LEVEL[] = {"Level", 0}, *const PAN[] = {"Pan", 0}, *const REV[] = {"Rev", 0},
-                             *const DLY[] = {"Dly", 0}, *const TUNE[] = {"Tune", 0},
+    static const char *const LEVEL[] = {"Level", 0}, *const PAN[] = {"Pan", 0},
+                             *const TUNE[] = {"Tune", 0},
                              *const DECAY[] = {"Decay", "Tail", 0}, *const TONE[] = {"Tone", "Attack", "Tail", "Drive", 0},
                              *const CHAR[] = {"Snappy", "P.Dpth", "Sound", "Drive", 0};
     int t = kit_target(), v = veng(ui.voice), i;
@@ -1256,14 +1278,10 @@ static void page_knobs(knob_t k[4])
     switch (ui.page) {
     case P_HOME:
         if (ui.mode == M_DRUM) {
-            int r, d;
-            voice_knob(&k[0], t, v, LEVEL, &used, "LEVEL");
+            voice_knob(&k[0], t, v, LEVEL, &used, "LEVEL");   /* 1.7: the voice's essentials (TEMPO: SEQ; sends: FX) */
             voice_knob(&k[1], t, v, PAN, &used, "PAN");
-            r = find_param(t, v, REV, &used);
-            d = find_param(t, v, DLY, &used);
-            if (r >= 0 && d >= 0)
-                k[2] = KN(K_SEND, t, v, r, d, "SEND");
-            k[3] = KN(K_TEMPO, 0, 0, 0, 0, "TEMPO");
+            voice_knob(&k[2], t, v, TUNE, &used, 0);
+            voice_knob(&k[3], t, v, DECAY, &used, 0);
         } else if (!syn_acid()) {
             for (i = 0; i < 4; i++)
                 k[i] = KN(K_SYN, 0, 0, sflav()->macro[i], 0, 0);
@@ -1282,13 +1300,11 @@ static void page_knobs(knob_t k[4])
             voice_knob(&k[3], t, v, CHAR, &used, 0);
         } else if (!syn_acid()) {
             for (i = 0; i < 3; i++)
-                k[i] = KN(K_SYN, 0, 0, sflav()->edit[i], 0, 0);
-            k[3] = KN(K_SEND, T_MIX, PART_BRK, MX_REV, MX_DLY, "SEND");
+                k[i] = KN(K_SYN, 0, 0, sflav()->edit[i], 0, 0);   /* (1.7: the sends: FX) */
         } else {
             k[0] = KN(K_PARAM, T_303, 0, 4, 0, "ACCENT");
             k[1] = KN(K_PARAM, T_303, 0, 8, 0, "DRIVE");
             k[2] = KN(K_PARAM, T_303, 0, 10, 0, "SLIDE");
-            k[3] = KN(K_SEND, T_MIX, PART_303A, MX_REV, MX_DLY, "SEND");
         }
         break;
     case P_SEQ:
@@ -1303,17 +1319,25 @@ static void page_knobs(knob_t k[4])
             k[1] = KN(K_STEPN, 0, 0, 0, 0, "NUDGE");
             break;
         }
-        /* fall through */
-    case P_MUTE:
         k[0] = KN(K_SWING, 0, 0, 0, 0, "SWING");
         k[1] = KN(K_BARS, 0, 0, 0, 0, "BARS");
-        if (ui.page == P_SEQ)                          /* 1.7: the bar the white keys show */
-            k[2] = KN(K_BAR, 0, 0, 0, 0, "BAR");
+        k[2] = KN(K_BAR, 0, 0, 0, 0, "BAR");           /* 1.7: the bar the white keys show */
         k[3] = KN(K_TEMPO, 0, 0, 0, 0, "TEMPO");
         break;
+    case P_MUTE:                                       /* 1.7: the MIXER: a knob per track, in its colour */
+        for (i = 0; i < NTRACK; i++)
+            k[i] = KN(K_PARAM, T_MIX, track_part(i), MX_LEVEL, 0, TRACK_N[i]);
+        break;
     case P_ENV:
+        if (syn_acid()) {                              /* 1.7: the 303's own envelope */
+            k[0] = KN(K_PARAM, T_303, 0, 2, 0, "ENV MOD");
+            k[1] = KN(K_PARAM, T_303, 0, 3, 0, "DECAY");
+            k[2] = KN(K_PARAM, T_303, 0, 4, 0, "ACCENT");
+            k[3] = KN(K_PARAM, T_303, 0, 10, 0, "SLIDE");
+            break;
+        }
         for (i = 0; i < 4; i++)
-            k[i] = syn_acid() ? KN(K_SOON, 0, 0, 0, 0, SP_HOST[i].label) : KN(K_SYN, 0, 0, SP_ATK + i, 0, 0);
+            k[i] = KN(K_SYN, 0, 0, SP_ATK + i, 0, 0);
         break;
     case P_LFO:
         k[0] = syn_acid() ? KN(K_SOON, 0, 0, 0, 0, "RATE") : KN(K_SYN, 0, 0, SP_LRATE, 0, 0);
@@ -1334,12 +1358,12 @@ static void page_knobs(knob_t k[4])
         break;
     case P_FX:
         switch (ui.fx) {
-        case FX_TRACK: {                              /* the mode's track: its own insert, and its level */
-            int p = ui.mode == M_DRUM ? kit() : syn_acid() ? PART_303A : PART_BRK;
+        case FX_TRACK: {                              /* 1.7: the track's own: its insert, and how much it sends */
+            int p = track_part(track());
             k[0] = KN(K_PARAM, T_MIX, p, MX_FILT, 0, "FILTER");
-            k[1] = KN(K_PARAM, T_MIX, p, MX_RESO, 0, "RESO");
-            k[2] = KN(K_PARAM, T_MIX, p, MX_DRIVE, 0, "DRIVE");
-            k[3] = KN(K_PARAM, T_MIX, p, MX_LEVEL, 0, "LEVEL");
+            k[1] = KN(K_PARAM, T_MIX, p, MX_DRIVE, 0, "DRIVE");
+            k[2] = KN(K_PARAM, T_MIX, p, MX_DLY, 0, "DELAY");
+            k[3] = KN(K_PARAM, T_MIX, p, MX_REV, 0, "SPACE");
             break;
         }
         case FX_FILTER:                               /* TYPE DJ: one knob, low-pass left, high-pass right */
@@ -1541,7 +1565,7 @@ static void amen_apply(void)
  * the mode). Turning only points; the instrument changes when the knob has rested INST_REST_MS, so
  * turning past the kits to a synth does not change the beat's kit on the way */
 #define NINST (NDINST + NSYN)
-#define INST_REST_MS 100u              /* a quick turn moves on in well under this */
+
 static int8_t inst_pend = -1;          /* where PRESETS points while it turns, -1 at rest */
 static uint32_t inst_pend_t;
 static int inst_pos(void) { return ui.mode == M_DRUM ? ui.inst[M_DRUM] : NDINST + ui.inst[M_SYNTH]; }
@@ -1937,6 +1961,24 @@ static void arp_send(void) { engine_arp(arp_on() ? proj.set.harm[4] : 0, (proj.s
 /* the saved synths: the three layers' sounds (synlayers_t), the one played last on the keys. A project from
  * before 1.7 has one synth (proj.set.syn_sel / syn_inst, syn[]): it and its notes become its layer's, the other
  * layers start with their first synth as it comes */
+static int track(void) { return ui.mode == M_DRUM ? TR_DRUM : 1 + layer(); }   /* the track played */
+static int track_part(int t)
+{
+    return t == TR_DRUM ? kit() : t == TR_BASS ? PART_303A : t == TR_CHORDS ? PART_BRK : PART_303B;
+}
+static void mute_send(void)
+{
+    uint32_t m = synl()->mute, b = 0;
+    if (m & 1u)
+        b |= 1u << PART_909 | 1u << PART_808;
+    if (m & 2u)
+        b |= 1u << PART_303A;
+    if (m & 4u)
+        b |= 1u << PART_BRK;
+    if (m & 8u)
+        b |= 1u << PART_303B;
+    engine_part_mute(b);
+}
 static void synth_restore(void)
 {
     int in = proj.set.syn_sel & 7u, fl = proj.set.syn_sel >> 3 & 7u, n = 0, pr = 0, i, L, live;
@@ -1964,6 +2006,15 @@ static void synth_restore(void)
             synp_of(LY_BASS)->magic = SYNP_MAGIC;
         }
     }
+    if (synl()->mixv != MIX17) {                       /* the tracks' parts: as the synth's one part was */
+        int p, k;
+        for (p = PART_303A; p <= PART_303B; p++)
+            for (k = 0; k < MX_NPARAMS; k++)
+                pset(T_MIX, p, k, pget(T_MIX, PART_BRK, k));
+        synl()->mixv = MIX17;
+        synl()->mute = 0;
+    }
+    mute_send();
     for (L = 0; L < NLAYER; L++) {                     /* each layer's part; the one played last, last */
         int q = (live + 1 + L) % NLAYER;
         layer_load(q);
@@ -2151,12 +2202,15 @@ static int kmax(const knob_t *k)
         return sp->hi - sp->lo;
     }
     case K_HARM: {
-        static const uint8_t HMAX[8] = {11, NSCALE - 1, 1, NCHORD - 1, 4, ENGINE_NARPRATE - 1, 1, 0};
+        static const uint8_t HMAX[8] = {11, NSCALE - 1, 2, NCHORD - 1, 4, ENGINE_NARPRATE - 1, 1, 0};
         return HMAX[k->i & 7];
     }
     default: return 0;
     }
 }
+/* 1.7: SEL's MODE: OFF (stored 0, the default: older projects' HINT becomes it), LOCK (1, as ever), HINT (2); the
+ * knob turns OFF, HINT, LOCK */
+static int hmode_swap(int x) { return x == 1 ? 2 : x == 2 ? 1 : x; }
 static int kget(const knob_t *k)
 {
     switch (k->kind) {
@@ -2176,7 +2230,7 @@ static int kget(const knob_t *k)
     case K_GLO: return glo_get(ui.glo_sel);
     case K_STALLS: return perf.stalls_on;
     case K_SYN: return ui.syn[k->i] - sparam(sflav()->eng, k->i)->lo;
-    case K_HARM: return k->i == 5 ? proj.set.harm[5] ^ 3 : proj.set.harm[k->i & 7];
+    case K_HARM: return k->i == 5 ? proj.set.harm[5] ^ 3 : k->i == 2 ? hmode_swap(proj.set.harm[2]) : proj.set.harm[k->i & 7];
     default: return 0;
     }
 }
@@ -2237,6 +2291,8 @@ static void kset(const knob_t *k, int v)
     case K_HARM:
         if (k->i == 5)
             v ^= 3;                                    /* RATE: stored so that 0 is 1/16 */
+        if (k->i == 2)
+            v = hmode_swap(v);
         if (proj.set.harm[k->i & 7] != v) {
             if (k->i != 5)
                 synth_release();                       /* the held notes were built in the old key */
@@ -2283,11 +2339,11 @@ static void kvalue(const knob_t *k, int v, char *num, char *unit)
     case K_STALLS: put_s(num, ONOFF_N[v & 1]); return;
     case K_SOON: put_s(num, "-"); return;
     case K_HARM: {
-        static const char *const HMODE_N[2] = {"HINT", "LOCK"};
+        static const char *const HMODE_N[3] = {"OFF", "HINT", "LOCK"};
         static const char *const ARP_N[5] = {"OFF", "UP", "DOWN", "UP/DN", "RANDOM"};
         static const char *const RATE_N[ENGINE_NARPRATE] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
         static const char *const HOLD_N[2] = {"OFF", "ON"};
-        put_s(num, k->i == 0 ? HNOTE_N[v % 12] : k->i == 1 ? SCALE_N[v % NSCALE] : k->i == 2 ? HMODE_N[v & 1]
+        put_s(num, k->i == 0 ? HNOTE_N[v % 12] : k->i == 1 ? SCALE_N[v % NSCALE] : k->i == 2 ? HMODE_N[v % 3]
                    : k->i == 3 ? CHORD_N[v % NCHORD] : k->i == 4 ? ARP_N[v % 5] : k->i == 5 ? RATE_N[v % ENGINE_NARPRATE]
                    : HOLD_N[v & 1]);
         return;
@@ -2685,8 +2741,26 @@ static void key_event(int k, int down)
         return;
     }
     if (w >= 0 && w < PF_N && down && ui.page == P_FX && ui.fx == FX_PERFORM) {   /* the white keys 1..8 */
+        if (!seq.playing) {                            /* 1.7: they work on what plays: nothing yet */
+            warn("PERFORM: PRESS PLAY FIRST", 0);
+            return;
+        }
         perf_keys |= (uint8_t)(1u << w);
         engine_perf(w, 1);
+        return;
+    }
+    if (ui.page == P_MUTE) {                           /* 1.7: MIXER: white 1-4 mute the tracks, black the drum voices */
+        if (!down)
+            return;
+        if (w >= 0 && w < NTRACK) {
+            synl()->mute ^= (uint8_t)(1u << w);
+            mute_send();
+            mark_dirty();
+            say(synl()->mute >> w & 1u ? "MUTED " : "ON ", TRACK_N[w]);
+        } else if (bl >= 0) {
+            seq.vmute ^= 1u << (kit() * NDRUM + veng(bl));
+            say(seq.vmute >> (kit() * NDRUM + veng(bl)) & 1u ? "MUTED " : "ON ", ROLE_N[kit()][bl]);
+        }
         return;
     }
     if (sedit && ui.mode == M_SYNTH) {                 /* STEP EDIT: the keys put notes on the step */
@@ -2709,13 +2783,8 @@ static void key_event(int k, int down)
     if (!down)
         return;
     if (bl >= 0) {
-        if (ui.page == P_MUTE) {                       /* MUTE: the black keys mute their voices */
-            seq.vmute ^= 1u << (kit() * NDRUM + veng(bl));
-            say(seq.vmute >> (kit() * NDRUM + veng(bl)) & 1u ? "MUTED " : "ON ", ROLE_N[kit()][bl]);
-        } else {
-            ui.voice = (uint8_t)bl;
-            live_hit(bl, k);
-        }
+        ui.voice = (uint8_t)bl;
+        live_hit(bl, k);
     } else if (w >= 0)
         step_key(w);
 }
@@ -2772,25 +2841,29 @@ static void button_press(int b)
             page_set(P_HOME);
         break;
     case B_EDIT: page_set(P_EDIT); break;
-    case B_SEQ:
-        if (ui.mode == M_SYNTH && ui.page != P_SEQ) {  /* SYNTH: its notes first; again, the drums */
-            page_set(P_SEQ);
-            break;
-        }
-        mode_set(M_DRUM);
+    case B_SEQ:                                        /* 1.7: the track's steps; again, the MIXER; again, the steps */
         page_set(ui.page == P_SEQ ? P_MUTE : P_SEQ);
         break;
-    case B_ENV:
+    case B_ENV:                                        /* 1.7: on the track played; where they do nothing, said so */
     case B_LFO:
     case B_ARP:
-    case B_SEL:
-        mode_set(M_SYNTH);
-        page_set(b == B_ENV ? P_ENV : b == B_LFO ? P_LFO : b == B_ARP ? P_ARP : P_SCALE);
+        if (ui.mode == M_DRUM) {
+            warn(b == B_ENV ? "ENV: SYNTH TRACKS ONLY" : b == B_LFO ? "LFO: SYNTH TRACKS ONLY" : "ARP: SYNTH TRACKS ONLY", 0);
+            break;
+        }
+        if (syn_acid() && b != B_ENV) {
+            warn(b == B_LFO ? "LFO: NOT ON ACID" : "ARP: NOT ON ACID", 0);
+            break;
+        }
+        page_set(b == B_ENV ? P_ENV : b == B_LFO ? P_LFO : P_ARP);
         break;
-    case B_FX:
-        if (ui.page == P_FX)
-            ui.fx = (uint8_t)((ui.fx + 1) % NFXSLOTS);
+    case B_SEL:                                        /* the key and scale: every track's */
+        page_set(P_SCALE);
+        break;
+    case B_FX:                                         /* 1.7: tapped, the track's effects (held: input, the global) */
+        ui.fx = FX_TRACK;
         page_set(P_FX);
+        ui.touched = -1;
         break;
     case B_GLO:
         if (ui.page == P_GLO || ui.page == P_PERF)
@@ -2837,8 +2910,27 @@ static void input(void)
     knob_t k[4];
     ch = btn ^ ui.btn;
     for (i = 0; i < NB; i++)
-        if ((ch >> i & 1u) && (btn >> i & 1u))        /* every button acts on its press */
+        if ((ch >> i & 1u) && (btn >> i & 1u) && i != B_FX)   /* every button acts on its press (FX: below) */
             button_press((int)i);
+    {   /* FX: tapped, the track's effects; held, the global ones (FILTER .. PERFORM) */
+        static uint32_t fx_t;
+        static uint8_t fx_held;
+        if ((ch >> B_FX & 1u) && (btn >> B_FX & 1u)) {
+            fx_t = plat_ms();
+            fx_held = 1;
+        } else if (fx_held && (btn >> B_FX & 1u) && plat_ms() - fx_t >= FX_HOLD_MS) {
+            fx_held = 0;
+            if (!perf_testing()) {
+                ui.fx = fx_glob;
+                page_set(P_FX);
+                ui.touched = -1;
+                say("GLOBAL FX", 0);
+            }
+        } else if (fx_held && !(btn >> B_FX & 1u)) {
+            fx_held = 0;
+            button_press(B_FX);
+        }
+    }
     if (btn || ch)
         ui.act_t = plat_ms();
     if (ch)
@@ -2858,11 +2950,11 @@ static void input(void)
             s = glo_row() + d;
             ui.glo_sel = l[s < 0 ? 0 : s >= n ? n - 1 : s];
             ui.arm_t = 0;
-        } else if (ui.page == P_FX) {                  /* the slot */
+        } else if (ui.page == P_FX && ui.fx != FX_TRACK) {   /* the global slot */
             s = ui.fx + d;
-            s = s < 0 ? 0 : s >= NFXSLOTS ? NFXSLOTS - 1 : s;
+            s = s < FX_FILTER ? FX_FILTER : s >= NFXSLOTS ? NFXSLOTS - 1 : s;
             if (s != ui.fx) {
-                ui.fx = (uint8_t)s;
+                ui.fx = fx_glob = (uint8_t)s;
                 ui.touched = -1;
             }
         } else if (ui.page == P_HOME) {                /* 1.7: the track: DRUM, BASS, CHORDS, LEAD, each as it is */
@@ -2887,7 +2979,7 @@ static void input(void)
         inst_pend = (int8_t)n;
         inst_pend_t = plat_ms();
     }
-    if (inst_pend >= 0 && plat_ms() - inst_pend_t >= INST_REST_MS)
+    if (inst_pend >= 0)                                /* 1.7: at once */
         inst_apply();
     if ((e = enc(EN_ALGO)) != 0) {                     /* ALGORITHM: the flavor */
         int n = ui.flav[ui.mode] + (e > 0 ? 1 : -1);
@@ -3283,32 +3375,43 @@ static void draw_drum_home(void)
 }
 
 /* MUTE: every voice an LED meter, one look for every instrument; black keys mute */
-static void draw_mix(void)
+/* 1.7: the MIXER: a strip per track (its level a fader in its knob's colour, its sound a meter beside it; muted: crossed
+ * out), the drum voices under them as chips the black keys mute */
+static uint16_t kc(int j);
+static float ease(float x, float to, float rate);
+static void fbox(float x, float y, float w, float h, float r, uint16_t c, float a);
+static void aline(float x0, float y0, float x1, float y1, uint16_t c, float a);
+static void draw_mixer(void)
 {
-    int bl;
-    for (bl = 0; bl < NROLE; bl++) {
-        int32_t cx = 12 + bl * 21, sg;
-        vstate_t q;
-        int n, lit;
-        vstate(bl, &q);
-        n = 3 + (int)(q.lv * 15.0f + 0.5f);
-        lit = q.mu ? 0 : (int)(fade(q.age, decay_ms(bl) * 0.7f) * (float)n + 0.99f);
-        for (sg = 0; sg < 18; sg++) {
-            int32_t y = 104 - sg * 5;
-            uint16_t c = sg >= n ? (sg & 1 ? C_BG : dim(C_LINE, 8)) : sg < lit ? (sg >= n - 2 ? C_INK : bl == ui.voice ? C_DRUM : C_ACT)
-                                                                              : dim(q.mu ? C_DIM : bl == ui.voice ? C_DRUM : C_AMB, 5);
-            cv_rect(cx - 7, y, 15, 3, c);
+    static float pk[NTRACK];
+    int i, bl;
+    for (i = 0; i < NTRACK; i++) {
+        int part = track_part(i), mu = synl()->mute >> i & 1u, me = i == track();
+        float lv = (float)pget(T_MIX, part, MX_LEVEL) / 127.0f;
+        float x = 8.0f + (float)i * 58.0f, h = 70.0f, y1 = 86.0f;
+        float a = i == TR_DRUM ? 0.0f : syn_lv[i - 1];
+        if (i == TR_DRUM)
+            a = fm_minf((float)eng_peak[part] / 16000.0f, 1.0f);
+        pk[i] = ease(pk[i], mu ? 0.0f : a, 10.0f);
+        fbox(x, 10.0f, 50.0f, 92.0f, 6.0f, me ? dim(mode_col(), 4) : C_LINE, me ? 1.0f : 0.45f);
+        fbox(x + 8.0f, y1 - h, 12.0f, h, 3.0f, C_BG, 1.0f);                     /* the fader's slot */
+        fbox(x + 8.0f, y1 - h * lv, 12.0f, h * lv, 3.0f, mu ? C_DIM : kc(i), 1.0f);   /* its level */
+        fbox(x + 26.0f, y1 - h * pk[i], 6.0f, h * pk[i], 2.0f, C_ACT, 1.0f);    /* its sound */
+        text_c((int32_t)x + 25, 90, &FONT_T, TRACK_N[i], mu ? C_WARN : me ? C_INK : C_GRAY);
+        if (mu) {
+            text_c((int32_t)x + 25, vc(&FONT_XS, 40, 14), &FONT_XS, "MUTED", C_WARN);
+            aline(x + 4.0f, 14.0f, x + 46.0f, 84.0f, C_WARN, 0.6f);
         }
-        {                                              /* pan: a tick under the meter */
-            int32_t px = cx + (int32_t)(pan(bl) * 14.0f);
-            cv_rect(cx - 7, 112, 15, 1, C_LINE);
-            cv_rect(px - 1, 111, 3, 3, q.mu ? C_DIM : C_SYNTH);
+        {   /* the white key that mutes it */
+            char t[2] = {(char)('1' + i), 0};
+            text_c((int32_t)x + 42, 12, &FONT_T, t, C_DIM);
         }
-        text_c(cx, vc(&FONT_T, 118, 12), &FONT_T, ROLE_S[kit()][bl], q.mu ? C_WARN : bl == ui.voice ? C_INK : C_GRAY);
-        if (q.mu)
-            cv_rect(cx - 7, 132, 15, 2, C_WARN);
-        if (bl == ui.voice)
-            rframe(cx - 10, 2, 21, 134, 3, dim(C_DRUM, 9));
+    }
+    for (bl = 0; bl < NROLE; bl++) {                   /* the drum voices: black keys */
+        int32_t cx = 12 + bl * 21;
+        int mu = muted(bl);
+        box(cx - 9, 112, 19, 13, mu ? C_LINE : dim(C_ACT, 10));
+        text_c(cx, vc(&FONT_T, 112, 13), &FONT_T, ROLE_S[kit()][bl], mu ? C_WARN : C_ONFILL);
     }
 }
 
@@ -3410,10 +3513,6 @@ static void draw_drum_edit(void)
 /* the beat as a grid: a row per voice (in key order), a column per step */
 static void draw_drum_seq(void)
 {
-    if (ui.page == P_MUTE) {
-        draw_mix();
-        return;
-    }
     const dpart_t *d = drums();
     int r, c, ph = view_ph(), b0 = bar0(), mute_pg = ui.page == P_MUTE;
     if (ph >= 0)
@@ -5044,13 +5143,18 @@ static void page_scale(void)
     }
     put_s(put_s(put_s(t, HNOTE_N[key]), " "), SCALE_N[proj.set.harm[1] % NSCALE]);
     text_c(120, vc(&FONT_M, 100, 22), &FONT_M, t, C_INK);
-    text_c(120, vc(&FONT_XS, 122, 12), &FONT_XS, lock ? "LOCK: ONLY THE LIT NOTES PLAY" : "HINT: THE KEYS LIGHT THE SCALE", kc(2));
+    text_c(120, vc(&FONT_XS, 122, 12), &FONT_XS, lock ? "LOCK: ONLY THE LIT NOTES PLAY" : proj.set.harm[2] ? "HINT: THE KEYS LIGHT THE SCALE" : "OFF: EVERY NOTE, NO LIGHTS", kc(2));
 }
 
+static void syn_scene(int edit);
 static void draw_synpage(void)
 {
     sc_clock();
     focus_run();
+    if (syn_acid() && ui.page == P_ENV) {              /* 1.7: the 303's envelope: its own scene */
+        syn_scene(1);
+        return;
+    }
     if (syn_acid() && ui.page != P_SCALE) {
         draw_soon();
         return;
@@ -5513,7 +5617,6 @@ static void fx_perform(float t)
  * them (a low-pass takes the upper ones away, a high-pass the lower; RESO lifts the one at the cutoff),
  * squared off by DRIVE, as tall as LEVEL and moving with the track's own peak. The filter's curve over
  * it in FILTER's colour, the cutoff's resonance a dot in RESO's. */
-static int trk_part(int mode) { return mode == M_DRUM ? kit() : syn_acid() ? PART_303A : PART_BRK; }
 static float trk_gain(int fp, float rs, float h)     /* the filter's gain on harmonic h (a likeness) */
 {
     float r, x;
@@ -5531,8 +5634,8 @@ static float trk_gain(int fp, float rs, float h)     /* the filter's gain on har
 }
 static void trk_lane(int mode, float y0, float h, float big, float t)
 {
-    static float pkg[2];
-    int part = trk_part(mode), fp = pget(T_MIX, part, MX_FILT), c, hh;
+    static float pkg[NTRACK];
+    int part = track_part(mode), fp = pget(T_MIX, part, MX_FILT), c, hh;
     float rs = (float)pget(T_MIX, part, MX_RESO) / 127.0f, dr = (float)pget(T_MIX, part, MX_DRIVE) / 127.0f;
     float lv = (float)pget(T_MIX, part, MX_LEVEL) / 127.0f, a[7], py = 0.0f, mid = y0 + h * 0.5f;
     float dg = 1.0f + dr * 5.0f, nrm = 0.0f, amp;
@@ -5544,22 +5647,26 @@ static void trk_lane(int mode, float y0, float h, float big, float t)
     }
     amp = (h * 0.42f) * (0.25f + 0.75f * lv) * (0.35f + 0.65f * pkg[mode]) / fm_maxf(nrm, 0.3f) * fm_minf(nrm, 1.4f);
     fbox(4.0f, y0, 232.0f, h, 6.0f, C_LINE, 0.35f + 0.25f * big);
-    text_c(30, (int32_t)(y0 + 3.0f), &FONT_XS, mode == M_DRUM ? "DRUM" : "SYNTH", big > 0.5f ? mode_col() : C_GRAY);
+    if (big > 0.5f)
+        text_c(30, (int32_t)(y0 + 3.0f), &FONT_XS, TRACK_N[mode], mode_col());
+    else
+        cv_text(8, vc(&FONT_T, (int32_t)y0, (int32_t)h), &FONT_T, TRACK_N[mode], C_GRAY);
     fbox(8.0f, y0 + h - 4.0f - (h - 16.0f) * lv, 3.0f, (h - 16.0f) * lv, 1.5f, big > 0.5f ? kc(3) : kneutral(C_DIM), 1.0f);   /* LEVEL */
-    for (c = 0; c < 212; c++) {                       /* the tone: two cycles, drifting */
+    for (c = big > 0.5f ? 0 : 40; c < 212; c++) {     /* the tone: two cycles, drifting (small: right of the name) */
         float u = (float)c / 212.0f * FM_TWO_PI * 2.0f + t * 1.3f, s = 0.0f, y;
         for (hh = 1; hh <= 6; hh++)
             s += a[hh] * fm_sinf(u * (float)hh);
         s = fm_tanhf(s * dg / fm_maxf(nrm, 0.3f)) / fm_tanhf(dg) * fm_maxf(nrm, 0.3f);
         y = mid - s * amp;
-        if (c)
+        if (c > (big > 0.5f ? 0 : 40))
             wcol(18 + c, py, y, (1.2f + dr * 1.6f * big) * (big > 0.5f ? kz(2) : 1.0f), wc, 1.0f);
         py = y;
     }
     if (fp < 60 || fp > 68) {                         /* the filter's curve across the lane */
         float px = 0.0f, pyc = 0.0f;
         for (c = 0; c <= 40; c++) {
-            float hx = 0.5f + (float)c / 40.0f * 9.5f, g = fm_minf(trk_gain(fp, rs, hx), 2.5f), x = 18.0f + (float)c / 40.0f * 212.0f;
+            float x0 = big > 0.5f ? 18.0f : 58.0f, hx = 0.5f + (float)c / 40.0f * 9.5f, g = fm_minf(trk_gain(fp, rs, hx), 2.5f),
+                  x = x0 + (float)c / 40.0f * (230.0f - x0);
             float y = y0 + h - 4.0f - g / 2.5f * (h - 10.0f);
             if (c)
                 aline(px, pyc, x, y, fc, big > 0.5f ? 0.9f : 0.5f);
@@ -5571,10 +5678,12 @@ static void trk_lane(int mode, float y0, float h, float big, float t)
 static void fx_track(float t)
 {
     static float m = 0.0f;
-    int other = ui.mode == M_DRUM ? M_SYNTH : M_DRUM;
-    m = ease(m, (float)ui.mode, 12.0f);
-    trk_lane(ui.mode, 22.0f, 74.0f, 1.0f, t);
-    trk_lane(other, 100.0f, 36.0f, 0.0f, t);
+    int me = track(), i, j = 0;
+    m = ease(m, (float)me, 12.0f);
+    trk_lane(me, 22.0f, 74.0f, 1.0f, t);
+    for (i = 0; i < NTRACK; i++)                       /* the other three, small */
+        if (i != me)
+            trk_lane(i, 99.0f + (float)(j++) * 13.0f, 12.0f, 0.0f, t);
 }
 
 static void draw_fx(void)
@@ -5585,12 +5694,20 @@ static void draw_fx(void)
     focus_run();
     fx_level_run();
     fx_knobs_run();
-    tabx = ease(tabx, (float)(ui.fx * 34), 18.0f);
-    fbox(tabx + 1.0f, 2.0f, 32.0f, 15.0f, 4.0f, mode_col(), 1.0f);   /* the tab, sliding */
-    for (i = 0; i < NFXSLOTS; i++) {
-        static const char *const S[NFXSLOTS] = {"TRK", "FILT", "COLR", "DLY", "SPC", "PUMP", "PERF"};
-        float near = sat(1.0f - fm_fabsf(tabx - (float)(i * 34)) / 34.0f);
-        text_c(i * 34 + 17, vc(&FONT_T, 2, 15), &FONT_T, S[i], mixc(C_GRAY, C_ONFILL, near));
+    if (ui.fx == FX_TRACK) {                           /* the track's: its name; the global ones held */
+        char t[20];
+        put_s(put_s(t, TRACK_N[track()]), " FX");
+        fbox(1.0f, 2.0f, (float)tw(&FONT_T, t) + 12.0f, 15.0f, 4.0f, mode_col(), 1.0f);
+        cv_text(7, vc(&FONT_T, 2, 15), &FONT_T, t, C_ONFILL);
+        text_r(236, vc(&FONT_T, 2, 15), &FONT_T, "HOLD FX: GLOBAL", C_DIM);
+    } else {
+        tabx = ease(tabx, (float)((ui.fx - FX_FILTER) * 40), 18.0f);
+        fbox(tabx + 1.0f, 2.0f, 38.0f, 15.0f, 4.0f, mode_col(), 1.0f);   /* the tab, sliding */
+        for (i = FX_FILTER; i < NFXSLOTS; i++) {
+            static const char *const S[NFXSLOTS] = {"TRK", "FILTER", "COLOR", "DELAY", "SPACE", "PUMP", "PERFORM"};
+            float near = sat(1.0f - fm_fabsf(tabx - (float)((i - FX_FILTER) * 40)) / 40.0f);
+            text_c((i - FX_FILTER) * 40 + 20, vc(&FONT_T, 2, 15), &FONT_T, S[i], mixc(C_GRAY, C_ONFILL, near));
+        }
     }
     switch (ui.fx) {
     case FX_TRACK: fx_track(sc_t); break;
@@ -5836,7 +5953,7 @@ static void draw_main(void)
     case P_HOME: ui.mode == M_DRUM ? draw_drum_home() : draw_synth_play(); break;
     case P_EDIT: ui.mode == M_DRUM ? draw_drum_edit() : draw_synth_play(); break;
     case P_SEQ:
-    case P_MUTE: syn_seq() ? draw_syn_seq() : draw_drum_seq(); break;
+    case P_MUTE: draw_mixer(); break;
     case P_ENV:
     case P_LFO:
     case P_ARP:
@@ -5900,8 +6017,13 @@ static void knob_tag(char *t)
             put_s(put_s(put_s(t, inst_name(M_SYNTH)), "  "), ui.page == P_HOME ? "MACROS" : "SOUND");
         break;
     case P_SEQ: put_s(t, syn_seq() ? "SYNTH NOTES" : "BEAT"); break;
-    case P_MUTE: put_s(t, "BEAT  MUTE"); break;
-    case P_FX: put_s(put_s(t, "FX  "), FXSLOT_N[ui.fx]); break;
+    case P_MUTE: put_s(t, "MIXER"); break;
+    case P_FX:
+        if (ui.fx == FX_TRACK)
+            put_s(put_s(t, TRACK_N[track()]), "  FX");
+        else
+            put_s(put_s(t, "GLOBAL  "), FXSLOT_N[ui.fx]);
+        break;
     default: put_s(t, PAGE_N[ui.page]); break;
     }
 }
@@ -5923,8 +6045,8 @@ static const char *footer(void)
         if (syn_seq())
             return sedit ? "KEYS: PUT NOTES   REC: DONE" : "TAP: CLEAR   HOLD: VELOCITY, NUDGE";
         return "TAP: STEP ON/OFF   HOLD: VELOCITY, NUDGE";
-    case P_MUTE: return "BLACK KEYS MUTE   SEQ: STEPS";
-    case P_FX: return "SELECT OR FX: SLOT";
+    case P_MUTE: return "WHITE 1-4: MUTE TRACK   BLACK: VOICE";
+    case P_FX: return ui.fx == FX_TRACK ? "THIS TRACK ONLY   HOLD FX: GLOBAL" : "SELECT: SLOT   FX: TRACK";
     case P_GLO: return "SELECT: ROW   KNOB 1: VALUE   GLO: BACK";
     case P_PERF: return "GLO: BACK";
     default: return "HOME: BACK";
@@ -5943,6 +6065,8 @@ static uint32_t knobs_sig(const knob_t *k)
     MIXIN(ui.touched);
     MIXIN(ui.glo_sel);
     MIXIN(glo_sub);
+    MIXIN(seq.playing);
+    MIXIN(track());
     MIXIN(perf_testing());
     MIXIN((uintptr_t)footer());
     for (i = 0; i < 4; i++) {
@@ -5967,20 +6091,20 @@ static void draw_knobs(void)
     cv_begin(240, KNOB_H, C_BG);
     {   /* the rule, and at its right end whose knobs these are; FX: the slot dots */
         char t[28];
-        int dots = ui.page == P_FX;
-        int32_t xd = 237 - (dots ? NFXSLOTS * 5 : 0), xt;
+        int dots = ui.page == P_FX && ui.fx != FX_TRACK;
+        int32_t xd = 237 - (dots ? (NFXSLOTS - 1) * 5 : 0), xt;
         knob_tag(t);
         xt = xd - (dots ? 5 : 0) - tw(&FONT_XS, t);
         cv_rect(0, 5, xt - 5, 1, C_LINE);
         cv_text(xt, vc(&FONT_XS, 0, 11), &FONT_XS, t, C_HI);
         if (dots)
-            for (i = 0; i < NFXSLOTS; i++)
-                cv_rect(xd + i * 5, 4, 3, 3, i == ui.fx ? C_HI : C_LINE);
+            for (i = FX_FILTER; i < NFXSLOTS; i++)
+                cv_rect(xd + (i - FX_FILTER) * 5, 4, 3, 3, i == ui.fx ? C_HI : C_LINE);
     }
     cv_text(4, vc(&FONT_T, 70, 10), &FONT_T, footer(), C_DIM);
     if (ui.page == P_FX && ui.fx == FX_PERFORM) {     /* no knobs: how it plays, in their place */
         text_c(120, vc(&FONT_B, 18, 22), &FONT_B, "HOLD A WHITE KEY", C_INK);
-        text_c(120, vc(&FONT_XS, 42, 12), &FONT_XS, "KEYS 1-8 . LET GO TO STOP", C_GRAY);
+        text_c(120, vc(&FONT_XS, 42, 12), &FONT_XS, seq.playing ? "KEYS 1-8 . LET GO TO STOP" : "PLAY FIRST: IT WORKS ON THE MIX", seq.playing ? C_GRAY : C_WARN);
         cv_commit(3, 0, KNOB_Y);
         return;
     }
@@ -6040,7 +6164,14 @@ static void leds(void)
         b |= 1u << B_OCTUP;
     if (ui.mode == M_SYNTH && ui.oct < 0)
         b |= 1u << B_OCTDN;
-    if (proj.set.keyled) {                             /* bright: on / chosen; dim: there, not chosen */
+    if (proj.set.keyled && ui.page == P_MUTE) {        /* MIXER: the tracks that play (white 1-4), the voices (black) */
+        for (i = 0; i < NTRACK; i++)
+            if (!(synl()->mute >> i & 1u))
+                k |= 1u << WHITE_KEY[i];
+        for (i = 0; i < NROLE; i++)
+            if (!muted((int)i))
+                k |= 1u << BLACK_KEY[i];
+    } else if (proj.set.keyled) {                      /* bright: on / chosen; dim: there, not chosen */
         if (ui.mode == M_DRUM) {
             const dpart_t *dp = drums();
             int ph = view_ph(), b0 = bar0();
@@ -6070,7 +6201,7 @@ static void leds(void)
                 if (on)
                     k |= 1u << WHITE_KEY[i];
             }
-        } else {
+        } else if (proj.set.harm[2]) {                 /* (MODE OFF: no scale on the keys) */
             for (i = 0; i < NKEYS; i++) {              /* the keyboard: SEL's scale dim, its key bright */
                 int dg = scale_degree(knote((int)i), proj.set.harm[0], proj.set.harm[1]);
                 if (dg == 0)

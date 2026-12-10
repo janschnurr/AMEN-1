@@ -10,14 +10,15 @@ tapkey w10
 tapkey w12
 tapkey w14
 expect step0.2 0
-tap FX
-tap FX
-tap FX
-tap FX
-tap FX
-tap FX
-tap FX
+press FX
+wait 500
+release FX
+turn SELECT 9
 expect page 8
+expect fx 6
+# stopped: said, nothing held
+key w1 down
+key w1 up
 tap PLAY
 wait 500
 # REPEAT 1/8 held: the key sets no step

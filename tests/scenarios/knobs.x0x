@@ -20,8 +20,8 @@ expect sound1.0.3 0
 wait 500
 turn K1 2 100
 expect sound1.0.3 2
-# tempo (HOME, knob 4; wide range): slow is 1 BPM a detent; a quick spin, after its first three, 16
-tap HOME
+# tempo (SEQ, knob 4; wide range): slow is 1 BPM a detent; a quick spin, after its first three, 16
+tap SEQ
 turn K4 3 100
 expect tempo 128
 turn K4 4 10

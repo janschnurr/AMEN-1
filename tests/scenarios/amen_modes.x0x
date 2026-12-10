@@ -38,7 +38,7 @@ shot drum_edit.png
 turn K2 4
 wait 40
 shot drum_edit_turn.png
-# SEQ: the beat; again: MUTE
+# SEQ: the beat; again: the MIXER
 tap SEQ
 expect page 2
 wait 200
@@ -68,28 +68,32 @@ turn PRESET -1
 wait 350
 expect kit 1
 expect step0.9 1
-# FX, again: the next slot
+# FX tapped: the track's; held: the global ones, SELECT their slot
 tap FX
 expect page 8
 expect fx 0
 shot fx_track.png
-tap FX
+press FX
+wait 500
+release FX
 expect fx 1
 wait 100
 shot fx_filter.png
-tap FX
+turn SELECT 1
 expect fx 2
 shot fx_color.png
-tap FX
+turn SELECT 1
 expect fx 3
 shot fx_delay.png
-tap FX
+turn SELECT 1
 expect fx 4
 shot fx_space.png
-tap FX
+turn SELECT 1
 expect fx 5
 wait 100
 shot fx_pump.png
+tap FX
+expect fx 0
 # PRESETS past the kits: the synths (BASS), with a page turn
 inst 5
 wait 350
@@ -118,20 +122,23 @@ expect page 5
 tap ARP
 expect page 6
 shot synth_arp.png
-# SEQ from SYNTH: the synth's notes (1.6); again: the drums' steps
+# SEQ from SYNTH: the synth's notes; again: the MIXER, the track stays
 tap SEQ
 wait 300
 expect mode 1
 expect page 2
 tap SEQ
+wait 300
+expect mode 1
+expect page 3
+shot mixer.png
+# ENV on DRUM: said, nothing moves
+inst 1
 wait 300
 expect mode 0
-expect page 2
-# ENV from DRUM: the synth's envelope
 tap ENV
-wait 300
-expect mode 1
-expect page 4
+expect mode 0
+expect page 0
 # GLO: the settings, and back
 tap GLO
 expect page 9
@@ -140,6 +147,6 @@ expect glosel 6
 wait 50
 shot glo.png
 tap GLO
-expect page 4
+expect page 0
 tap PLAY
 expect playing 0

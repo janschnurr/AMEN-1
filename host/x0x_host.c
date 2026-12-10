@@ -1455,7 +1455,7 @@ int main(int argc, char **argv)
                                                          * (they pack badly: the stream spans several objects) */
             uint32_t r = (uint32_t)atoi(a) * 2654435761u + 1u, p, k, v, w;
             for (p = 0; p < NPAT; p++)
-                for (k = 0; k < NKIT && (p < 1 || p > 8); k++)   /* (1..8 hold the synth layers and the step bytes: amen_ui.c) */
+                for (k = 0; k < NKIT && (p < 1 || p > 14); k++)   /* (1..14 hold the synth layers and the step bytes: amen_ui.c) */
                     for (v = 0; v < NDRUM; v++)
                         for (w = 0; w < NSW; w++) {
                             r ^= r << 13, r ^= r >> 17, r ^= r << 5;

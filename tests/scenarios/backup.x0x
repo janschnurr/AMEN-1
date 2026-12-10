@@ -11,13 +11,17 @@ tapkey w0
 tapkey w4
 tapkey w8
 tapkey w12
+tap SEQ
 turn K4 -5 100
+tap HOME
 expect tempo 120
 expect dirty 1
 backup proj.x0b
 expect dirty 0
 # ---- changed and saved: 125 BPM, step 5 off (one tap), step 3 on
+tap SEQ
 turn K4 5 100
+tap HOME
 tapkey w4
 tapkey w2
 tap SAVE

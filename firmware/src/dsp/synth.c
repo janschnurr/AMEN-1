@@ -492,20 +492,16 @@ static int block(void)
     return nr;
 }
 
-int synth_render(float *out, int n)
+int synth_render(float *const *out, int n)
 {
-    int any = 0;
-    for (P = 0; P < NPART; P++) {                        /* each part in turn, mixed (part 0 writes, the rest add) */
-        int i = 0, v, live = 0;
+    int mask = 0;
+    for (P = 0; P < NPART; P++) {                        /* 1.7: each part into its own buffer (its own mixer track) */
+        int i = 0, v, live = 0, any = 0;
         float g = sy.level * (0.3f / 32768.0f);          /* one voice ~ -12 dBFS: a full chord has room */
         for (v = 0; v < NVOICE; v++)
             live |= T->v[v].active;
-        if (!live && sy.idle) {                          /* silent: no work (part 0 still writes the zeros) */
-            if (!P)
-                for (v = 0; v < n; v++)
-                    out[v] = 0.0f;
+        if (!live && sy.idle)                            /* silent: no work, nothing written */
             continue;
-        }
         if (sy.idle) {                                   /* a note again: a fresh block */
             sy.idle = 0;
             sy.pos = 0;
@@ -522,6 +518,7 @@ int synth_render(float *out, int n)
             k = n - i < sy.pos ? n - i : sy.pos;
             {
                 const int32_t *a = &sy.acc[CTL - sy.pos];
+                float *o = out[P];
                 int j;
                 int32_t m = 0;
                 for (j = 0; j < k; j++) {
@@ -530,19 +527,17 @@ int synth_render(float *out, int n)
                 }
                 if ((float)m * g > pk[P])
                     pk[P] = (float)m * g;
-                if (P)
-                    for (j = 0; j < k; j++)
-                        out[i + j] += (float)a[j] * g;
-                else
-                    for (j = 0; j < k; j++)
-                        out[i + j] = (float)a[j] * g;
+                for (j = 0; j < k; j++)
+                    o[i + j] = (float)a[j] * g;
             }
             sy.pos -= k;
             i += k;
         }
+        (void)any;
+        mask |= 1 << P;                                  /* all n written */
     }
     P = 0;
-    return any || n_active();
+    return mask;
 }
 
 float synth_peak_take(int part)

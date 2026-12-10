@@ -4,9 +4,9 @@ wait 300
 tapkey b0
 tapkey w0
 tapkey w8
+tap SEQ
 turn K4 -5 100
 expect tempo 120
-tap SEQ
 tap SEQ
 expect page 3
 tapkey b2
