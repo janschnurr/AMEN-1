@@ -247,6 +247,9 @@ static void stx_check(void)
     }
     engine_stepx(dx(0, 0, 0), sx(0, 0));
 }
+/* 1.7: STEP EDIT (REC while stopped, on a synth track): the keys put their notes on a step, no playing needed */
+static uint8_t sedit, sedit_pos, sedit_len = 4, sedit_cnt, sedit_n[SYNP_N];
+static uint32_t sedit_held;                            /* the keys down since the last notes went in */
 /* a white key held on SEQ (step_hold) */
 static int8_t hold_st = -1;                            /* the step held (of the whole beat), -1 none */
 static uint8_t hold_w, hold_was, hold_edit;
@@ -1226,7 +1229,7 @@ static int find_param(int t, int v, const char *const *names, uint32_t *used)
 }
 
 /* ------------------------------------------------------------- the knobs --- */
-enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS, K_SYN, K_HARM, K_BARS, K_BAR, K_STEPV, K_STEPN };
+enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS, K_SYN, K_HARM, K_BARS, K_BAR, K_STEPV, K_STEPN, K_SPOS, K_SLEN };
 typedef struct {
     uint8_t kind, t, v, i, i2;         /* K_SEND: i the reverb send, i2 the delay send */
     const char *label;                 /* 0: the parameter's own name */
@@ -1289,6 +1292,12 @@ static void page_knobs(knob_t k[4])
         }
         break;
     case P_SEQ:
+        if (sedit) {                                   /* STEP EDIT: where the notes go, how long */
+            k[0] = KN(K_SPOS, 0, 0, 0, 0, "STEP");
+            k[1] = KN(K_SLEN, 0, 0, 0, 0, "LENGTH");
+            k[3] = KN(K_TEMPO, 0, 0, 0, 0, "TEMPO");
+            break;
+        }
         if (step_held()) {                             /* 1.7: a step held: its velocity and nudge */
             k[0] = KN(K_STEPV, 0, 0, 0, 0, "VELOCITY");
             k[1] = KN(K_STEPN, 0, 0, 0, 0, "NUDGE");
@@ -1979,6 +1988,8 @@ static void page_set(int p)
     ui.touched = -1;
     ui.arm_t = 0;
     hold_st = -1;
+    if (p != P_SEQ)
+        sedit = 0;
 }
 #define V_PERF P_PERF                                  /* editor.c opens the PERF screen and runs its test */
 
@@ -1987,6 +1998,7 @@ static void mode_set(int m)
     if (m == ui.mode)
         return;
     synth_keys_off();                                  /* (the layer plays on) */
+    sedit = 0;
     ui.mode = (uint8_t)m;
     ui.page = P_HOME;
     ui.prev_page = P_HOME;
@@ -2129,6 +2141,8 @@ static int kmax(const knob_t *k)
     case K_BARS: return 2;
     case K_BAR: return bars() - 1;
     case K_STEPV: return 15;                           /* 1/16 .. 16/16 */
+    case K_SPOS: return bars() * 16 - 1;
+    case K_SLEN: return 15;
     case K_STEPN: return 14;                           /* -7 .. +7 sixteenths of a step */
     case K_GLO: return glo_max(ui.glo_sel);
     case K_STALLS: return 1;
@@ -2152,6 +2166,8 @@ static int kget(const knob_t *k)
     case K_SWING: return beat()->swing;
     case K_BARS: return bars() >> 1;                   /* 1, 2, 4 bars: 0, 1, 2 */
     case K_BAR: return ui.bar < bars() ? ui.bar : 0;
+    case K_SPOS: return sedit_pos < bars() * 16 ? sedit_pos : 0;
+    case K_SLEN: return sedit_len - 1;
     case K_STEPV: return step_held() ? ((*held_x() & 15u) ? (int)(*held_x() & 15u) - 1 : 15) : 15;
     case K_STEPN: {
         int n = step_held() ? (int)(*held_x() >> 4) : 0;
@@ -2190,6 +2206,11 @@ static void kset(const knob_t *k, int v)
     case K_SWING: beat()->swing = (uint8_t)v; mark_dirty(); break;
     case K_BARS: set_bars(1 << v); break;
     case K_BAR: ui.bar = (uint8_t)v; break;
+    case K_SPOS:
+        sedit_pos = (uint8_t)v;
+        ui.bar = (uint8_t)(v / 16);
+        break;
+    case K_SLEN: sedit_len = (uint8_t)(v + 1); break;
     case K_STEPV:
     case K_STEPN:
         if (step_held()) {
@@ -2247,6 +2268,8 @@ static void kvalue(const knob_t *k, int v, char *num, char *unit)
     case K_BARS: put_i(num, 1 << v); put_s(unit, v ? "BARS" : "BAR"); return;
     case K_BAR: put_i(num, v + 1); put_s(put_i(put_s(unit, "OF "), bars()), ""); return;
     case K_STEPV: put_i(num, (v + 1) * 100 / 16); put_s(unit, "%"); return;
+    case K_SPOS: put_i(num, v + 1); return;
+    case K_SLEN: put_i(num, v + 1); put_s(unit, v ? "STEPS" : "STEP"); return;
     case K_STEPN:
         if (v == 7) {
             put_s(num, "0");
@@ -2426,6 +2449,54 @@ static void rec_release(int key)
 /* 1.7: a white key held on SEQ: KNOB 1 its step's velocity, KNOB 2 its nudge. Down: an empty drum step is on at
  * once; up, untouched by the knobs: a step that was there goes (drums: off; synth: its notes cleared) */
 static void step_key(int s);
+static void synth_key(int k, int down);
+static int key_notes(int root, uint8_t *out);
+/* STEP EDIT: a key sounds as ever and its notes (its chord) are gathered; when the last key is let go they
+ * go on the step, as long as LENGTH, and the step moves on by that much */
+static void sedit_key(int k, int down)
+{
+    synth_key(k, down);
+    if (down) {
+        uint8_t t[6];
+        int n = syn_acid() ? ui.note : ui.key_note[k], c, i, j;
+        if (!n)
+            return;                                    /* (out of the key: LOCK) */
+        sedit_held |= 1u << k;
+        if (syn_acid()) {
+            t[0] = (uint8_t)n;
+            c = 1;
+        } else
+            c = key_notes(n, t);
+        for (i = 0; i < c; i++) {
+            for (j = 0; j < sedit_cnt && sedit_n[j] != t[i]; j++)
+                ;
+            if (j == sedit_cnt && sedit_cnt < SYNP_N)
+                sedit_n[sedit_cnt++] = t[i];
+        }
+        return;
+    }
+    sedit_held &= ~(1u << k);
+    if (sedit_held || !sedit_cnt)
+        return;
+    {
+        synpart_t *sp = synp();
+        int st = sedit_pos, i, n = bars() * 16;
+        char t[24];
+        memset(sp->note[st], 0, SYNP_N);
+        memset(sp->len[st], 0, SYNP_N);
+        for (i = 0; i < sedit_cnt; i++) {
+            sp->note[st][i] = sedit_n[i];
+            sp->len[st][i] = sedit_len;
+        }
+        *sx(layer(), st) = 0;
+        sedit_cnt = 0;
+        mark_dirty();
+        put_s(put_i(put_s(t, "STEP "), st + 1), " SET");
+        say(t, 0);
+        sedit_pos = (uint8_t)((st + sedit_len) % n);
+        ui.bar = (uint8_t)(sedit_pos / 16);
+    }
+}
 static void step_hold(int w, int down)
 {
     int st = bar0() + w;
@@ -2618,6 +2689,10 @@ static void key_event(int k, int down)
         engine_perf(w, 1);
         return;
     }
+    if (sedit && ui.mode == M_SYNTH) {                 /* STEP EDIT: the keys put notes on the step */
+        sedit_key(k, down);
+        return;
+    }
     if (syn_seq()) {                                   /* the synth's SEQ: a white key tapped clears its step, */
         if (w >= 0)                                    /* held, the knobs change it */
             step_hold(w, down);
@@ -2654,6 +2729,14 @@ static void button_press(int b)
     }
     switch (b) {
     case B_PLAY:
+        if (sedit) {                                   /* PLAY from STEP EDIT: live recording (REC, PLAY, the keys:
+                                                        * as ever) */
+            sedit = 0;
+            ui.rec = 1;
+            ui.touched = -1;
+            page_set(P_HOME);
+            say("RECORD: PLAY THE KEYS", 0);
+        }
         memset((void *)eng_rec_skip, 0, sizeof eng_rec_skip);
         if (seq.playing)
             seq_stop(&seq);
@@ -2661,6 +2744,22 @@ static void button_press(int b)
             seq_start(&seq);
         break;
     case B_REC:
+        if (sedit || (ui.mode == M_SYNTH && !seq.playing && !ui.rec)) {   /* stopped on a synth track: STEP EDIT */
+            int on = !sedit;
+            sedit_cnt = 0;
+            sedit_held = 0;
+            if (on) {
+                sedit_pos = (uint8_t)bar0();
+                page_set(P_SEQ);                       /* (it ends STEP EDIT: on after it) */
+                sedit = 1;
+                say("STEP EDIT", 0);
+            } else {
+                sedit = 0;
+                say("STEP EDIT OFF", 0);
+            }
+            ui.touched = -1;
+            break;
+        }
         ui.rec = !ui.rec;                              /* what it takes to record, said plainly */
         say(!ui.rec ? "RECORD OFF" : !seq.playing ? (ui.mode == M_SYNTH ? "RECORD: PLAY, THEN THE KEYS" : "RECORD: PLAY, THEN THE PADS")
                                        : (ui.mode == M_SYNTH ? "RECORD: PLAY THE KEYS" : "RECORD: PLAY THE PADS"),
@@ -3393,9 +3492,15 @@ static void draw_syn_seq(void)
         cv_rect(27 + c * 13 + (c >> 2) + 4, MAIN_H - 6, 3, 1, (c & 3) ? C_LINE : C_DIM);
     if (step_held() && hold_st >= b0 && hold_st < b0 + 16)   /* 1.7: the step held */
         rframe(27 + (hold_st - b0) * 13 + ((hold_st - b0) >> 2) - 2, 4, 15, MAIN_H - 8, 3, C_INK);
+    if (sedit && sedit_pos >= b0 && sedit_pos < b0 + 16) {   /* STEP EDIT: where the notes go, as long as LENGTH */
+        int c0 = sedit_pos - b0, c1 = c0 + sedit_len > 16 ? 16 : c0 + sedit_len;
+        int32_t x0 = 27 + c0 * 13 + (c0 >> 2) - 2, x1 = 27 + (c1 - 1) * 13 + ((c1 - 1) >> 2) + 13;
+        box(x0, 4, x1 - x0, MAIN_H - 8, dim(C_REC, 3));
+        rframe(x0, 4, x1 - x0, MAIN_H - 8, 3, C_REC);
+    }
     if (hi < lo) {
-        text_c(132, vc(&FONT_XS, 50, 14), &FONT_XS, "NO NOTES YET", C_GRAY);
-        text_c(132, vc(&FONT_XS, 68, 14), &FONT_XS, "REC, PLAY, THEN THE KEYS", C_DIM);
+        text_c(132, vc(&FONT_XS, 50, 14), &FONT_XS, sedit ? "PLAY A KEY OR A CHORD" : "NO NOTES YET", C_GRAY);
+        text_c(132, vc(&FONT_XS, 68, 14), &FONT_XS, sedit ? "IT GOES ON THE STEP MARKED" : "REC, PLAY, THEN THE KEYS", C_DIM);
         return;
     }
     if (hi - lo < 12) {                                /* at least an octave, the notes in its middle */
@@ -5610,7 +5715,7 @@ static void draw_header(void)
         play_icon(215, 4, (eng_step[TRK_DRUM + kit()] & 3) == 0 ? C_ACT : dim(C_ACT, 9));
     else
         cv_rect(216, 5, 7, 9, C_LINE);
-    if (ui.rec)
+    if (ui.rec || (sedit && (ui.frame & 16u)))         /* (STEP EDIT: blinking) */
         dot(232, 9, 4, C_REC);
     else if (ui.dirty)
         dot(233, 9, 1, C_GRAY);
@@ -5816,7 +5921,7 @@ static const char *footer(void)
     case P_EDIT: return ui.mode == M_DRUM ? "SELECT: VOICE   SEQ: STEPS" : "HOME: BACK   OCT- OCT+: OCTAVE";
     case P_SEQ:
         if (syn_seq())
-            return "TAP: CLEAR   HOLD: VELOCITY, NUDGE";
+            return sedit ? "KEYS: PUT NOTES   REC: DONE" : "TAP: CLEAR   HOLD: VELOCITY, NUDGE";
         return "TAP: STEP ON/OFF   HOLD: VELOCITY, NUDGE";
     case P_MUTE: return "BLACK KEYS MUTE   SEQ: STEPS";
     case P_FX: return "SELECT OR FX: SLOT";
@@ -5927,7 +6032,7 @@ static void leds(void)
     static const uint8_t PAGE_LED[NPAGES] = {B_HOME, B_EDIT, B_SEQ, B_SEQ, B_ENV, B_LFO, B_ARP, B_SEL, B_FX, B_GLO, B_GLO};
     if (seq.playing && eng_step[TRK_DRUM + kit()] % 4 == 0)
         b |= 1u << B_PLAY;
-    if (ui.rec)
+    if (ui.rec || (sedit && blink))
         b |= 1u << B_REC;
     if (ui.page != P_MUTE || blink)
         b |= 1u << PAGE_LED[ui.page];

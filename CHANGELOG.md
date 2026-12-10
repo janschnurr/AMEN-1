@@ -14,6 +14,9 @@ Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 - **Velocity and nudge per step:** on SEQ, hold a white key and turn KNOB 1 for the step's velocity and
   KNOB 2 to nudge it up to 7/16 of a step early or late. Drums and synth notes alike, drawn as tall as
   they are loud and moved as far as they are nudged. A tap still turns a step on or off.
+- **Step edit for the synth:** stopped, on a synth track, REC opens step edit: KNOB 1 picks the step,
+  KNOB 2 the length, and a key or chord you play goes on that step; the mark moves on. Chords on step 13
+  without playing in time.
 - **BAR on KNOB 3** in SEQ pages the bars of a longer beat. **OCT− / OCT+ are only the octave** (synth);
   on the drums they do nothing.
 - **GLO tidied up:** seven rows (CLEAR BEAT, SPEAKER, OUTPUT, KEY VELOCITY, MIDI, SYSTEM, FACTORY

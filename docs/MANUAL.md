@@ -328,6 +328,12 @@ again: with the arp on, the arp plays the layer you are on; on ACID, the 303 pla
 synth within a layer and its notes play on the new one. They are saved with the
 beat, follow BARS like the drums, and CLEAR BEAT (GLO) clears them too.
 
+**Step edit: notes without playing in time.** Stop the beat and press **REC** on a synth track. The
+SEQ roll opens with a red mark: **KNOB 1 (STEP)** moves it, **KNOB 2 (LENGTH)** says how many steps the
+notes last. Play a key or a chord (hold the keys together, or one key with CHORD on): when you let go,
+the notes go on the marked step and the mark moves on by the length, ready for the next. REC again ends
+it; PLAY instead starts live recording.
+
 **SEQ** in SYNTH shows the layer you are on as a roll, the other layers' notes as faint outlines behind: a column per step of the bar, higher notes higher, the lowest
 and highest named on the left. A **white key** tapped clears its step (of this track); **held**, KNOB 1 and KNOB 2 set the step's
 velocity and nudge, as on the drums. **BAR** (KNOB 3) pages the bars.
