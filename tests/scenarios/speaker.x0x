@@ -1,5 +1,5 @@
-# M5: GLO SPEAKER. OFF silences the jack's output (the speaker shares it) while nothing is plugged in;
-# with headphones in, it plays. The plug is believed after 200 ms steady.
+# M5: GLO SPEAKER. OFF (1.7: the default) silences the jack's output (the speaker shares it) while nothing is
+# plugged in; with headphones in, it plays. The plug is believed after 200 ms steady.
 wait 300
 tapkey w0
 tapkey w4
@@ -8,28 +8,32 @@ tapkey w12
 tap PLAY
 wait 600
 jack 0
-peakreset
-wait 500
-expect peak_db_min -30
-# SPEAKER OFF (GLO, the fourteenth row) with nothing plugged: silent
-tap GLO
-turn SELECT 13
-expect glosel 13
-turn K1 -1
-tap GLO
 wait 300
 peakreset
 wait 600
 expect peak_db_max -90
-# headphones in: plays again
+# headphones in: plays
 jack 1
 wait 400
 peakreset
 wait 500
 expect peak_db_min -30
-# out again: silent
+# SPEAKER ON (GLO, the fourteenth row), nothing plugged: plays
 jack 0
+tap GLO
+turn SELECT 13
+expect glosel 13
+turn K1 1
+tap GLO
 wait 400
 peakreset
 wait 500
+expect peak_db_min -30
+# and OFF again: silent
+tap GLO
+turn K1 -1
+tap GLO
+wait 300
+peakreset
+wait 600
 expect peak_db_max -90

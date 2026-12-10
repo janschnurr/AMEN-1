@@ -1346,7 +1346,7 @@ static int glo_get(int g)
     case G_USB: return proj.set.usb_full;
     case G_CORE: return proj.set.one_core;
     case G_WARM: return !proj.set.warm_off;
-    case G_SPK: return !proj.set.spk_off;
+    case G_SPK: return proj.set.spk_on;
     default: return 0;
     }
 }
@@ -1369,7 +1369,7 @@ static void glo_value(int g, char *t)
     case G_USB: put_s(t, USBA_N[v & 1]); break;
     case G_CORE: put_s(t, CORES_N[v & 1]); break;
     case G_WARM: put_s(t, ONOFF_N[v & 1]); break;
-    case G_SPK: put_s(t, v ? "ON" : "OFF: JACK ONLY"); break;
+    case G_SPK: put_s(t, v ? "ON" : "OFF"); break;
     case G_ABOUT: put_s(t, X0X_VERSION); break;
     default: put_s(t, ""); break;
     }
@@ -1391,7 +1391,7 @@ static void glo_set(int g, int v)
     case G_OUT: proj.set.out_loud = (uint8_t)v; engine_out_loud(v); break;
     case G_USB: proj.set.usb_full = (uint8_t)v; engine_usb_full(v); break;
     case G_WARM: proj.set.warm_off = (uint8_t)!v; engine_warm(v); break;
-    case G_SPK: proj.set.spk_off = (uint8_t)!v; engine_speaker(v); break;
+    case G_SPK: proj.set.spk_on = (uint8_t)(v != 0); engine_speaker(v); break;
     case G_CORE:
         proj.set.one_core = (uint8_t)v;
         say("AT THE NEXT POWER-ON", 0);

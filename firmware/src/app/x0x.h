@@ -55,11 +55,13 @@ typedef struct {
                                           * HINT, no chord, no arp, 1/16 */
     uint8_t warm_off;                    /* AMEN-1: GLO's WARM MASTER, 1 = switched off. Older projects: 0, on */
     uint8_t home_view;                   /* AMEN-1: unused since 1.2.0 (was GLO HOME VIEW); kept: append-only */
-    uint8_t spk_off;                     /* AMEN-1: GLO's SPEAKER: 1 = OFF (silent unless something is in the jack) */
+    uint8_t spk_off;                     /* AMEN-1: unused since 1.7 (was GLO's SPEAKER, 1 = OFF); kept: append-only */
     uint8_t pre[2];                      /* AMEN-1 1.4: DRUM's and SYNTH's preset on ALGORITHM (the factory ones, then
                                           * USER 1-4), bit 7 set = saved. Older projects: 0, taken from amen / syn_sel */
     uint8_t syn_inst;                    /* AMEN-1 1.4: the SYNTH instrument, its place in PRESETS' row of synths, bit 7
                                           * set = saved. Older projects: 0, taken from syn_sel */
+    uint8_t spk_on;                      /* AMEN-1 1.7: GLO's SPEAKER, 1 = ON. Off unless switched on (spk_off before
+                                          * it is no longer read: every project starts with the speaker off) */
 } settings_t;
 
 /* the song and the motion lanes: one blob, split across OBJ_SONG and OBJ_MOTION */

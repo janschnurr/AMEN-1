@@ -400,7 +400,7 @@ nothing happens by accident. GLO again goes back.
 | PERFORMANCE | How hard the FM-1 works (turn knob 1 to open) |
 | PERF TEST | A 15-second load test that puts your project back afterwards |
 | WARM MASTER | Gentle saturation and a soft top on the whole mix: ON (default) or OFF |
-| SPEAKER | ON (default), or OFF: silent unless headphones or a cable are in the jack (the FM-1 cannot switch its speaker off on its own; USB audio always plays) |
+| SPEAKER | OFF (default): silent unless headphones or a cable are in the jack; or ON (the FM-1 cannot switch its speaker off on its own; USB audio always plays) |
 | FACTORY RESET | The factory sound and an empty beat (turn twice) |
 | ABOUT | The version, and how full the memory is |
 

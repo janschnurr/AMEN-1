@@ -21,6 +21,8 @@ Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
   away with the sound at any frame rate, and the pictures follow a turned knob within ~30 ms.
 - Older projects load as they were: their synth and its notes become that synth's layer; the other
   layers start empty with their first synth.
+- **The speaker is off by default** (GLO > SPEAKER: OFF / ON); headphones and cables in the jack always
+  play. Every project starts with it off once, also older ones.
 
 ## 1.6.2 – 2026-12-10
 

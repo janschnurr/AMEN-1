@@ -296,7 +296,7 @@ float engine_delay_ms(void) { return fx.dl_time_ms; }
 /* AMEN-1: GLO SPEAKER OFF: the jack's output (the speaker's too: they share it) silent while nothing is
  * plugged, faded over ~10 ms; the jack read held steady for 200 ms (a plug bounces ~150 ms). After the
  * USB tap: USB audio always plays */
-static volatile uint8_t spk_off;
+static volatile uint8_t spk_off = 1;        /* AMEN-1 1.7: the speaker off until switched on (GLO) */
 void engine_speaker(int on) { spk_off = (uint8_t)!on; }
 static void speaker_gate(int32_t *out_lr, uint32_t n)
 {
