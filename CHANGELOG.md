@@ -2,7 +2,24 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
-## 1.5.1 – unreleased
+## 1.5.2 – unreleased
+
+Quality pass after the first test on the FM-1.
+
+- **Knobs show at once:** a turn (or a key, a button) draws the next frame right away instead of
+  waiting for the frame rate's turn, which under load was up to 66 ms. The scenes follow the knobs
+  about twice as fast.
+- **Live record lands where you play:** the key scan's own time of each press is used, so a hit the
+  screen kept waiting no longer slips onto the next step. A tap quicker than a frame is no longer
+  lost, and the pads are read between the parts of a frame too, so they sound sooner. REC says what
+  it needs (PLAY first, or a kit's pads).
+- **No more overlapping text:** ENV's level and its hint, the keys' name over their tines, SCALE's
+  lowest note under the key, DELAY's L/R under the first echo, a drum voice's rings under its name,
+  CLOSED HAT running off the screen, and long values in the knob strip (USB AUDIO now reads BY KNOB).
+- The simulator checks every screen for this now: two tours through all instruments and pages fail
+  the tests if any text touches another, is cut off or drawn over.
+
+## 1.5.1 – 2026-12-09
 
 - **Every instrument change has an entrance:** the new instrument opens from a line, and the line is
   its sound (a kit's hits, a bass's swell, keys dying away, a pad's slow waves, a lead's saw), in the

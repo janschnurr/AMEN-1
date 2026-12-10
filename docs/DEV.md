@@ -103,7 +103,7 @@ then open <http://localhost:8077/>: AMEN-1 in the browser.
 ## Releases
 
 ```bash
-tools/release.sh 1.5.1
+tools/release.sh 1.5.2
 ```
 
 builds `build/amen1-1.3.1.fwsc`, runs all tests against it, builds the emulator and the site in

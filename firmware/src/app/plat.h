@@ -29,6 +29,8 @@ uint32_t plat_buttons(void);           /* held: bit B_* */
 uint32_t plat_keys(void);              /* held: bit k = key k (0 = F3) */
 uint32_t plat_key_tap_ms(int k);       /* key k: how long it has been held, or was at its last release, timed by
                                         * the key scan (a slow frame or a flash write does not lengthen it) */
+uint32_t plat_key_age_ms(int k);       /* key k: ms since its last press, by the key scan's clock (a hit recorded
+                                        * late by a slow frame is put back where it was played) */
 int32_t plat_enc(int role);            /* detents since the last call, + = clockwise; EN_* */
 uint32_t plat_master(void);            /* MASTER pot, 0..4096 gain Q12 */
 int plat_battery(void);                /* 0..3 bars, 4 = powered by a USB host, -1 = not read yet */

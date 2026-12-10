@@ -13,7 +13,9 @@ uint32_t plat_buttons(void)
     return out;
 }
 
-uint32_t plat_keys(void) { return fm1_in.notes & ((1u << NKEYS) - 1u); }
+/* held keys, and any pressed since the last look: a tap quicker than a frame (pressed and let go between two
+ * looks) still plays, held for one look and let go at the next */
+uint32_t plat_keys(void) { return (fm1_in.notes | fm1_input_note_edges()) & ((1u << NKEYS) - 1u); }
 
 /* each key's press and release, stamped by the timer ISR right after the scan (key_stamp): a tap is told from a
  * hold by the keys' own times, not by when the main loop got round to them (fm1-x0x#47: a step that would not come
@@ -38,6 +40,13 @@ uint32_t plat_key_tap_ms(int k)
     if (k < 0 || k >= NKEYS)
         return 0xFFFFu;
     return key_was >> k & 1u ? (uint16_t)((uint16_t)fm1_ms - key_dn[k]) : key_len[k];
+}
+
+uint32_t plat_key_age_ms(int k)
+{
+    if (k < 0 || k >= NKEYS)
+        return 0;
+    return (uint16_t)((uint16_t)fm1_ms - key_dn[k]);
 }
 
 int32_t plat_enc(int role)

@@ -68,7 +68,7 @@ On Linux or Windows with WSL; [docs/DEV.md](docs/DEV.md) has the setup.
 ./build.sh                 # the firmware: build/x0x.fwsc
 tests/run_tests.sh         # every host test, including the whole app in the simulator
 tools/make_gifs.py         # the manual's animations, recorded from the simulator
-tools/release.sh 1.5.1     # a release: package, tests and the website in build/pages
+tools/release.sh 1.5.2     # a release: package, tests and the website in build/pages
 ```
 
 ## As it is

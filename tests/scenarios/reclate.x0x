@@ -1,0 +1,30 @@
+# Live record: a hit the UI only sees 90 ms after it was played (a slow frame on the device) lands on the
+# step it was played on, as the key scan stamped it: the same steps as hits seen at once (3 6 10 14)
+wait 300
+tap REC
+tap PLAY
+wait 380
+latekey b5 90
+wait 328
+latekey b5 90
+wait 448
+latekey b5 90
+wait 448
+latekey b5 90
+tap PLAY
+expect hit1.2.0 0
+expect hit1.2.1 0
+expect hit1.2.2 0
+expect hit1.2.3 1
+expect hit1.2.4 0
+expect hit1.2.5 0
+expect hit1.2.6 1
+expect hit1.2.7 0
+expect hit1.2.8 0
+expect hit1.2.9 0
+expect hit1.2.10 1
+expect hit1.2.11 0
+expect hit1.2.12 0
+expect hit1.2.13 0
+expect hit1.2.14 1
+expect hit1.2.15 0

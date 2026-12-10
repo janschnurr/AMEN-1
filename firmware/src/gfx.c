@@ -68,6 +68,40 @@ static void palette_set(uint32_t i)
         pal[k] = theme->c[k];
 }
 
+#ifdef X0X_HOST
+/* host QA: every text drawn, its ink box in canvas rows and whether any of it was cut off (x0x_host's
+ * QA check reports texts that touch each other or leave their area) */
+typedef struct {
+    int16_t x0, y0, x1, y1;
+    uint16_t gen, col, nfull, nbusy, nunder;
+    uint8_t clip, checked, over;
+    char s[28];
+} qa_text_t;
+static qa_text_t qa_t[384];
+static int qa_n;
+static uint16_t qa_gen;
+static uint16_t *qa_px;
+static uint32_t qa_w;
+/* the canvas is about to be sent or begun again: was anything drawn over a text since? */
+static void qa_canvas_end(void)
+{
+    int i;
+    for (i = 0; i < qa_n; i++) {
+        qa_text_t *q = &qa_t[i];
+        int32_t x, y;
+        uint32_t n = 0;
+        if (q->checked || q->gen != qa_gen || q->clip)
+            continue;
+        q->checked = 1;
+        for (y = q->y0; y <= q->y1; y++)
+            for (x = q->x0; x <= q->x1; x++)
+                if (qa_px[(uint32_t)y * qa_w + (uint32_t)x] == q->col)
+                    n++;
+        if (n * 100u < (uint32_t)q->nfull * 80u)
+            q->over = 1;
+    }
+}
+#endif
 static inline uint16_t swap16(uint32_t c) { return (uint16_t)(((c >> 8) & 0xFFu) | ((c & 0xFFu) << 8)); }
 
 static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
@@ -76,6 +110,12 @@ static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
     if (w * h > CV_MAX)
         h = CV_MAX / w;
     lcd_sync();                     /* the last blit may still read cv_px */
+#ifdef X0X_HOST
+    qa_px = cv_px;
+    qa_w = cv_w;
+    qa_canvas_end();
+    qa_gen++;
+#endif
     cv_w = w;
     cv_h = h;
     cv_oy = cv_y0 = 0;
@@ -93,7 +133,15 @@ static void cv_band(int32_t y0, int32_t h)
     cv_y1 = y0 + h;
 }
 
-static void cv_blit(uint32_t x, uint32_t y) { lcd_blit(x, y, cv_w, cv_h, cv_px); }
+static void cv_blit(uint32_t x, uint32_t y)
+{
+#ifdef X0X_HOST
+    qa_px = cv_px;
+    qa_w = cv_w;
+    qa_canvas_end();
+#endif
+    lcd_blit(x, y, cv_w, cv_h, cv_px);
+}
 
 /* canvas rows r0 .. cv_h-1 only, to screen row y + r0 */
 static void cv_blit_from(uint32_t x, uint32_t y, uint32_t r0)
@@ -165,6 +213,13 @@ static uint32_t glyph(const felucca_font_t *f, uint32_t ch)
 static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
 {
     uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
+#ifdef X0X_HOST
+    int32_t qx0 = 9999, qy0 = 9999, qx1 = -9999, qy1 = -9999, qclip = 0;
+    uint32_t qfull = 0, qbusy = 0, qunder = 0;
+    uint16_t qref = 0;
+    int qhave = 0;
+    const char *qs = s;
+#endif
     for (; *s; s++) {
         uint32_t gi = glyph(f, (uint8_t)*s), gx, gy, w, bpr;
         const uint8_t *gd;
@@ -176,6 +231,24 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
                 uint32_t a = gd[gy * bpr + gx / 2u];
                 int32_t px = x - f->pad + (int32_t)gx, py = y + (int32_t)gy + cv_oy;
                 a = (gx & 1u) ? (a & 15u) : (a >> 4);
+#ifdef X0X_HOST
+                if (a >= 4u) {
+                    if ((uint32_t)px >= cv_w || py < cv_y0 || py >= cv_y1)
+                        qclip = 1;
+                    else {
+                        uint16_t u = cv_px[(uint32_t)py * cv_w + (uint32_t)px];
+                        qx0 = px < qx0 ? px : qx0, qx1 = px > qx1 ? px : qx1;
+                        qy0 = py < qy0 ? py : qy0, qy1 = py > qy1 ? py : qy1;
+                        if (a == 15u)
+                            qfull++;
+                        if (!qhave)
+                            qref = u, qhave = 1;
+                        qunder++;
+                        if (u != qref)
+                            qbusy++;
+                    }
+                }
+#endif
                 if (!a || (uint32_t)px >= cv_w || py < cv_y0 || py >= cv_y1)
                     continue;
                 if (a == 15u) {
@@ -190,6 +263,16 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
             }
         x += f->adv[gi];
     }
+#ifdef X0X_HOST
+    if (qa_n < 384 && (qx1 >= qx0 || qclip)) {
+        qa_text_t *q = &qa_t[qa_n++];
+        q->x0 = (int16_t)qx0, q->y0 = (int16_t)qy0, q->x1 = (int16_t)qx1, q->y1 = (int16_t)qy1;
+        q->gen = qa_gen, q->clip = (uint8_t)qclip;
+        q->col = swap16(c), q->nfull = (uint16_t)qfull, q->nbusy = (uint16_t)qbusy, q->nunder = (uint16_t)qunder;
+        q->checked = q->over = 0;
+        snprintf(q->s, sizeof q->s, "%s", qs);
+    }
+#endif
     return x;
 }
 

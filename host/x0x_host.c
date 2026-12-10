@@ -118,6 +118,7 @@ uint32_t plat_key_tap_ms(int k)
         return 0xFFFFu;
     return held_keys >> k & 1u ? now_ms - key_dn[k] : key_len[k];
 }
+uint32_t plat_key_age_ms(int k) { return k < 0 || k >= NKEYS ? 0 : now_ms - key_dn[k]; }
 int32_t plat_enc(int role)
 {
     int32_t v = enc_acc[role];
@@ -556,6 +557,7 @@ static void boot(void)
 }
 
 static uint8_t last_pat = 0xFF;
+static void qa_check(void);
 static void run_ms(uint32_t ms)
 {
     static int32_t blk[512];
@@ -638,12 +640,13 @@ static void run_ms(uint32_t ms)
             lcd_fill(0, 0, 240, 240, C_BLACK);
             ui_init();
         }
-        if (now_ms >= ui_due) {
-            ui_due = now_ms + ui_frame_ms();
+        if (now_ms - ui_due >= ui_frame_ms()) {      /* as main_fm1.c: the gap asked for since the last frame, */
+            ui_due = now_ms;                         /* asked again each ms (a touch asks for the next one now) */
             {                                        /* AMEN-1: a frame's drawing cost (X0X_PROFILE prints it) */
                 double f0 = now_ns(), fd;
                 ui_frame();
                 fd = now_ns() - f0;
+                qa_check();
                 ui_ns_total += fd;
                 ui_frames++;
                 if (fd > ui_ns_max)
@@ -654,6 +657,65 @@ static void run_ms(uint32_t ms)
         }
     }
 }
+
+/* host QA (X0X_QA=1): after each frame, texts whose ink boxes touch (1 px apart or less) on one canvas,
+ * and texts cut off by their area; each finding printed once, with the page it was on */
+#ifndef X0X_WEB
+static int qa_on = -1;
+static uint32_t qa_seen[2048];
+static int qa_seen_n;
+static void qa_report(const char *what, const qa_text_t *a, const qa_text_t *b)
+{
+    char line[200];
+    uint32_t h = 2166136261u, i;
+    snprintf(line, sizeof line, "QA %s: '%s' [%d,%d..%d,%d]%s%s%s  (mode %d page %d inst %d fx %d glo %d)", what, a->s, a->x0,
+             a->y0, a->x1, a->y1, b ? " x '" : "", b ? b->s : "", b ? "'" : "", ui.mode, ui.page, inst_pos(), ui.fx,
+             ui.glo_sel);
+    for (i = 0; line[i] && line[i] != '['; i++)
+        h = (h ^ (uint8_t)line[i]) * 16777619u;
+    if (b)
+        for (i = 0; b->s[i]; i++)
+            h = (h ^ (uint8_t)b->s[i]) * 16777619u;
+    h ^= (uint32_t)ui.page * 131u + (uint32_t)ui.mode;
+    for (i = 0; i < (uint32_t)qa_seen_n; i++)
+        if (qa_seen[i] == h)
+            return;
+    if (qa_seen_n < 2048)
+        qa_seen[qa_seen_n++] = h;
+    puts(line);
+    if (getenv("X0X_QA_DIR")) {
+        char f[300];
+        snprintf(f, sizeof f, "%s/qa%03d.png", getenv("X0X_QA_DIR"), qa_seen_n);
+        png_write(f);
+    }
+}
+static void qa_check(void)
+{
+    int i, j;
+    if (qa_on < 0)
+        qa_on = getenv("X0X_QA") != NULL;
+    if (qa_on && !ui.page_t && !inst_t && !tape_t)    /* not mid-transition: a turn covers what it covers */
+        for (i = 0; i < qa_n; i++) {
+            const qa_text_t *a = &qa_t[i];
+            if (a->clip)
+                qa_report("cut off", a, NULL);
+            else if (a->over)
+                qa_report("drawn over", a, NULL);
+            else if (a->nunder >= 20 && a->nbusy * 100u > a->nunder * 12u)
+                qa_report("on a busy ground", a, NULL);
+            for (j = i + 1; j < qa_n; j++) {
+                const qa_text_t *b = &qa_t[j];
+                if (b->gen != a->gen || a->clip || b->clip || (!strcmp(a->s, b->s) && a->x0 == b->x0 && a->y0 == b->y0))
+                    continue;
+                if (a->x0 <= b->x1 + 1 && b->x0 <= a->x1 + 1 && a->y0 <= b->y1 + 1 && b->y0 <= a->y1 + 1)
+                    qa_report("touch", a, b);
+            }
+        }
+    qa_n = 0;
+}
+#else
+static void qa_check(void) { qa_n = 0; }        /* the browser build: no QA (no console to print to) */
+#endif
 
 /* ---------------------------------------------------------- script --- */
 static const char *const BTN_N[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ",
@@ -1173,6 +1235,14 @@ int main(int argc, char **argv)
                     set_keys(held_keys & ~(1u << k));
                 run_ms(2);
             }
+        } else if (!strcmp(cmd, "latekey")) {           /* latekey KEY MS: a tap the UI sees MS after it was played
+                                                           * (a slow frame on the device); the scan stamped it on time */
+            int k = key_of(a);
+            set_keys(held_keys | 1u << k);
+            key_dn[k] = now_ms - (uint32_t)atoi(b);
+            run_ms(2);
+            set_keys(held_keys & ~(1u << k));
+            run_ms(30);
         } else if (!strcmp(cmd, "turn")) {
             int e = find_name(ENC_N, NE, a), n = atoi(b), s = n > 0 ? 1 : -1;
             if (e < 0) {

@@ -97,12 +97,16 @@ static ui_t ui;
 /* something the project keeps changed: SAVE (or the autosave) has work to do */
 static void mark_dirty(void) { ui.dirty = 1; }
 
+/* something was touched: the next frame comes at once, not when the frame rate's turn comes (ui_frame_ms) */
+static uint8_t ui_kick;
 /* the encoders, read for the UI: a turn counts as being touched (the autosave waits for quiet) */
 static int32_t enc(int role)
 {
     int32_t v = plat_enc(role);
-    if (v)
+    if (v) {
         ui.act_t = plat_ms();
+        ui_kick = 1;
+    }
     return v;
 }
 
@@ -581,6 +585,11 @@ static uint32_t main_rowh[MAIN_ROWS], main_colh[MAIN_COLB];
 static void cv_commit_rect(int region, uint32_t x, uint32_t y)
 {
     uint32_t rowh[MAIN_ROWS], colh[MAIN_COLB], r, c, r0 = MAIN_ROWS, r1 = 0, c0 = MAIN_COLB, c1 = 0, w, h, k;
+#ifdef X0X_HOST
+    qa_px = cv_px;
+    qa_w = cv_w;
+    qa_canvas_end();
+#endif
     for (c = 0; c < MAIN_COLB; c++)
         colh[c] = 2166136261u;
     for (r = 0; r < MAIN_ROWS; r++) {
@@ -1259,7 +1268,7 @@ static const char *const VEL_N[] = {"SOFT", "MEDIUM", "HARD"};
 static const uint8_t VEL_V[] = {64, 100, 127};
 static int key_vel(void) { return VEL_V[(proj.set.harm[7] ^ 1) % 3]; }   /* stored so that 0 is MEDIUM */
 static void arp_send(void);
-static const char *const USBA_N[] = {"FOLLOWS KNOB", "FULL"};
+static const char *const USBA_N[] = {"BY KNOB", "FULL"};
 static const char *const CORES_N[] = {"ON", "OFF"};
 static int glo_action(int g) { return g == G_CLEAR || g == G_PERF || g == G_TEST || g == G_RESET || g == G_ABOUT; }
 static int glo_max(int g)
@@ -2005,21 +2014,36 @@ static void note_out(int part, int on, int note, int vel)
     plat_midi_out_main((on ? 0x09u : 0x08u) | (uint32_t)((on ? 0x90 : 0x80) | ch) << 8 | (uint32_t)(note & 127) << 16 |
                        (uint32_t)(on ? vel & 127 : 0) << 24);
 }
-static void live_hit(int role)
+static void live_hit(int role, int key)
 {
     const seq_track_t *t = &seq.t[TRK_DRUM + kit()];
-    int s, v = veng(role);
+    int s, v = veng(role), n = bars() * 16, back = 0;
+    int32_t len, p;
+    uint32_t lag;
     engine_drum(kit(), v, 0.8f);
     note_out(TRK_DRUM + kit(), 1, seq_gm_drum(kit(), v), 100);
     note_out(TRK_DRUM + kit(), 0, seq_gm_drum(kit(), v), 0);
     if (!ui.rec || !seq.playing)
         return;
-    /* quantised to the nearest 16th: in the second half of a step the hit belongs to the next one */
-    s = eng_step[TRK_DRUM + kit()] % (bars() * 16);
-    if (t->started && t->to_next < t->step_len / 2u) {
-        s = (s + 1) % (bars() * 16);
-        if (!sm_get(drums()->hit[v], s))
-            eng_rec_skip[kit()][v] = 1;
+    /* quantised to the nearest 16th, where it was played: the key scan stamped the press, so the time a slow
+     * frame kept it waiting is taken off first (it can reach back into the step before). In the second half
+     * of a step the hit belongs to the next one */
+    s = eng_step[TRK_DRUM + kit()] % n;
+    if (t->started && t->step_len) {
+        len = (int32_t)(t->step_len >> 8);
+        lag = plat_key_age_ms(key);
+        lag = (lag > 250u ? 250u : lag) * FS / 1000u;
+        p = len - (int32_t)(t->to_next >> 8) - (int32_t)lag;
+        while (p < 0 && back < 4) {
+            s = (s + n - 1) % n;
+            p += len;
+            back++;
+        }
+        if (p >= len / 2) {
+            s = (s + 1) % n;
+            if (!back && !sm_get(drums()->hit[v], s))  /* the step still to come: it would play it again */
+                eng_rec_skip[kit()][v] = 1;
+        }
     }
     sm_set(drums()->hit[v], s);
     mark_dirty();
@@ -2179,7 +2203,7 @@ static void key_event(int k, int down)
             say(seq.vmute >> (kit() * NDRUM + veng(bl)) & 1u ? "MUTED " : "ON ", ROLE_N[kit()][bl]);
         } else {
             ui.voice = (uint8_t)bl;
-            live_hit(bl);
+            live_hit(bl, k);
         }
     } else if (w >= 0)
         step_key(w);
@@ -2201,8 +2225,10 @@ static void button_press(int b)
             seq_start(&seq);
         break;
     case B_REC:
-        ui.rec = !ui.rec;
-        say(ui.rec ? "RECORD: PLAY THE PADS" : "RECORD OFF", 0);
+        ui.rec = !ui.rec;                              /* what it takes to record, said plainly */
+        say(!ui.rec ? "RECORD OFF" : ui.mode == M_SYNTH ? "RECORD: ON A KIT'S PADS" : !seq.playing ? "RECORD: PLAY, THEN THE PADS"
+                                                                                                  : "RECORD: PLAY THE PADS",
+            0);
         break;
     case B_HOME:
         if (ui.page == P_HOME)
@@ -2257,23 +2283,35 @@ static void button_press(int b)
     }
 }
 
+/* the keys alone: also looked at between the parts of a frame, so a pad plays (and records) without waiting
+ * for the whole frame to be drawn */
+static void input_keys(void)
+{
+    uint32_t keys = plat_keys(), ch = keys ^ ui.keys, i;
+    if (keys || ch)
+        ui.act_t = plat_ms();
+    if (ch)
+        ui_kick = 1;
+    ui.keys = keys;
+    for (i = 0; i < NKEYS; i++)
+        if (ch >> i & 1u)
+            key_event((int)i, (int)(keys >> i & 1u));
+}
 static void input(void)
 {
-    uint32_t btn = plat_buttons(), keys = plat_keys(), ch, i;
+    uint32_t btn = plat_buttons(), ch, i;
     int e;
     knob_t k[4];
     ch = btn ^ ui.btn;
     for (i = 0; i < NB; i++)
         if ((ch >> i & 1u) && (btn >> i & 1u))        /* every button acts on its press */
             button_press((int)i);
-    if (btn || keys || btn != ui.btn || keys != ui.keys)
+    if (btn || ch)
         ui.act_t = plat_ms();
+    if (ch)
+        ui_kick = 1;
     ui.btn = btn;
-    ch = keys ^ ui.keys;
-    ui.keys = keys;
-    for (i = 0; i < NKEYS; i++)
-        if (ch >> i & 1u)
-            key_event((int)i, (int)(keys >> i & 1u));
+    input_keys();
     if (perf_testing()) {                              /* the test owns the knobs too */
         for (i = 0; i < NE; i++)
             enc((int)i);
@@ -2736,10 +2774,14 @@ static void draw_drum_edit(void)
     float gap = 9.0f - tune * 4.0f;
     uint16_t c = blend(C_SYNTH, C_DRUM, 4 + (int)(pot01(t, v, "Tone") * 12.0f));
     n = 1 + (int)(dec * 6.0f);                         /* decay: how far the rings reach */
+    gap = fm_minf(gap, (60.0f - r - 4.0f) / (float)n);  /* ... but never into the name at x 132 */
     for (k = n; k >= 1; k--)
         circle(66.5f, 69.5f, r + 4.0f + (float)k * gap, dim(c, 12 - k * 10 / (n + 1) - (int)((1.0f - h) * 3.0f)));
     voice_shape(sel, 66.5f, 69.5f, r, blend(c, C_ACT, (int)(h * 10.0f)));
-    cv_text(132, vc(&FONT_M, 34, 26), &FONT_M, ROLE_N[kit()][sel], C_INK);
+    {                                                 /* a long name (CLOSED HAT) a size down, so it fits */
+        const felucca_font_t *f = tw(&FONT_M, ROLE_N[kit()][sel]) <= 104 ? &FONT_M : &FONT_B;
+        cv_text(132, vc(f, 34, 26), f, ROLE_N[kit()][sel], C_INK);
+    }
     {
         char s[24];
         put_s(put_s(put_s(s, inst_name(M_DRUM)), "  "), flav_name(M_DRUM));
@@ -2857,9 +2899,12 @@ static void syn_info(void)                            /* the info layer: note or
             put_note(t, ui.last_note);
         box(4, 4, tw(&FONT_M, t) + 12, 28, ui.note || ui.keys ? C_SYNTH : dim(C_SYNTH, 6));
         cv_text(10, vc(&FONT_M, 4, 28), &FONT_M, t, C_ONFILL);
-    } else
+    } else {                                          /* on a patch of ground: a scene's lines stop short of it */
+        rbox(2, 3, tw(&FONT_XS, inst_name(M_SYNTH)) + 8, 17, 4, C_BG);
         cv_text(6, 6, &FONT_XS, inst_name(M_SYNTH), C_GRAY);
+    }
     put_i(put_s(t, "OCT "), ui.oct);
+    rbox(234 - tw(&FONT_XS, t) - 4, 3, tw(&FONT_XS, t) + 8, 17, 4, C_BG);
     text_r(234, 6, &FONT_XS, t, ui.oct ? C_HI : C_DIM);
 }
 
@@ -3835,12 +3880,12 @@ static void syn_scene(int variant)
     t = sc_t;
     focus_run();
     for (j = 0; j < 4; j++) {                            /* knob values glide, so a turn is a motion, not steps */
-        vs[j] = ease(vs[j], syn_kv(j), 20.0f);
+        vs[j] = ease(vs[j], syn_kv(j), 45.0f);
         v[j] = vs[j];
     }
     if (!syn_acid())
         for (j = 0; j < SP_NUM; j++)
-            sv[j] = ease(sv[j], syn_p01(j), 20.0f);
+            sv[j] = ease(sv[j], syn_p01(j), 45.0f);
     lvs = ease(lvs, lv, lv > lvs ? 40.0f : 7.0f);         /* the level: quick up, slow down */
     lv = lvs;
     switch (scene_of()) {
@@ -3912,7 +3957,7 @@ static void page_env(void)
     uint32_t now = plat_ms();
     char t[12];
     for (j = 0; j < 4; j++)
-        vs[j] = ease(vs[j], syn_p01(SP_ATK + j), 20.0f);
+        vs[j] = ease(vs[j], syn_p01(SP_ATK + j), 45.0f);
     a = vs[0]; d = vs[1]; s = vs[2]; r = vs[3];
     wa = 8.0f + a * 46.0f; wd = 8.0f + d * 46.0f; wr = 8.0f + r * 56.0f;
     xs = x0 + wa + wd;
@@ -3976,7 +4021,9 @@ static void page_env(void)
         fmt_time(t, ktime_s(d));
         text_c((int32_t)(x0 + wa + wd * 0.5f), (int32_t)base + 16, &FONT_T, t, kc(1));
         put_s(put_i(t, (int)(s * 100.0f + 0.5f)), "%");
-        text_c((int32_t)(xs + ws * 0.5f), (int32_t)ys - 12, &FONT_T, t, kc(2));
+        /* above the plateau, or under it when it is high and the hint would be in the way */
+        text_c((int32_t)(xs + ws * 0.5f), pos < 0.0f && ys - 15.0f < top + 10.0f ? (int32_t)ys + 5 : (int32_t)ys - 15, &FONT_T, t,
+               kc(2));
         fmt_time(t, ktime_s(r));
         text_c((int32_t)(xs + ws + wr * 0.5f), (int32_t)base + 6, &FONT_T, t, kc(3));
     }
@@ -3989,8 +4036,10 @@ static void page_env(void)
     fbox(228.0f, top, 6.0f, base - top, 3.0f, C_LINE, 0.8f);
     if (lv > 0.01f)
         fbox(228.0f, base - (base - top) * lv, 6.0f, (base - top) * lv, 3.0f, C_ACT, 1.0f);
-    if (pos < 0.0f)
+    if (pos < 0.0f) {                                  /* on a patch of ground: the hill's lines stop short of it */
+        rbox(120 - tw(&FONT_T, "PLAY A KEY") / 2 - 4, (int32_t)top - 6, tw(&FONT_T, "PLAY A KEY") + 8, 12, 3, C_BG);
         text_c(120, (int32_t)top - 4, &FONT_T, "PLAY A KEY", C_DIM);
+    }
 }
 
 /* LFO: the wave it moves things with, travelling at its RATE (pink; above a few Hz drawn as the blur
@@ -4003,8 +4052,8 @@ static void page_lfo(void)
     float hz, depth, mid = 60.0f, amp, l, seen, py = 0.0f;
     int32_t x;
     int dest = ui.syn[SP_LDEST] & 3, mono = ui.syn[SP_MONO] & 1, k;
-    vr = ease(vr, (float)ui.syn[SP_LRATE], 20.0f);
-    vd = ease(vd, syn_p01(SP_LDEPTH), 20.0f);
+    vr = ease(vr, (float)ui.syn[SP_LRATE], 45.0f);
+    vd = ease(vd, syn_p01(SP_LDEPTH), 45.0f);
     hz = 0.05f * fm_exp2f(vr * (8.64f / 127.0f));
     depth = vd;
     ph = fm_fmodf_pos(ph + hz * sc_dt, 1.0f);
@@ -4139,16 +4188,16 @@ static void page_scale(void)
     while (d < -FM_PI) d += FM_TWO_PI;
     rot = ease(rot, rot + d, 9.0f);
     if (lock)
-        circle(120.0f, 52.0f, 30.0f, sfade(kc(2), 0.7f));
+        circle(120.0f, 48.0f, 26.0f, sfade(kc(2), 0.7f));
     for (i = 0; i < 12; i++) {
-        float a = (float)i * 0.5236f + rot - 1.5708f, x = 120.0f + fm_cosf(a) * 30.0f, y = 52.0f + fm_sinf(a) * 30.0f;
+        float a = (float)i * 0.5236f + rot - 1.5708f, x = 120.0f + fm_cosf(a) * 26.0f, y = 48.0f + fm_sinf(a) * 26.0f;
         int dg = scale_degree(i, proj.set.harm[0], proj.set.harm[1]);
         flash[i] = ease(flash[i], (pcs >> i & 1u) ? 1.0f : 0.0f, 14.0f);
         if (flash[i] > 0.02f)
-            disc(x, y, 9.0f + flash[i] * 3.0f, sfade(C_ACT, flash[i] * 0.45f));
+            disc(x, y, 8.0f + flash[i] * 2.0f, sfade(C_ACT, flash[i] * 0.45f));
         disc(x, y, dg == 0 ? 7.0f * kz(0) : dg > 0 ? 5.0f * kz(1) : 2.5f, dg == 0 ? kc(0) : dg > 0 ? kc(1) : C_LINE);
         if (dg >= 0) {
-            text_c((int32_t)(120.0f + fm_cosf(a) * 46.0f), (int32_t)(52.0f + fm_sinf(a) * 46.0f) - 4, &FONT_T, HNOTE_N[i],
+            text_c((int32_t)(120.0f + fm_cosf(a) * 44.0f), (int32_t)(48.0f + fm_sinf(a) * 44.0f) - 4, &FONT_T, HNOTE_N[i],
                    dg == 0 ? kc(0) : sfade(kc(1), 0.8f));
         }
     }
@@ -4216,7 +4265,7 @@ static void fx_knobs_run(void)
     page_knobs(k);
     for (j = 0; j < 4; j++) {
         int m = kmax(&k[j]);
-        fx_k[j] = ease(fx_k[j], m ? (float)kget(&k[j]) / (float)m : 0.0f, 20.0f);
+        fx_k[j] = ease(fx_k[j], m ? (float)kget(&k[j]) / (float)m : 0.0f, 45.0f);
     }
 }
 
@@ -4357,7 +4406,7 @@ static void fx_color(float t)
     }
     {
         static const char *const N[9] = {"OFF", "DIODE", "SOFT", "SAT", "FUZZ", "PDIST", "FOLD", "CRUSH", "TAPE"};
-        text_c(120, 118, &FONT_XS, N[ty % 9], kc(1));
+        text_c(120, 124, &FONT_XS, N[ty % 9], kc(1));   /* clear of COMP's bars at 116 */
     }
 }
 
@@ -4381,8 +4430,6 @@ static void fx_delay(float t)
         float sp = 4.0f + ping * 26.0f;
         aline(10.0f, 72.0f - sp, 230.0f, 72.0f - sp, kc(3), kvis(3, ping) * 0.5f);
         aline(10.0f, 72.0f + sp, 230.0f, 72.0f + sp, kc(3), kvis(3, ping) * 0.5f);
-        text_c(8, (int32_t)(66.0f - sp), &FONT_XS, "L", sfade(kc(3), kvis(3, ping)));
-        text_c(8, (int32_t)(66.0f + sp), &FONT_XS, "R", sfade(kc(3), kvis(3, ping)));
     }
     fbox(22.0f, 112.0f, gaps, 3.0f * kz(0), 1.5f, kc(0), 1.0f);   /* TIME: the gap, measured */
     a = 1.0f;
@@ -4398,6 +4445,15 @@ static void fx_delay(float t)
             disc(x, y, r * (1.0f + fx_echo[0] * 0.25f), mixc(kc(0), C_INK, fx_echo[0] * 0.5f));
         x += gaps;
         a *= fb;
+    }
+    if (ping > 0.01f || kfoc[3] > 0.01f) {            /* the lanes named at their right ends, over the echoes:
+                                                         * L above its lane, R below its own */
+        float sp = 4.0f + ping * 26.0f;
+        int32_t yl = (int32_t)(72.0f - sp) - 13, yr = (int32_t)(72.0f + sp) + 4;
+        rbox(222, yl - 2, 14, 12, 3, C_BG);
+        rbox(222, yr - 2, 14, 12, 3, C_BG);
+        text_c(229, yl, &FONT_XS, "L", sfade(kc(3), kvis(3, ping)));
+        text_c(229, yr, &FONT_XS, "R", sfade(kc(3), kvis(3, ping)));
     }
 }
 
@@ -4963,8 +5019,18 @@ static void draw_main(void)
 /* -------------------------------------------------------------- knob strip --- */
 static void cell_value(int cx, int y, const char *num, const char *unit, uint16_t c)
 {
-    int32_t w = tw(&FONT_B, num) + (unit[0] ? tw(&FONT_XS, unit) + 1 : 0), x = cx - w / 2;
-    x = cv_text(x, y, &FONT_B, num, c);
+    /* a word too wide for its cell (a long name) steps down a size or two, on the same baseline */
+    static const felucca_font_t *const F[3] = {&FONT_B, &FONT_S, &FONT_XS};
+    const felucca_font_t *f = F[0];
+    int32_t w = 0, x, i;
+    for (i = 0; i < 3; i++) {
+        f = F[i];
+        w = tw(f, num) + (unit[0] ? tw(&FONT_XS, unit) + 1 : 0);
+        if (w <= 56)
+            break;
+    }
+    x = cx - w / 2;
+    x = cv_text(x, base_y(&FONT_B, y, f), f, num, c);
     if (unit[0])
         cv_text(x + 1, base_y(&FONT_B, y, &FONT_XS), &FONT_XS, unit, C_GRAY);
 }
@@ -5294,8 +5360,11 @@ void ui_frame(void)
             idle_on = 0;
             ui_redraw();
         }
+        ui_kick = 0;
         draw_header();
+        input_keys();
         draw_main();
+        input_keys();
         draw_knobs();
     }
     leds();
@@ -5312,6 +5381,8 @@ void ui_input_only(void) { input(); }
 uint32_t ui_frame_ms(void)
 {
     uint32_t load = plat_cpu_pct();
+    if (ui_kick)                                       /* touched: show it now (a knob's value, a pad's light) */
+        return engine_guard_active() || load >= 85u ? 33u : 4u;
     if (idle_on)
         return 66u;                                    /* at rest: a slow drift needs few frames */
     if (engine_guard_active() || load >= 85u)

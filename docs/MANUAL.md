@@ -201,7 +201,7 @@ are kept: turn it up again and they come back as they were. Live recording recor
 
 ![BARS: the beat made two bars long, OCT+ to bar 2, a snare fill added there; the strip over the grid shows the bar playing.](img/amen-bars.gif "Two bars")
 
-**Live record:** press REC, then PLAY, and play the pads. Each hit lands on the
+**Live record:** press REC, then PLAY, and play the pads (in DRUM). Each hit lands on the
 nearest 16th: a little early counts for the next step. Press REC again to stop recording.
 
 **Tap tempo:** on the home page, tap HOME in time. From the third tap the tempo follows (60–200
@@ -371,7 +371,7 @@ nothing happens by accident. GLO again goes back.
 | KEY LIGHTS | The key lights: ON, KEYS only, OFF |
 | KEY VELOCITY | How hard every played note sounds: SOFT, MEDIUM, HARD. The FM-1's keys are plain switches and cannot tell how hard they are struck; the FM sounds get brighter with HARD |
 | OUTPUT | NORMAL, or LOUD (6 dB hotter) |
-| USB AUDIO | Follows the MASTER knob, or always FULL |
+| USB AUDIO | BY KNOB (follows the MASTER knob), or always FULL |
 | 2ND CORE | The second processor core (from the next power-on) |
 | PERFORMANCE | How hard the FM-1 works (turn knob 1 to open) |
 | PERF TEST | A 15-second load test that puts your project back afterwards |
