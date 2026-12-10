@@ -133,6 +133,8 @@ Each black key is one voice, grouped the way your hand finds them:
 
 Turn **PRESETS** for the instrument and **ALGORITHM** for its preset. A preset is a finished kit
 sound to start from; the knobs shape it from there. After the factory presets come USER 1–4.
+The header names the instrument ("606"); the preset's name joins it once you turn ALGORITHM or a
+preset other than the first is loaded.
 
 | Instrument | Factory presets | Character |
 |---|---|---|

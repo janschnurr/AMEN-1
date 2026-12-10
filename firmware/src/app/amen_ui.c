@@ -1612,12 +1612,16 @@ static void synth_keys_off(void);
 static void layer_enter(int L);
 static int layer_inst(int L);
 static int inst_region(int p);
+/* the header names the preset only once it is not the instrument's first, or was just turned to
+ * (the user, 2026-12-11: switching to a machine shows "606", not "606 CLASSIC") */
+static uint8_t flav_shown[2];
 static void inst_apply(void)
 {
     int p = inst_pend;
     inst_pend = -1;
     if (p < 0 || p == inst_pos())
         return;
+    flav_shown[0] = flav_shown[1] = 0;
     inst_t = plat_ms() | 1u;                           /* the new instrument comes in (draw_inst_in) */
     if (p < NDINST) {
         mode_set(M_DRUM);
@@ -1649,7 +1653,9 @@ static int user_used(int m, int k);
 static void say_mode_inst(void)
 {
     char t[28];
-    char *e = put_s(put_s(put_s(t, inst_name(ui.mode)), " "), flav_name(ui.mode));
+    char *e = put_s(t, inst_name(ui.mode));
+    if (ui.flav[ui.mode] || flav_shown[ui.mode == M_SYNTH])      /* the first preset unnamed, as in the header */
+        e = put_s(put_s(e, " "), flav_name(ui.mode));
     if (pre_user(ui.mode) >= 0 && !user_used(ui.mode, pre_user(ui.mode)))
         put_s(e, ": EMPTY");
     say(t, 0);
@@ -3068,6 +3074,7 @@ static void input(void)
         n = n < 0 ? 0 : n >= flav_num(ui.mode) ? flav_num(ui.mode) - 1 : n;
         if (n != ui.flav[ui.mode]) {
             user_req = 0;
+            flav_shown[ui.mode == M_SYNTH] = 1;
             if (ui.mode == M_DRUM)
                 drum_flavor(n);
             else {
@@ -6098,8 +6105,9 @@ static void draw_header(void)
         box(0, 2, w, 15, mode_col());
         cv_text(4, vc(&FONT_T, 2, 15), &FONT_T, gn, C_ONFILL);
         x = cv_text(w + 5, vc(&FONT_B, 1, 17), &FONT_B, inst_name(ui.mode), C_INK) + 5;
-        cv_text(x, vc(&FONT_XS, 1, 17), &FONT_XS, flav_name(ui.mode),
-                k >= 0 && !user_used(ui.mode, k) ? C_DIM : k >= 0 ? mode_col() : C_GRAY);   /* USER: its colour, dim when empty */
+        if (ui.flav[ui.mode] || flav_shown[ui.mode == M_SYNTH])
+            cv_text(x, vc(&FONT_XS, 1, 17), &FONT_XS, flav_name(ui.mode),
+                    k >= 0 && !user_used(ui.mode, k) ? C_DIM : k >= 0 ? mode_col() : C_GRAY);   /* USER: its colour, dim when empty */
     }
     if (inst_pend < 0) {                               /* 1.7: the synth layers, B C L, each a little meter:
                                                         * the one the keys play in the synth's colour, a layer
