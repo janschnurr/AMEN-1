@@ -7,6 +7,17 @@ Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 - **Instruments switch at once:** PRESETS changes the sound 0.1 s after the knob rests (was 0.3 s), and
   the wave that opens the new instrument takes 0.16 s instead of 0.42 s, starting a third open. The
   name is in the header, so the wave no longer carries it.
+- **The pictures show what you hear:** what looks like sound (a vibrating wave, a string, the 808's
+  cone) only moves while it sounds; calm motion (the FM orbit, the organ's rotor, a vibrato line) may
+  keep going. Turning a knob shows its effect without playing.
+- **Time knobs as echoes:** DECAY, RELEASE and GLIDE are soft see-through rings or lines, more of them
+  the longer it lasts: round the 808, as ripples under ACID, behind the FM planet, under PLUCK, FM PAD,
+  out of NYLON's sound hole, in MARIMBA's tubes.
+- **Knobs that match the sound:** REESE DETUNE at 0 is one wave; WARM and AIR show CUTOFF as hazy
+  (dark) to crisp (bright) instead of size; BELL BRIGHT makes the mallet spark; FM FEEDBK roughens the
+  moons; ACID ENV MOD sizes its ring. Pads and strings no longer go blank when nothing plays.
+- **Drum EDIT in the knob colours:** TUNE is the drum's size (bigger = lower), DECAY its echoes, TONE
+  hazy or crisp, DRIVE a frayed edge, SNAPPY the snare's wires, ATTACK the clap's spikes.
 
 ## 1.6.1 – 2026-12-10
 

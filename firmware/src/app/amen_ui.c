@@ -2879,18 +2879,89 @@ static void draw_mix(void)
     }
 }
 
+/* EDIT on a drum: the voice as its shape, each knob a part of the picture in the knob's colour, so what a
+ * turn changes is plain. TUNE its size (a bigger drum sounds lower), DECAY the echoes round it (more and
+ * slower to fade, the longer it rings), and the third and fourth by what they are: TONE soft and hazy
+ * (dark) to crisp and lit (bright), ATTACK the spikes of its click, DRIVE a frayed edge, SNAPPY the
+ * snare's wires rattling across it, P.DPTH the pitch's drop (arrows), TAIL a far, faint ring */
+static void sc_clock(void);
+static void focus_run(void);
+static uint16_t kc(int j);
+static float kz(int j);
+static float kvis(int j, float v);
+static float sat(float x);
+static uint16_t sfade(uint16_t c, float a);
+static uint16_t mixc(uint16_t a, uint16_t b, float t);
+static void echoes(float cx, float cy, float r0, float gap, float len, float sy, uint16_t c, float a);
+static void aline(float x0, float y0, float x1, float y1, uint16_t c, float a);
+static float sc_dt, sc_lt;
 static void draw_drum_edit(void)
 {
-    int sel = ui.voice, k, n;
-    int t = kit_target(), v = veng(sel);
-    float h = hit_of(sel), tune = pot01(t, v, "Tune"), dec = pot01(t, v, "Decay"), r = 15.0f + h * 7.0f;
-    float gap = 9.0f - tune * 4.0f;
-    uint16_t c = blend(C_SYNTH, C_DRUM, 4 + (int)(pot01(t, v, "Tone") * 12.0f));
-    n = 1 + (int)(dec * 6.0f);                         /* decay: how far the rings reach */
-    gap = fm_minf(gap, (60.0f - r - 4.0f) / (float)n);  /* ... but never into the name at x 132 */
-    for (k = n; k >= 1; k--)
-        circle(66.5f, 69.5f, r + 4.0f + (float)k * gap, dim(c, 12 - k * 10 / (n + 1) - (int)((1.0f - h) * 3.0f)));
-    voice_shape(sel, 66.5f, 69.5f, r, blend(c, C_ACT, (int)(h * 10.0f)));
+    int sel = ui.voice, j;
+    knob_t k[4];
+    float val[4] = {0.5f, 0.5f, 0.5f, 0.5f}, h = hit_of(sel), r;
+    const char *nm[4] = {0, 0, 0, 0};
+    const float cx = 66.5f, cy = 69.5f;
+    sc_clock();
+    focus_run();
+    sc_lt += sc_dt * sat(h * 3.0f);                    /* the echoes drift out while it sounds */
+    page_knobs(k);
+    for (j = 0; j < 4; j++)
+        if (k[j].kind == K_PARAM) {
+            const x0x_param_t *d = engine_param(k[j].t, k[j].v, k[j].i);
+            nm[j] = d->name;
+            val[j] = d->max ? (float)pget(k[j].t, k[j].v, k[j].i) / (float)d->max : 0.5f;
+        }
+    r = (24.0f - val[0] * 12.0f) * kz(0) * 0.85f + h * 5.0f;   /* TUNE: low is big */
+    echoes(cx, cy, r + 5.0f, (54.0f - r - 5.0f) / 7.0f, val[1], 1.0f, kc(1), 0.8f);   /* DECAY */
+    for (j = 2; j < 4; j++) {
+        float x = val[j], vis = kvis(j, x);
+        uint16_t c = kc(j);
+        int q;
+        if (!nm[j])
+            continue;
+        if (same_ci(nm[j], "Tone")) {
+            float soft = 1.0f - x;
+            if (soft > 0.05f) {
+                disc(cx, cy, r + soft * 9.0f * kz(j), sfade(c, soft * 0.16f));
+                disc(cx, cy, r + soft * 4.5f * kz(j), sfade(c, soft * 0.24f));
+            }
+        } else if (same_ci(nm[j], "Attack")) {
+            for (q = 0; q < 12; q++) {
+                float a = (float)q * 0.5236f, l = r + 3.0f + x * 14.0f * kz(j) * (q & 1 ? 0.6f : 1.0f);
+                aline(cx + fm_cosf(a) * (r + 3.0f), cy + fm_sinf(a) * (r + 3.0f), cx + fm_cosf(a) * l, cy + fm_sinf(a) * l, c, vis);
+            }
+        } else if (same_ci(nm[j], "Drive")) {
+            float px = 0.0f, py = 0.0f;
+            for (q = 0; q <= 60; q++) {
+                float a = (float)q / 60.0f * FM_TWO_PI, fr = x * 4.5f * kz(j) * fm_sinf(a * 11.0f + sc_lt * 4.0f) * (0.6f + h);
+                float px1 = cx + fm_cosf(a) * (r + 4.0f + fr), py1 = cy + fm_sinf(a) * (r + 4.0f + fr);
+                if (q)
+                    aline(px, py, px1, py1, c, vis);
+                px = px1;
+                py = py1;
+            }
+        } else if (same_ci(nm[j], "Snappy")) {
+            int n = 1 + (int)(x * 6.0f);
+            for (q = 0; q < n; q++) {
+                float yy = cy - r * 0.6f + (float)q * (r * 1.2f / (float)(n > 1 ? n - 1 : 1)), xx;
+                for (xx = cx - r - 6.0f; xx < cx + r + 6.0f; xx += 3.0f)
+                    disc(xx, yy + h * 1.5f * fm_sinf(xx * 1.3f + sc_lt * 30.0f), 0.9f * kz(j), sfade(c, vis * 0.9f));
+            }
+        } else if (same_ci(nm[j], "P.Dpth")) {
+            int n = 1 + (int)(x * 4.0f);
+            for (q = 0; q < n; q++) {
+                float yy = cy - 12.0f + (float)q * 7.0f, qa = 1.0f - (float)q / (float)(n + 1);
+                fill_tri(cx + r + 6.0f, yy, cx + r + 16.0f, yy, cx + r + 11.0f, yy + 5.0f, c, (uint32_t)(16.0f * vis * qa));
+            }
+        } else if (same_ci(nm[j], "Tail")) {
+            circle(cx, cy, fm_minf(r + 8.0f + x * 40.0f, 56.0f), sfade(c, vis * 0.7f));
+        }
+    }
+    voice_shape(sel, cx, cy, r, mixc(kc(0), C_ACT, h));
+    for (j = 2; j < 4; j++)                            /* TONE: a bright one is crisp and lit on top */
+        if (nm[j] && same_ci(nm[j], "Tone") && val[j] > 0.05f)
+            disc(cx - r * 0.3f, cy - r * 0.35f, r * 0.3f, sfade(mixc(kc(j), C_INK, 0.5f), val[j] * 0.7f));
     {                                                 /* a long name (CLOSED HAT) a size down, so it fits */
         const felucca_font_t *f = tw(&FONT_M, ROLE_N[kit()][sel]) <= 104 ? &FONT_M : &FONT_B;
         cv_text(132, vc(f, 34, 26), f, ROLE_N[kit()][sel], C_INK);
@@ -3305,7 +3376,7 @@ static int show_run(float rel)
             for (i = 0; i < c; i++)
                 held |= h[i] == shown[j].n;
             if (!held)
-                shown[j].a = ease(shown[j].a, shown[j].n == (ui.last_note ? ui.last_note : 60) && !c ? 0.35f : 0.0f, rel);
+                shown[j].a = ease(shown[j].a, shown[j].n == (ui.last_note ? ui.last_note : 60) && !c ? 0.5f : 0.0f, rel);
             if (shown[j].a < 0.02f)
                 shown[j].a = 0.0f;
         }
@@ -3337,7 +3408,7 @@ static int show_run(float rel)
             shown[low].a = 0.02f;
             f = low;
         }
-        shown[f].a = ease(shown[f].a, 0.35f, 4.0f);
+        shown[f].a = ease(shown[f].a, 0.5f, 4.0f);
     }
     for (j = 0; j < NSHOW; j++)
         cnt += shown[j].a > 0.0f;
@@ -3854,20 +3925,25 @@ static void sc_pad(const float *v, float lv, float t, int air)
             if (!air) {                                  /* clouds, wrapping out of sight */
                 for (b = 0; b < 6; b++) {
                     float x = fm_fmodf_pos((float)b * 50.0f + drift + (float)j * 17.0f, 300.0f) - 30.0f;
-                    float r = (7.0f + v[0] * 12.0f) * (1.0f + lv * 0.3f) * (c ? 0.7f : 1.0f), yy = y0 + off * 0.5f + breath;
-                    disc(x, yy, r, sfade(col, la * (c ? 0.22f : 0.42f)));
+                    float r = 12.0f * (1.0f + lv * 0.3f) * (c ? 0.7f : 1.0f), yy = y0 + off * 0.5f + breath;
+                    float soft = 1.0f - v[0];                    /* CUTOFF: dull is soft and hazy, bright crisp and lit */
+                    if (!c && soft > 0.05f) {
+                        disc(x, yy, r + soft * 7.0f * kz(0), sfade(col, la * soft * 0.12f));
+                        disc(x, yy, r + soft * 3.5f * kz(0), sfade(col, la * soft * 0.18f));
+                    }
+                    disc(x, yy, r, sfade(col, la * (c ? 0.22f : 0.42f - soft * 0.12f)));
                     if (!c) {
-                        disc(x - r * 0.25f, yy - r * 0.3f, r * 0.55f, sfade(col, la * 0.3f));   /* its lit top */
+                        disc(x - r * 0.25f, yy - r * 0.3f, r * 0.55f, sfade(mixc(col, C_INK, v[0] * 0.5f), la * (0.12f + v[0] * 0.4f)));   /* its lit top */
                         circle(x, yy, r, sfade(kc(1), la * kvis(1, v[1]) * (0.25f + v[1] * 0.6f)));
                     }
                 }
             } else {                                     /* streaks, wrapping out of sight */
                 for (b = 0; b < 12; b++) {
                     float x = fm_fmodf_pos((float)b * 28.0f + drift * 4.0f + (float)j * 23.0f, 336.0f) - 60.0f;
-                    float len = 8.0f + v[0] * 30.0f, yy = y0 + off * 0.4f + breath * fm_sinf(x * 0.03f);
-                    {
-                        float hgt = 2.2f * (c ? 1.0f : kz(0));
-                        fbox(x, yy - hgt * 0.5f, len, hgt, hgt * 0.5f, col, la * (c ? 0.55f : 1.0f));
+                    float len = 22.0f, yy = y0 + off * 0.4f + breath * fm_sinf(x * 0.03f);
+                    {                                    /* CUTOFF: bright a thin, sharp streak, dull a wide haze */
+                        float hgt = (1.6f + (1.0f - v[0]) * 4.5f) * (c ? 1.0f : kz(0));
+                        fbox(x, yy - hgt * 0.5f, len, hgt, hgt * 0.5f, col, la * (c ? 0.4f : 0.35f + v[0] * 0.65f));
                     }
                     if ((b + j) & 1)
                         disc(x + len + 3.0f, yy - 3.0f, (0.8f + v[1] * 1.6f) * kz(1), sfade(kc(1), la * kvis(1, v[1])));
@@ -3971,6 +4047,19 @@ static void sc_fmpad(const float *v, float lv, float t)
             pa = yc - w;
             pb = yc + w;
         }
+        {                                                /* RELEASE: echoes of the ribbon under it, longer: more */
+            float n = 1.0f + v[2] * 3.0f;                /* (few and coarse: up to six notes draw them) */
+            int k;
+            for (k = 1; k <= (int)sc_ceil(n); k++) {
+                float q = 1.0f - (float)k / (n + 1.0f), px = 12.0f, py = fmpad_y(j, y0, 12.0f, v, t) + (float)k * 6.0f;
+                for (x = 18; x < 228; x += 6) {
+                    float yy = fmpad_y(j, y0, (float)x, v, t) + (float)k * 6.0f;
+                    aline(px, py, (float)x, yy, kc(2), al * q * q * 0.5f);
+                    px = (float)x;
+                    py = yy;
+                }
+            }
+        }
         if (kvis(1, v[1]) > 0.01f)                       /* FEEDBK: glints running along it */
             for (g = 0; g < 1 + (int)(v[1] * 4.0f); g++) {
                 float gx = 24.0f + fm_fmodf_pos(t * (30.0f + (float)g * 11.0f) + (float)j * 53.0f + (float)g * 71.0f, 192.0f);
@@ -4006,6 +4095,7 @@ static void sc_marimba(const float *v, float lv, float t)
         float ty = y + h + 5.0f, tl = 106.0f - ty - (float)b * 0.9f, hm = hit[b];
         uint16_t wood = mixc(mixc(C_BG, kc(2), 0.28f), kc(0), hm);
         fbox(x + 2.5f, ty, 4.5f, tl, 2.2f, C_LINE, 0.9f);                       /* the tube */
+        fbox(x + 2.5f, ty + tl * (1.0f - v[2] * 0.8f), 4.5f, tl * v[2] * 0.8f, 2.2f, kc(2), 0.16f + kfoc[2] * 0.2f);   /* DECAY: how long it hums */
         if (hm > 0.01f)                                                       /* DECAY: its hum, draining */
             fbox(x + 2.5f, ty + tl * (1.0f - hm), 4.5f, tl * hm, 2.2f, kc(2), 0.35f + 0.5f * hm);
         if (kvis(3, v[3]) > 0.01f)                                            /* DETUNE: the twin */
@@ -4056,6 +4146,7 @@ static void sc_nylon(const float *v, float lv, float t)
         }
         rg = fm_maxf(rg, r);
     }
+    echoes(120.0f, 64.0f, 38.0f, 4.5f, v[2], 1.0f, kc(2), 0.45f);                                          /* DECAY: echoes out of the hole */
     rings(120.0f, 64.0f, 25.0f, 2.5f, 2 + (int)(v[0] * 3.0f), kc(0), (uint32_t)(5.0f + rg * 8.0f), 108);   /* the rosette */
     disc(120.0f, 64.0f, 22.0f, mixc(C_BG, C_LINE, 0.6f + lv * 0.2f));                                     /* the hole */
     for (s = 0; s < 6; s++) {
