@@ -107,7 +107,7 @@ pumpkin.** Every value on the screen is drawn in the colour of the knob that cha
 | **GLO** | Settings; again: back | same |
 | **SAVE** | Save now | same |
 | **PLAY** | Start and stop | same |
-| **REC** | Record the pads into the beat | Record the keys into the beat |
+| **REC** | Record the pads into the beat | Playing: record the keys into the beat. Stopped: **step edit** (notes on a chosen step) |
 | **OCT− / OCT+** | Nothing | Keyboard octave |
 | **MASTER** | Volume | Volume |
 
