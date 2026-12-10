@@ -2,6 +2,11 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.8.2 – 2026-12-11
+
+- **The header names the instrument alone** after switching: "606", not "606 CLASSIC". The preset's name
+  joins it once you turn ALGORITHM, or when a preset other than the first is loaded. Same for the synths.
+
 ## 1.8.1 – 2026-12-11
 
 - **The drum machines look like the originals.** HOME draws each kit's machine with the original's layout:
