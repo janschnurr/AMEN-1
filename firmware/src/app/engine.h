@@ -114,7 +114,11 @@ extern volatile uint32_t eng_arp_notes;
 void engine_synpart(int layer, const synpart_t *p);   /* 1.7: one per layer (BASS, CHORDS, LEAD) */
 void engine_syn_skip(int layer, int step, uint32_t mask);    /* those notes of that step not once: they were just recorded
                                                    * there and are sounding already */
-extern volatile uint32_t eng_trk_notes;           /* notes the track played (the simulator's tests) */
+extern volatile uint32_t eng_trk_notes;
+/* AMEN-1 1.7: each step's velocity and nudge (engine.c: bits 0-3 velocity, 0 = full, n = n/16; bits 4-7 nudge,
+ * -7..7 sixteenths of a step): the drums' [NKIT][NDRUM][NSTEPS], the synth layers' [3][NSTEPS] */
+void engine_stepx(const uint8_t *drum, const uint8_t *syn);
+extern volatile uint32_t eng_nudged;              /* played off the grid so far (the tests) */           /* notes the track played (the simulator's tests) */
 void engine_brk_loops(void);                                /* (re)read the A / B loops of the current pattern */
 int engine_brk_slice(void);                                 /* slice sounding now, -1 none (UI) */
 void engine_brk_state(int *slice, int *bank, int *div, int *running);

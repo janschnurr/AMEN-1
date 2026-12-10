@@ -1054,6 +1054,18 @@ static int expect(const char *what, const char *val)
         got = ui.flav[M_SYNTH];
     else if (!strcmp(what, "synv"))                 /* the SYNTH part's sounding voices */
         got = synth_voices(-1);
+    else if (!strncmp(what, "dx", 2) || !strncmp(what, "sx", 2)) {   /* dxV.S: the drum kit's voice V step S's byte;
+                                                                     * sxS: the layer played's step S's (1.7) */
+        int v = 0, st = 0;
+        if (what[0] == 'd') {
+            sscanf(what + 2, "%d.%d", &v, &st);
+            got = v >= 0 && v < NDRUM && st >= 0 && st < NSTEPS ? *dx(kit(), v, st) : -1;
+        } else {
+            sscanf(what + 2, "%d", &st);
+            got = st >= 0 && st < NSTEPS ? *sx(layer(), st) : -1;
+        }
+    } else if (!strcmp(what, "nudged"))             /* hits and steps played off the grid so far */
+        got = (int)eng_nudged;
     else if (!strcmp(what, "layer"))                /* 1.7: the synth layer the keys play (0 BASS 1 CHORDS 2 LEAD) */
         got = layer();
     else if (!strcmp(what, "flav"))                 /* AMEN-1: the drum flavor */
@@ -1443,7 +1455,7 @@ int main(int argc, char **argv)
                                                          * (they pack badly: the stream spans several objects) */
             uint32_t r = (uint32_t)atoi(a) * 2654435761u + 1u, p, k, v, w;
             for (p = 0; p < NPAT; p++)
-                for (k = 0; k < NKIT && (p < 1 || p > 4); k++)   /* (1..4 hold the synth layers: amen_ui.c synp_of, synl) */
+                for (k = 0; k < NKIT && (p < 1 || p > 8); k++)   /* (1..8 hold the synth layers and the step bytes: amen_ui.c) */
                     for (v = 0; v < NDRUM; v++)
                         for (w = 0; w < NSW; w++) {
                             r ^= r << 13, r ^= r >> 17, r ^= r << 5;

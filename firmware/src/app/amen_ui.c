@@ -204,6 +204,7 @@ static int layer_of(int inst)
 static int layer(void) { return layer_of(ui.inst[M_SYNTH]); }
 static synpart_t *synp_of(int L) { return (synpart_t *)(void *)&proj.pat[1 + L]; }
 static synpart_t *synp(void) { return synp_of(layer()); }   /* the layer played's notes */
+static void stx_check(void);
 static void synp_check(void)                           /* a place without the magic: empty first */
 {
     int L;
@@ -215,6 +216,7 @@ static void synp_check(void)                           /* a place without the ma
         }
         engine_synpart(L, sp);
     }
+    stx_check();
 }
 static int syn_seq(void);
 static int synp_any_of(int L, int s)                   /* step s of layer L holds a note */
@@ -226,6 +228,31 @@ static int synp_any_of(int L, int s)                   /* step s of layer L hold
     return 0;
 }
 static int synp_any(int s) { return synp_any_of(layer(), s); }
+/* 1.7: each step's velocity and nudge, one byte (engine.h engine_stepx): the drums' in pattern places 5..7, the
+ * synth layers' in place 8 behind a magic (a project without it: all as they were, zeros) */
+#define STX_MAGIC 0x53545058u                          /* "STPX" */
+typedef struct {
+    uint32_t magic;
+    uint8_t syn[NLAYER][NSTEPS];
+} stx_syn_t;
+_Static_assert(NKIT * NDRUM * NSTEPS <= 3 * sizeof(pattern_t) && sizeof(stx_syn_t) <= sizeof(pattern_t), "step bytes fit");
+static uint8_t *dx(int k, int v, int st) { return (uint8_t *)(void *)&proj.pat[5] + (k * NDRUM + v) * NSTEPS + st; }
+static uint8_t *sx(int L, int st) { return &((stx_syn_t *)(void *)&proj.pat[8])->syn[L][st]; }
+static void stx_check(void)
+{
+    stx_syn_t *x = (stx_syn_t *)(void *)&proj.pat[8];
+    if (x->magic != STX_MAGIC) {
+        memset(&proj.pat[5], 0, 4 * sizeof(pattern_t));
+        x->magic = STX_MAGIC;
+    }
+    engine_stepx(dx(0, 0, 0), sx(0, 0));
+}
+/* a white key held on SEQ (step_hold) */
+static int8_t hold_st = -1;                            /* the step held (of the whole beat), -1 none */
+static uint8_t hold_w, hold_was, hold_edit;
+static int step_held(void) { return hold_st >= 0 && ui.page == P_SEQ; }
+static uint8_t *held_x(void) { return ui.mode == M_DRUM ? dx(kit(), veng(ui.voice), hold_st) : sx(layer(), hold_st); }
+
 static float syn_lv[NLAYER];                           /* each layer's level (16-bit scale), falling by the clock */
 static float syn_lv01(int L) { return fm_minf(syn_lv[L] / 20000.0f, 1.0f); }
 
@@ -1199,7 +1226,7 @@ static int find_param(int t, int v, const char *const *names, uint32_t *used)
 }
 
 /* ------------------------------------------------------------- the knobs --- */
-enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS, K_SYN, K_HARM, K_BARS, K_BAR };
+enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS, K_SYN, K_HARM, K_BARS, K_BAR, K_STEPV, K_STEPN };
 typedef struct {
     uint8_t kind, t, v, i, i2;         /* K_SEND: i the reverb send, i2 the delay send */
     const char *label;                 /* 0: the parameter's own name */
@@ -1262,6 +1289,12 @@ static void page_knobs(knob_t k[4])
         }
         break;
     case P_SEQ:
+        if (step_held()) {                             /* 1.7: a step held: its velocity and nudge */
+            k[0] = KN(K_STEPV, 0, 0, 0, 0, "VELOCITY");
+            k[1] = KN(K_STEPN, 0, 0, 0, 0, "NUDGE");
+            break;
+        }
+        /* fall through */
     case P_MUTE:
         k[0] = KN(K_SWING, 0, 0, 0, 0, "SWING");
         k[1] = KN(K_BARS, 0, 0, 0, 0, "BARS");
@@ -1919,6 +1952,7 @@ static void page_set(int p)
     ui.page = (uint8_t)p;
     ui.touched = -1;
     ui.arm_t = 0;
+    hold_st = -1;
 }
 #define V_PERF P_PERF                                  /* editor.c opens the PERF screen and runs its test */
 
@@ -1951,7 +1985,9 @@ static void clear_beat(void)
     for (k = 0; k < NLAYER; k++) {                     /* the synth layers' notes too */
         memset(synp_of(k)->note, 0, sizeof synp_of(k)->note);
         memset(synp_of(k)->len, 0, sizeof synp_of(k)->len);
+        memset(sx(k, 0), 0, NSTEPS);
     }
+    memset(dx(0, 0, 0), 0, NKIT * NDRUM * NSTEPS);     /* and every step's velocity and nudge */
     mark_dirty();
     say("BEAT CLEARED", 0);
 }
@@ -2018,9 +2054,12 @@ static void set_bars(int n)
                 continue;
             for (r = 0; r <= NDRUM; r++) {
                 uint32_t *m = r < NDRUM ? beat()->drum[k].hit[r] : beat()->drum[k].accent;
-                for (st = br * 16; st < br * 16 + 16; st++)
+                for (st = br * 16; st < br * 16 + 16; st++) {
                     if (sm_get(m, st) != sm_get(m, st % (old * 16)))
                         sm_flip(m, st);
+                    if (r < NDRUM)
+                        *dx(k, r, st) = *dx(k, r, st % (old * 16));
+                }
             }
         }
     for (k = 0; k < NLAYER; k++)                       /* each synth layer: an empty bar repeats the ones there were */
@@ -2034,6 +2073,7 @@ static void set_bars(int n)
             for (st = br * 16; st < br * 16 + 16; st++) {
                 memcpy(sp->note[st], sp->note[st % (old * 16)], SYNP_N);
                 memcpy(sp->len[st], sp->len[st % (old * 16)], SYNP_N);
+                *sx(k, st) = *sx(k, st % (old * 16));
             }
         }
     for (k = 0; k < NKIT; k++) {
@@ -2055,6 +2095,8 @@ static int kmax(const knob_t *k)
     case K_SWING: return 100;
     case K_BARS: return 2;
     case K_BAR: return bars() - 1;
+    case K_STEPV: return 15;                           /* 1/16 .. 16/16 */
+    case K_STEPN: return 14;                           /* -7 .. +7 sixteenths of a step */
     case K_GLO: return glo_max(ui.glo_sel);
     case K_STALLS: return 1;
     case K_SYN: {
@@ -2077,6 +2119,11 @@ static int kget(const knob_t *k)
     case K_SWING: return beat()->swing;
     case K_BARS: return bars() >> 1;                   /* 1, 2, 4 bars: 0, 1, 2 */
     case K_BAR: return ui.bar < bars() ? ui.bar : 0;
+    case K_STEPV: return step_held() ? ((*held_x() & 15u) ? (int)(*held_x() & 15u) - 1 : 15) : 15;
+    case K_STEPN: {
+        int n = step_held() ? (int)(*held_x() >> 4) : 0;
+        return (n >= 8 ? n - 16 : n) + 7;
+    }
     case K_GLO: return glo_get(ui.glo_sel);
     case K_STALLS: return perf.stalls_on;
     case K_SYN: return ui.syn[k->i] - sparam(sflav()->eng, k->i)->lo;
@@ -2110,6 +2157,18 @@ static void kset(const knob_t *k, int v)
     case K_SWING: beat()->swing = (uint8_t)v; mark_dirty(); break;
     case K_BARS: set_bars(1 << v); break;
     case K_BAR: ui.bar = (uint8_t)v; break;
+    case K_STEPV:
+    case K_STEPN:
+        if (step_held()) {
+            uint8_t *x = held_x();
+            if (k->kind == K_STEPV)
+                *x = (uint8_t)((*x & 0xF0u) | (v >= 15 ? 0u : (uint32_t)v + 1u));
+            else
+                *x = (uint8_t)((*x & 0x0Fu) | ((uint32_t)(v - 7) & 15u) << 4);
+            hold_edit = 1;
+            mark_dirty();
+        }
+        break;
     case K_STALLS:
         perf.stalls_on = (uint8_t)v;
         plat_stalls_enable(v);
@@ -2154,6 +2213,16 @@ static void kvalue(const knob_t *k, int v, char *num, char *unit)
     case K_SWING: put_i(num, 50 + v / 4); put_s(unit, "%"); return;
     case K_BARS: put_i(num, 1 << v); put_s(unit, v ? "BARS" : "BAR"); return;
     case K_BAR: put_i(num, v + 1); put_s(put_i(put_s(unit, "OF "), bars()), ""); return;
+    case K_STEPV: put_i(num, (v + 1) * 100 / 16); put_s(unit, "%"); return;
+    case K_STEPN:
+        if (v == 7) {
+            put_s(num, "0");
+            put_s(unit, "ON GRID");
+        } else {
+            put_i(put_s(num, v > 7 ? "+" : ""), v - 7);
+            put_s(unit, v > 7 ? "LATE" : "EARLY");
+        }
+        return;
     case K_GLO: glo_value(ui.glo_sel, num); return;
     case K_STALLS: put_s(num, ONOFF_N[v & 1]); return;
     case K_SOON: put_s(num, "-"); return;
@@ -2268,6 +2337,8 @@ static void live_hit(int role, int key)
     s = rec_step(key, &ahead);
     if (ahead && !sm_get(drums()->hit[v], s))          /* the step still to come: it would play it again */
         eng_rec_skip[kit()][v] = 1;
+    if (!sm_get(drums()->hit[v], s))
+        *dx(kit(), v, s) = 0;
     sm_set(drums()->hit[v], s);
     mark_dirty();
 }
@@ -2282,6 +2353,8 @@ static void rec_notes(int key, const uint8_t *t, int c)
     if (!ui.rec || !seq.playing)
         return;
     s = rec_step(key, &ahead);
+    if (!synp_any(s))                                  /* a new step: full and on the grid */
+        *sx(layer(), s) = 0;
     for (i = 0; i < c; i++) {
         int free = -1;
         for (j = 0; j < SYNP_N && synp()->note[s][j] != t[i]; j++)
@@ -2317,11 +2390,57 @@ static void rec_release(int key)
             synp()->len[s][j] = (uint8_t)l;
 }
 
+/* 1.7: a white key held on SEQ: KNOB 1 its step's velocity, KNOB 2 its nudge. Down: an empty drum step is on at
+ * once; up, untouched by the knobs: a step that was there goes (drums: off; synth: its notes cleared) */
+static void step_key(int s);
+static void step_hold(int w, int down)
+{
+    int st = bar0() + w;
+    char t[20];
+    if (down) {
+        hold_w = (uint8_t)w;
+        hold_edit = 0;
+        if (ui.mode == M_DRUM) {
+            hold_was = (uint8_t)sm_get(drums()->hit[veng(ui.voice)], st);
+            if (!hold_was)
+                step_key(w);
+            hold_st = (int8_t)st;
+        } else if (synp_any(st)) {
+            hold_was = 1;
+            hold_st = (int8_t)st;
+        } else {
+            hold_st = -1;
+            put_s(put_i(put_s(t, "STEP "), st + 1), " IS EMPTY");
+            say(t, 0);
+        }
+        ui.touched = -1;
+        return;
+    }
+    if (hold_st < 0 || w != hold_w)
+        return;
+    hold_st = -1;
+    ui.touched = -1;
+    if (hold_edit || !hold_was)
+        return;
+    if (ui.mode == M_DRUM)
+        step_key(w);
+    else {
+        memset(synp()->note[st], 0, SYNP_N);
+        memset(synp()->len[st], 0, SYNP_N);
+        *sx(layer(), st) = 0;
+        mark_dirty();
+        put_s(put_i(put_s(t, "STEP "), st + 1), " CLEARED");
+        say(t, 0);
+    }
+}
+
 /* a white key, a step of the voice: on or off (no accents: every hit plays at the same level) */
 static void step_key(int s)
 {
     s += bar0();
     sm_flip(drums()->hit[veng(ui.voice)], s);
+    if (sm_get(drums()->hit[veng(ui.voice)], s))       /* a new hit: full and on the grid */
+        *dx(kit(), veng(ui.voice), s) = 0;
     mark_dirty();
 }
 
@@ -2466,19 +2585,13 @@ static void key_event(int k, int down)
         engine_perf(w, 1);
         return;
     }
-    if (syn_seq()) {                                   /* the synth's SEQ: a white key clears its step */
-        if (down && w >= 0) {
-            char t[16];
-            int st = bar0() + w;
-            if (synp_any(st)) {
-                memset(synp()->note[st], 0, SYNP_N);
-                memset(synp()->len[st], 0, SYNP_N);
-                mark_dirty();
-                put_s(put_i(put_s(t, "STEP "), st + 1), " CLEARED");
-            } else
-                put_s(put_i(put_s(t, "STEP "), st + 1), " IS EMPTY");
-            say(t, 0);
-        }
+    if (syn_seq()) {                                   /* the synth's SEQ: a white key tapped clears its step, */
+        if (w >= 0)                                    /* held, the knobs change it */
+            step_hold(w, down);
+        return;
+    }
+    if (ui.mode == M_DRUM && ui.page == P_SEQ && w >= 0) {   /* the drums' SEQ: tapped on / off, held: the knobs */
+        step_hold(w, down);
         return;
     }
     if (ui.mode == M_SYNTH) {
@@ -3188,14 +3301,23 @@ static void draw_drum_seq(void)
         for (c = 0; c < 16; c++) {
             int32_t x = 27 + c * 13 + (c >> 2);
             int on = sm_get(d->hit[veng(r)], b0 + c);
-            if (on) {
+            if (on) {                                  /* 1.7: as loud as it is tall, nudged as far as it is moved */
                 uint16_t f = c == ph && !mu ? C_ACT : rc;
-                box(x, y + 1, 11, 9, sm_get(d->accent, b0 + c) ? blend(f, C_INK, mu ? 0 : 6) : dim(f, sel ? 16 : 11));
+                uint32_t sxv = *dx(kit(), veng(r), b0 + c);
+                int vh = (sxv & 15u) ? 2 + (int)(sxv & 15u) * 7 / 16 : 9, nu = (int)(sxv >> 4 & 15u);
+                nu = nu >= 8 ? nu - 16 : nu;
+                box(x + nu * 13 / 16, y + 10 - vh, 11, vh, dim(f, sel ? 16 : 11));
+                if (nu)                                /* the grid's place, faint, where it would be */
+                    cv_rect(x + 4, y + 10, 3, 1, f);
             } else
                 cv_rect(x + 4, y + 5, 3, 1, (c & 3) ? C_LINE : C_DIM);
         }
         if (sel && !mute_pg)
             rframe(25, y - 1, 214, 13, 3, dim(C_DRUM, 9));
+        if (sel && !mute_pg && step_held() && hold_st >= b0 && hold_st < b0 + 16) {   /* the step held */
+            int hc = hold_st - b0;
+            rframe(27 + hc * 13 + (hc >> 2) - 3, y - 2, 17, 15, 3, C_INK);
+        }
     }
 }
 
@@ -3234,6 +3356,8 @@ static void draw_syn_seq(void)
     }
     for (c = 0; c < 16; c++)                           /* the steps' feet */
         cv_rect(27 + c * 13 + (c >> 2) + 4, MAIN_H - 6, 3, 1, (c & 3) ? C_LINE : C_DIM);
+    if (step_held() && hold_st >= b0 && hold_st < b0 + 16)   /* 1.7: the step held */
+        rframe(27 + (hold_st - b0) * 13 + ((hold_st - b0) >> 2) - 2, 4, 15, MAIN_H - 8, 3, C_INK);
     if (hi < lo) {
         text_c(132, vc(&FONT_XS, 50, 14), &FONT_XS, "NO NOTES YET", C_GRAY);
         text_c(132, vc(&FONT_XS, 68, 14), &FONT_XS, "REC, PLAY, THEN THE KEYS", C_DIM);
@@ -3286,6 +3410,17 @@ static void draw_syn_seq(void)
                 x1 = 27 + (c1 - 1) * 13 + ((c1 - 1) >> 2) + 11;
                 y = bot - (int32_t)((float)(nt - lo + 1) * row + 0.5f) + (int32_t)(row - (float)rh) / 2;
                 col = ph >= 0 && ph >= c0 && ph < c1 ? C_ACT : st - b0 == c0 ? C_SYNTH : dim(C_SYNTH, 10);
+                {                                      /* 1.7: nudged as far as it is moved, as bright as loud */
+                    uint32_t sxv = *sx(layer(), st);
+                    int nu = (int)(sxv >> 4 & 15u);
+                    nu = nu >= 8 ? nu - 16 : nu;
+                    if (st - b0 == c0) {
+                        x0 += nu * 13 / 16;
+                        x1 += nu * 13 / 16;
+                    }
+                    if (sxv & 15u)
+                        col = dim(col, 4 + (int)(sxv & 15u) * 12 / 16);
+                }
                 box(x0, y, x1 - x0, rh, col);
             }
     }
@@ -5643,8 +5778,8 @@ static const char *footer(void)
     case P_EDIT: return ui.mode == M_DRUM ? "SELECT: VOICE   SEQ: STEPS" : "HOME: BACK   OCT- OCT+: OCTAVE";
     case P_SEQ:
         if (syn_seq())
-            return "WHITE KEY: CLEAR STEP   SEQ: DRUMS";
-        return "WHITE KEY: STEP ON/OFF   SEQ: MUTE";
+            return "TAP: CLEAR   HOLD: VELOCITY, NUDGE";
+        return "TAP: STEP ON/OFF   HOLD: VELOCITY, NUDGE";
     case P_MUTE: return "BLACK KEYS MUTE   SEQ: STEPS";
     case P_FX: return "SELECT OR FX: SLOT";
     case P_GLO: return "SELECT: ROW   KNOB 1: VALUE   GLO: BACK";

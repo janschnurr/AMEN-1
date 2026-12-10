@@ -634,15 +634,138 @@ static int prob_skip(int part, int v)                 /* ISR: 1 = this hit does 
     return prob_rng % 100u >= p;
 }
 static void s_drum(void *x, int kit, int v, float vel);
+
+/* ------------------------------------------- AMEN-1 1.7: step velocity and nudge --- */
+/* A step's byte (the UI's, saved in pattern places): bits 0-3 its velocity (0: as it was, 1..15: n/16 of that),
+ * bits 4-7 its nudge, -7..7 sixteenths of a step (negative: early). The drums' [NKIT][NDRUM][NSTEPS], the synth
+ * layers' [SYN_NPART][NSTEPS] (a step's notes alike). A late one waits in nq; an early one is put there when the
+ * step before fires, and its step then leaves it out. */
+static const uint8_t *volatile stx_drum, *volatile stx_syn;
+void engine_stepx(const uint8_t *drum, const uint8_t *syn)
+{
+    stx_drum = drum;
+    stx_syn = syn;
+}
+static float stx_vel(uint32_t x) { return (x & 15u) ? (float)(x & 15u) / 16.0f : 1.0f; }
+static int stx_nudge(uint32_t x) { int n = (int)(x >> 4 & 15u); return n >= 8 ? n - 16 : n; }
+static uint32_t drum_x(int k, int v, int p)
+{
+    const uint8_t *d = stx_drum;
+    return d && (unsigned)k < NKIT && (unsigned)v < NDRUM && (unsigned)p < NSTEPS ? d[(k * NDRUM + v) * NSTEPS + p] : 0u;
+}
+static uint32_t syn_x(int L, int p)
+{
+    const uint8_t *d = stx_syn;
+    return d && (unsigned)L < SYN_NPART && (unsigned)p < NSTEPS ? d[L * NSTEPS + p] : 0u;
+}
+#define NQ 48
+static struct {
+    uint32_t left;                        /* samples to go */
+    uint8_t type, a, b, c;                /* 0: a drum hit (kit, voice, velocity * 255); 1: a synth step's notes (layer,
+                                           * step, steps more they sound: 1 when early) */
+} nq[NQ] X0X_POOL;
+static uint8_t nq_n;
+static uint32_t drum_pre_now[NKIT], drum_pre_next[NKIT];   /* bit v: its hit on this / the next step played early */
+static int8_t syn_pre[SYN_NPART];                          /* step + 1 whose notes were played early */
+volatile uint32_t eng_nudged;                              /* hits and steps played off the grid (the tests) */
+static uint32_t nudge_samples(int n)                       /* n sixteenths of a step; early: from the step before */
+{
+    uint32_t st = seq_step_q8(&seq, RATE_16) >> 8;
+    return (uint32_t)(n < 0 ? 16 + n : n) * st / 16u;
+}
+static void nq_put(uint32_t left, int type, int a, int b, int c)
+{
+    if (nq_n >= NQ)
+        return;
+    nq[nq_n].left = left ? left : 1u;
+    nq[nq_n].type = (uint8_t)type;
+    nq[nq_n].a = (uint8_t)a;
+    nq[nq_n].b = (uint8_t)b;
+    nq[nq_n].c = (uint8_t)c;
+    nq_n++;
+}
+static void nq_clear(void)
+{
+    int k;
+    nq_n = 0;
+    for (k = 0; k < NKIT; k++)
+        drum_pre_now[k] = drum_pre_next[k] = 0;
+    for (k = 0; k < SYN_NPART; k++)
+        syn_pre[k] = 0;
+}
+static uint32_t nq_until(uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < nq_n; i++)
+        if (nq[i].left < n)
+            n = nq[i].left;
+    return n ? n : 1u;
+}
+static void trk_on(int L, int p, int extra);
+static void nq_advance(uint32_t k)
+{
+    uint32_t i = 0;
+    while (i < nq_n) {
+        if (nq[i].left > k) {
+            nq[i++].left -= k;
+            continue;
+        }
+        {
+            uint8_t ty = nq[i].type, a = nq[i].a, b = nq[i].b, c = nq[i].c;
+            nq[i] = nq[--nq_n];                          /* (out first: what it fires may put more in) */
+            eng_nudged++;
+            if (ty == 0) {
+                if (!prob_skip(a, b))
+                    s_drum(0, a, b, (float)c / 255.0f);
+            } else
+                trk_on(a, b, c);
+        }
+    }
+}
+/* a drum track's step: its early hits for the step after go in now */
+static void drum_pre_step(int k, int p)
+{
+    const dpart_t *d;
+    int q, v;
+    drum_pre_now[k] = drum_pre_next[k];
+    drum_pre_next[k] = 0;
+    if (!stx_drum || !seq.pat)
+        return;
+    q = seq_next_step(&seq, TRK_DRUM + k, p);
+    if (q < 0 || q >= NSTEPS)
+        return;
+    d = &seq.pat[seq.ppat[TRK_DRUM + k]].drum[k];
+    for (v = 0; v < NDRUM; v++) {
+        uint32_t x = drum_x(k, v, q);
+        if (stx_nudge(x) >= 0 || !(d->hit[v][q >> 5] >> (q & 31) & 1u) || ((seq.mute | seq.vmute) & (1u << (k * NDRUM + v))))
+            continue;
+        nq_put(nudge_samples(stx_nudge(x)), 0, k, v, (int)(fm_minf((float)seq.accent_q7 / 127.0f * stx_vel(x), 1.0f) * 255.0f));
+        drum_pre_next[k] |= 1u << v;
+    }
+}
+
 volatile uint8_t eng_rec_skip[NKIT][NDRUM];
 static int s_drum_seq(void *x, int kit, int v, float vel)
 {
+    uint32_t sx;
+    int nu;
     if ((unsigned)kit < NKIT && (unsigned)v < NDRUM && eng_rec_skip[kit][v]) {
         eng_rec_skip[kit][v] = 0;        /* recorded a moment early: the live hit was this step's */
         return 0;
     }
+    if ((unsigned)kit < NKIT && (unsigned)v < NDRUM && (drum_pre_now[kit] >> v & 1u)) {
+        drum_pre_now[kit] &= ~(1u << v); /* nudged early: it played already */
+        return 0;
+    }
     if (prob_skip(kit, v))
         return 0;
+    sx = drum_x(kit, v, eng_step[TRK_DRUM + kit]);
+    vel *= stx_vel(sx);
+    nu = stx_nudge(sx);
+    if (nu > 0) {                        /* late: it waits */
+        nq_put(nudge_samples(nu), 0, kit, v, (int)(fm_minf(vel, 1.0f) * 255.0f));
+        return 1;
+    }
     s_drum(x, kit, v, vel);
     return 1;
 }
@@ -716,7 +839,9 @@ void engine_syn_skip(int layer, int step, uint32_t mask)
 }
 /* a key of a layer's track, as the keys would press it: the 303 for an ACID layer, the arp when it is on
  * and the layer is the one played live (the arp is the keys'), else the layer's part */
-static void trk_key(int L, int note, int on)
+static void trk_key_v(int L, int note, int on, int vel);
+static void trk_key(int L, int note, int on) { trk_key_v(L, note, on, 100); }
+static void trk_key_v(int L, int note, int on, int vel)
 {
     if (syn_acid >> L & 1u) {
         if (on)
@@ -726,7 +851,7 @@ static void trk_key(int L, int note, int on)
     } else if (arp.mode && L == syn_live)
         arp_cmd((on ? SY_ARPADD : SY_ARPDEL) | (uint32_t)L << 4, (uint32_t)note, 0);
     else if (on)
-        synth_note_on(L, note, 100);
+        synth_note_on(L, note, vel);
     else
         synth_note_off(L, note);
 }
@@ -738,20 +863,15 @@ static void trk_all_off(void)
             trk_key(L, snts[L].note[--snts[L].n], 0);
 }
 #define snt (snts[L])
-static void trk_step_layer(int L, int p)
+/* a layer's step's notes struck (its velocity), each to sound its length (+ extra steps: 1 when played early,
+ * before the step's boundary counts one off) */
+static void trk_on(int L, int p, int extra)
 {
-    const synpart_t *sp = trk_parts[L];
-    int i, j;
-    for (i = 0; i < snt.n;)                           /* the notes whose time is up */
-        if (!--snt.left[i]) {
-            trk_key(L, snt.note[i], 0);
-            snt.n--;
-            snt.note[i] = snt.note[snt.n];
-            snt.left[i] = snt.left[snt.n];
-        } else
-            i++;
-    if (!sp || sp->magic != SYNP_MAGIC || p < 0 || p >= NSTEPS)
+    const synpart_t *sp = (unsigned)L < SYN_NPART ? trk_parts[L] : 0;
+    int i, j, vel;
+    if (!sp || sp->magic != SYNP_MAGIC || p < 0 || p >= NSTEPS || !seq.playing)
         return;
+    vel = (int)(100.0f * stx_vel(syn_x(L, p)) + 0.5f);
     for (j = 0; j < SYNP_N; j++) {
         int n = sp->note[p][j], l = sp->len[p][j];
         if (!n || (snt.skip == p + 1 && (snt.skip_m >> j & 1u)))
@@ -765,12 +885,49 @@ static void trk_step_layer(int L, int p)
         } else
             trk_key(L, n, 0);                         /* sounding still: struck again */
         snt.note[i] = (uint8_t)n;
-        snt.left[i] = (uint8_t)(l < 1 ? 1 : l);
-        trk_key(L, n, 1);
+        snt.left[i] = (uint8_t)((l < 1 ? 1 : l) + extra);
+        trk_key_v(L, n, 1, vel < 1 ? 1 : vel);
         eng_trk_notes++;
     }
+}
+static int synp_has(const synpart_t *sp, int p)
+{
+    int j;
+    if (!sp || sp->magic != SYNP_MAGIC || p < 0 || p >= NSTEPS)
+        return 0;
+    for (j = 0; j < SYNP_N; j++)
+        if (sp->note[p][j])
+            return 1;
+    return 0;
+}
+static void trk_step_layer(int L, int p)
+{
+    int i, q, nu;
+    for (i = 0; i < snt.n;)                           /* the notes whose time is up */
+        if (!--snt.left[i]) {
+            trk_key(L, snt.note[i], 0);
+            snt.n--;
+            snt.note[i] = snt.note[snt.n];
+            snt.left[i] = snt.left[snt.n];
+        } else
+            i++;
+    if (p < 0 || p >= NSTEPS)
+        return;
+    nu = stx_nudge(syn_x(L, p));
+    if (syn_pre[L] == p + 1)                          /* nudged early: they play already */
+        syn_pre[L] = 0;
+    else if (nu > 0 && synp_has(trk_parts[L], p))      /* late: they wait */
+        nq_put(nudge_samples(nu), 1, L, p, 0);
+    else
+        trk_on(L, p, 0);
     if (snt.skip == p + 1)
         snt.skip = 0;
+    q = seq_next_step(&seq, TRK_DRUM, p);             /* the step after, early */
+    nu = stx_nudge(syn_x(L, q));
+    if (nu < 0 && synp_has(trk_parts[L], q)) {
+        nq_put(nudge_samples(nu), 1, L, q, 1);
+        syn_pre[L] = (int8_t)(q + 1);
+    }
 }
 #undef snt
 static void trk_step(int p)
@@ -784,6 +941,8 @@ static void s_step(void *x, int t, int p)
 {
     (void)x;
     eng_step[t] = (uint8_t)p;
+    if (t >= TRK_DRUM && t < TRK_DRUM + NKIT)
+        drum_pre_step(t - TRK_DRUM, p);
     if (t == TRK_DRUM)
         trk_step(p);
     if (t == TRK_DRUM && arp.mode && (p & 3) == 0 && !arp.just)   /* a beat of the drums: the arp's grid again */
@@ -1406,6 +1565,8 @@ void engine_render(int32_t *out_lr, uint32_t n)
         trk_all_off();                                 /* stopped: the synth tracks' notes let go */
         snts[0].skip = snts[1].skip = snts[2].skip = 0;
     }
+    if (!seq.playing)                                  /* stopped: nothing nudged is left to come */
+        nq_clear();
     if ((mot_was_on && !mot_on) || mot_release_req) {   /* motion off, or its lanes replaced: knobs back */
         mot_release_req = 0;
         motion_release(&mot);
@@ -1422,12 +1583,13 @@ void engine_render(int32_t *out_lr, uint32_t n)
         PROF_ADD(7, pt);
     }
     while (done < n) {
-        uint32_t k = arp_until(seq_until_event(&seq, n - done));
+        uint32_t k = nq_until(arp_until(seq_until_event(&seq, n - done)));
         render_sub(out_l + done, out_r + done, k);
         {
             PROF_T(pt);
             arp.just = 0;
             arp_advance(k);
+            nq_advance(k);
             seq_advance(&seq, k, &SINK);
             PROF_ADD(7, pt);
         }

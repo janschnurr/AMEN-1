@@ -1,0 +1,79 @@
+# 1.7: each step's velocity and nudge. On SEQ a white key tapped turns a step on / off (the synth's: clears it);
+# held, KNOB 1 is its velocity and KNOB 2 its nudge (sixteenths of a step, early or late); let go after turning:
+# it stays. They play back off the grid; saved with the beat.
+wait 300
+tapkey b0
+tap SEQ
+expect page 2
+# a new step held: on at once, the knobs its velocity and nudge
+key w4 down
+wait 100
+expect hit1.0.4 1
+expect dx0.4 0
+turn K1 -8
+turn K2 3
+shot stepx_held.png
+key w4 up
+wait 100
+expect hit1.0.4 1
+expect dx0.4 56
+# one late, one early (on step 9: -2)
+key w8 down
+wait 100
+turn K2 -2
+key w8 up
+expect dx0.8 224
+shot stepx_seq.png
+# tapped: off, and on again full, on the grid
+tapkey w4
+expect hit1.0.4 0
+tapkey w4
+expect hit1.0.4 1
+expect dx0.4 0
+turn K2 0
+key w4 down
+wait 50
+turn K2 3
+key w4 up
+# played: off the grid, in time
+expect nudged 0
+tap PLAY
+wait 1950
+tap PLAY
+expect nudged 2
+# the synth: a note recorded, nudged early
+inst 5
+wait 400
+tap REC
+tap PLAY
+wait 290
+key w0 down
+wait 250
+key w0 up
+wait 1400
+tap PLAY
+tap REC
+expect snote3.0 41
+tap SEQ
+expect page 2
+key w3 down
+wait 50
+turn K2 -3
+turn K1 -4
+key w3 up
+expect snote3.0 41
+expect sx3 220
+tap PLAY
+wait 1950
+tap PLAY
+expect nudged 7 >3
+# a synth step tapped: cleared
+tapkey w3
+expect snote3.0 0
+expect sx3 0
+# saved and back
+tap SAVE
+wait 1500
+reboot
+wait 500
+expect dx0.8 224
