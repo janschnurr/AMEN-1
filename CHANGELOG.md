@@ -2,7 +2,7 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
-## 1.6.2 – unreleased
+## 1.6.2 – 2026-12-10
 
 - **Instruments switch at once:** PRESETS changes the sound 0.1 s after the knob rests (was 0.3 s), and
   the wave that opens the new instrument takes 0.16 s instead of 0.42 s, starting a third open. The
