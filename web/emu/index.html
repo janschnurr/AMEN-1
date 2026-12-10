@@ -97,7 +97,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
 <div class="devicebox">
 <div class="device" id="device" role="group" aria-label="The FM-1" tabindex="-1">
   <svg id="panel" viewBox="0 0 1000 640" aria-hidden="true" focusable="false"></svg>
-  <canvas id="screen" width="240" height="240" role="img" aria-label="The FM-1's screen. Its words are read out: see Screen reader, below."></canvas>
+  <canvas id="screen" width="240" height="240" role="img" aria-label="The FM-1's screen."></canvas>
   <div class="controls" id="controls" inert></div>
   <div class="start" id="start"><button id="go" type="button">Switch on</button></div>
   <div hidden id="descs"></div>
@@ -112,15 +112,15 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
   <button id="reset" type="button" title="Forget the saved beat and sound, and start again from the factory settings">Factory reset</button>
 </div>
 
-<section class="reader" aria-labelledby="reader-h">
+<section class="reader" aria-labelledby="reader-h" hidden>
   <h2 id="reader-h">Screen reader</h2>
   <p>AMEN-1 says what a control just did, as it does on the FM-1 with the
     <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a>.</p>
   <fieldset>
     <legend>Who reads it</legend>
-    <label><input type="radio" name="rmode" value="sr" checked> Your own screen reader</label>
+    <label><input type="radio" name="rmode" value="sr"> Your own screen reader</label>
     <label><input type="radio" name="rmode" value="voice"> This page's voice</label>
-    <label><input type="radio" name="rmode" value="off"> Nobody</label>
+    <label><input type="radio" name="rmode" value="off" checked> Nobody</label>
   </fieldset>
   <div class="row">
     <button id="where" type="button" disabled>Read the whole screen</button>
@@ -158,8 +158,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
     <h2>Saving</h2>
     <p>SAVE keeps your beat and sound in this browser, as the FM-1 keeps them in its memory. Factory reset forgets them.
       It is the firmware, not a recording: what you hear is AMEN-1 running, at the FM-1's 44.1 kHz.
-      The idea of running FM-1 firmware in the browser comes from <a href="https://www.groove-os.com/">Groove OS</a>'s emulator.
-      The page's voice is <a href="https://github.com/espeak-ng/espeak-ng">eSpeak NG</a> (GPL-3.0), from the FM-1 Screen Reader.</p>
+      The idea of running FM-1 firmware in the browser comes from <a href="https://www.groove-os.com/">Groove OS</a>'s emulator.</p>
   </div>
 </section>
 </main>
@@ -583,7 +582,7 @@ function drawLights(b, k, d = 0) {
 // The page is the reader: HELLO every 2 s while someone reads, and the device's SAY frames in its own words.
 const SR = [0x7D, 0x53, 0x52], R_HELLO = 1, R_BYE = 2, R_WHERE = 3, R_SAY = 16;
 const rmode = () => document.querySelector('input[name="rmode"]:checked').value;
-if (prefs.rmode) { const r = document.querySelector(`input[name="rmode"][value="${prefs.rmode}"]`); if (r) r.checked = true; }
+/* AMEN-1: no reading aloud on this page (the section is hidden; "Nobody" always) */
 let words = null, wordsReady = null, helloTimer = 0, saidAny = false, lastScreen = "", lastFlags = 0, liveFlip = false, tts = null, ttsLoad = null;
 const sendReader = (...b) => send({ type: "sysex", bytes: [...SR, ...b] });
 async function loadWords(link) {
