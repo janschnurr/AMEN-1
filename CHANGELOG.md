@@ -14,11 +14,27 @@ Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 - **Velocity and nudge per step:** on SEQ, hold a white key and turn KNOB 1 for the step's velocity and
   KNOB 2 to nudge it up to 7/16 of a step early or late. Drums and synth notes alike, drawn as tall as
   they are loud and moved as far as they are nudged. A tap still turns a step on or off.
-- **Step edit for the synth:** stopped, on a synth track, REC opens step edit: KNOB 1 picks the step,
-  KNOB 2 the length, and a key or chord you play goes on that step; the mark moves on. Chords on step 13
-  without playing in time.
+- **Step edit for the synth:** on the synth track's SEQ, tap a white key to choose its step; stopped, REC
+  edits it: each key you press adds its note, again takes it off. KNOB 1 moves to another step, KNOB 2
+  sets the length (of the step's notes too, so a chord rings over several steps). A chord on step 13
+  without playing in time. Notes only go off in step edit; a tap on SEQ never clears.
+- **Six notes a step** (was four), for 9th and 11th chords.
 - **BAR on KNOB 3** in SEQ pages the bars of a longer beat. **OCT− / OCT+ are only the octave** (synth);
   on the drums they do nothing.
+- **Every track its own mix:** BASS, CHORDS and LEAD are now separate channels, like DRUM. **Tap FX** for
+  the track's own effects: FILTER, DRIVE, and how much goes into the DELAY and the SPACE. **Hold FX** for
+  the global effects (FILTER, COLOR, DELAY, SPACE, PUMP, PERFORM; SELECT picks). The SEND knobs are gone.
+- **MIXER:** SEQ again opens it: KNOB 1–4 are the four tracks' volumes, white keys 1–4 mute them, black
+  keys mute drum voices. SEQ no longer jumps to the drums: the track is chosen with SELECT on HOME.
+- **TEMPO lives on SEQ** (KNOB 4; tap tempo on HOME stays). The drums' HOME knobs are now LEVEL, PAN,
+  TUNE, DECAY.
+- **ENV, LFO and ARP stay on your track:** on DRUM they say they are for synths instead of jumping to one.
+  SEL (key and scale) works from every track. On ACID, ENV now has the 303's ENV MOD, DECAY, ACCENT and
+  SLIDE; LFO and ARP say they do not work there.
+- **Key and scale off by default:** SEL's MODE now has OFF (every key free, no scale lights), then HINT
+  and LOCK. Older projects on HINT start with OFF.
+- **PRESETS and ALGORITHM change at once,** with every click.
+- **PERFORM says PLAY FIRST** when the beat is stopped (its effects work on what plays).
 - **GLO tidied up:** seven rows (CLEAR BEAT, SPEAKER, OUTPUT, KEY VELOCITY, MIDI, SYSTEM, FACTORY
   RESET). MIDI and SYSTEM open their own lists. KEY LIGHTS and WARM MASTER are no longer settings:
   always on.

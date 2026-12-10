@@ -1,45 +1,45 @@
-# 1.7: STEP EDIT. On a synth track, REC while stopped: KNOB 1 picks the step, KNOB 2 the length; a key or a chord
-# goes on that step when the keys are let go, and the step moves on by the length. REC again: done. PLAY from
-# STEP EDIT records live, as REC then PLAY always did.
+# 1.7: STEP EDIT. On a synth track's SEQ a tapped white key chooses its step (nothing is cleared); REC while stopped
+# edits that step: each key adds its note (its chord), again takes it off; KNOB 1 moves to another step, KNOB 2
+# sets the length (of the step's notes too). REC again: done. PLAY from STEP EDIT records live.
 wait 300
 inst 10
 wait 400
+tap SEQ
+expect page 2
+# step 13 chosen (bar 1: white key 13)
+tapkey w12
 tap REC
 expect page 2
 expect rec 0
-# step 13, a chord of three held together, four steps long
-turn K1 12
-key w0 down
-key w2 down
-key w4 down
-wait 200
-shot stepedit_chord.png
-key w0 up
-key w2 up
-wait 50
-expect snote12.0 0
-key w4 up
-wait 100
+# three keys one after another: they add up
+tapkey w0
+tapkey w2
 expect snote12.0 41
 expect snote12.1 45
+tapkey w4
 expect snote12.2 48
 expect slen12.0 4
-# it moved on: the next one on step 17 (wraps to 1 in one bar)
-key w3 down
-key w3 up
-expect snote0.0 47
-expect slen0.0 4
-# it moved on to step 5; LENGTH 1 there
-turn K2 -3
+shot stepedit_chord.png
+# a key again takes its note off
+tapkey w2
+expect snote12.0 41
+expect snote12.1 48
+expect snote12.2 0
+# LENGTH: the step's notes too
+turn K2 4
+expect slen12.0 8
+expect slen12.1 8
+# KNOB 1: another step (5); one key
+turn K1 -8
 tapkey w5
 expect snote4.0 50
-expect slen4.0 1
+expect slen4.0 8
 shot stepedit.png
-# REC: done; the SEQ white keys are steps again
+# REC: done; a tap on SEQ only chooses, nothing is cleared
 tap REC
 expect page 2
 tapkey w4
-expect snote4.0 0
+expect snote4.0 50
 # PLAY from STEP EDIT: live recording
 tap REC
 tap PLAY

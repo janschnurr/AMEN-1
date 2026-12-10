@@ -1,6 +1,6 @@
 # 1.6: REC in SYNTH records the keys into the beat: each key's note on the step it was played on (quantised as the
 # drums are), its length in steps from how long it was held; the beat plays them back on the synth. The synth's SEQ
-# shows them, a white key there clears a step; KNOB 3 (BAR) pages the bars there
+# shows them, a white key there chooses a step; KNOB 3 (BAR) pages the bars there
 wait 300
 inst 5
 wait 900
@@ -29,14 +29,13 @@ tap PLAY
 wait 2000
 tap PLAY
 expect trkn 2
-# the synth's SEQ: the notes as a roll; a white key clears its step
+# the synth's SEQ: the notes as a roll; a white key only chooses its step (1.7: notes go off in STEP EDIT)
 tap SEQ
 wait 400
 expect page 2
 expect mode 1
 shot synthseq.png
-tapkey w10
-expect snote10.0 0
+tapkey w3
 expect snote3.0 41
 # SEQ again: the MIXER (the track stays)
 tap SEQ

@@ -61,8 +61,9 @@ GIFS = {
                         "wait 650", "key w4 up", "tap REC", "tap SEQ", rec(3900)],
     "bars": BEAT + ["tap SEQ", "tap PLAY", rec(900), knob("K2", 1, 6), rec(500), knob("K3", 1, 4), rec(400),
                     "tapkey b1", "tapkey w13", rec(150), "tapkey w14", rec(150), "tapkey w15", rec(2400)],
-    # MUTE: the voices as LED meters, one muted
-    "mute": BEAT + ["tap PLAY", "tap SEQ", "tap SEQ", rec(700), "tapkey b1", rec(1000), "tapkey b1", rec(500)],
+    # MIXER: the tracks' faders, the drums muted and back, the snare muted and back
+    "mute": BEAT + ["tap PLAY", "tap SEQ", "tap SEQ", rec(700), "tapkey w0", rec(800), "tapkey w0", rec(400),
+                    "tapkey b1", rec(800), "tapkey b1", rec(400)],
     # a synth played: KEYS, the scene answers every key
     "synth": ["wait 300", "inst 10", "wait 400",
               "key 5 down", "key 9 down", "key 12 down", rec(800), "key 5 up", "key 9 up", "key 12 up",
@@ -80,10 +81,10 @@ GIFS = {
     "scale": ["wait 300", "inst 5", "wait 400", "tap SEL", rec(400), knob("K1", 5, 20), rec(400),
               knob("K2", 2, 10), rec(600)],
     # FX: the delay slot under a beat, the time and feedback turned
-    "fx": BEAT + ["tap PLAY", "tap FX", "turn SELECT 3 1", rec(600), knob("K2", 30, 16), rec(400),
+    "fx": BEAT + ["tap PLAY", "press FX", "wait 500", "release FX", "turn SELECT 2 1", rec(600), knob("K2", 30, 16), rec(400),
                   knob("K1", -3, 10), rec(900)],
     # PERFORM: a white key held repeats the beat
-    "perform": BEAT + ["tap PLAY", "tap FX", "turn SELECT 6 1", rec(700), "key w1 down", rec(900), "key w1 up",
+    "perform": BEAT + ["tap PLAY", "press FX", "wait 500", "release FX", "turn SELECT 5 1", rec(700), "key w1 down", rec(900), "key w1 up",
                        rec(300), "key w6 down", rec(900), "key w6 up", rec(400)],
     # SAVE winds a tape
     "save": BEAT + ["wait 300", "tap SAVE", rec(1100)],

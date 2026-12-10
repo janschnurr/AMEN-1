@@ -1,4 +1,4 @@
-# 1.7: each step's velocity and nudge. On SEQ a white key tapped turns a step on / off (the synth's: clears it);
+# 1.7: each step's velocity and nudge. On SEQ a white key tapped turns a step on / off (the synth's: chooses it);
 # held, KNOB 1 is its velocity and KNOB 2 its nudge (sixteenths of a step, early or late); let go after turning:
 # it stays. They play back off the grid; saved with the beat.
 wait 300
@@ -67,10 +67,9 @@ tap PLAY
 wait 1950
 tap PLAY
 expect nudged 7 >3
-# a synth step tapped: cleared
+# a synth step tapped: only chosen, kept (notes go off in STEP EDIT)
 tapkey w3
-expect snote3.0 0
-expect sx3 0
+expect snote3.0 41
 # saved and back
 tap SAVE
 wait 1500
