@@ -6139,7 +6139,7 @@ static const char *footer(void)
     case P_EDIT: return ui.mode == M_DRUM ? "BLACK KEYS: VOICE   SEQ: STEPS" : "HOME: BACK   OCT- OCT+: OCTAVE";
     case P_SEQ:
         if (syn_seq())
-            return sedit ? "KEYS: NOTE ON/OFF   REC: DONE" : "TAP: CHOOSE   HOLD: VELOCITY, NUDGE";
+            return sedit ? "KEYS: NOTE ON/OFF   REC: DONE" : "KEYS PLAY   STOPPED, REC: STEP EDIT";
         return "TAP: STEP ON/OFF   HOLD: VELOCITY, NUDGE";
     case P_MUTE: return "WHITE 1-4: MUTE TRACK   BLACK: VOICE";
     case P_FX: return ui.fx == FX_TRACK ? "THIS TRACK ONLY   HOLD FX: GLOBAL" : "KNOB 1: EFFECT   FX: TRACK";

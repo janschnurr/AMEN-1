@@ -86,6 +86,17 @@ GIFS = {
     # PERFORM: a white key held repeats the beat
     "perform": BEAT + ["tap PLAY", "press FX", "wait 500", "release FX", "turn K1 8 1", rec(700), "key w1 down", rec(900), "key w1 up",
                        rec(300), "key w6 down", rec(900), "key w6 up", rec(400)],
+    # the site: a tour through the five drum machines, the beat playing on each
+    "kits": BEAT + ["tap PLAY", rec(1300)] + sum(([f"inst {k}", rec(1300)] for k in (1, 2, 3, 4)), []),
+    # the site: a tour through the synths, each played (bass, keys, pad, lead)
+    "synths": ["wait 300"] + sum(([f"inst {n}", "wait 420"] + [f"key {k} down" for k in ks] + [rec(760)]
+                                  + [f"key {k} up" for k in ks] + [rec(240)]
+                                  for n, ks in ((6, (0,)), (8, (5,)), (10, (5, 9, 12)), (12, (3, 7, 10, 14)),
+                                                (15, (0, 4, 7)), (17, (2, 5, 9)), (19, (12, 19)), (20, (14,)))), []),
+    # STEP EDIT: stopped on CHORDS, REC; a chord put on step 1, then on step 9
+    "stepedit": ["wait 300", "inst 10", "wait 400", "tap SEQ", "tap REC", rec(300), "tapkey w0", rec(200),
+                 "tapkey w2", rec(200), "tapkey w4", rec(400), knob("K2", 7, 8), rec(300), knob("K1", 8, 10), rec(200),
+                 "tapkey w3", rec(200), "tapkey w5", rec(200), "tapkey w7", rec(900)],
     # SAVE winds a tape
     "save": BEAT + ["wait 300", "tap SAVE", rec(1100)],
     # the screen at rest

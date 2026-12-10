@@ -1,14 +1,15 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
-     AMEN-1's landing page: the page is the FM-1's screen. Its header strip, pages and knob row are the
-     device's own (firmware/src/gfx.c: the AMEN palette, the four knob colours). tools/make_pages.py fills in
-     __VERSION__ and __REPO__. No libraries; the beat in the hero is Web Audio, only after a click. -->
+     AMEN-1's landing page: the FM-1's screen, little text, the firmware itself moving. The header strip and
+     the knob row are the device's own (firmware/src/gfx.c: the AMEN palette, the four knob colours); every
+     animation is recorded from the firmware by tools/make_gifs.py. tools/make_pages.py fills in __VERSION__
+     and __REPO__. No libraries. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AMEN-1 · a groovebox for the M-VAVE FM-1</title>
-<meta name="description" content="AMEN-1: free firmware that turns the M-VAVE FM-1 into a pocket groovebox: drums, bass, chords and lead.">
+<title>AMEN-1 · FM-1 firmware</title>
+<meta name="description" content="AMEN-1: free firmware for the M-VAVE FM-1. Drums, bass, chords, lead.">
 <meta name="theme-color" content="#1a0e20">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,376 +17,242 @@
 <style>
 /* the device's palette (firmware/src/gfx.c, AMEN) */
 :root {
-  --bg: #1a0e20; --bg2: #24142c; --line: #301e3a; --line2: #563e64; --gray: #9c80aa; --ink: #faecf6;
-  --lilac: #c4aaff; --hot: #ff5aae; --drum: #ff4fa8; --synth: #b99cff; --act: #58e8be; --warn: #ff5468;
+  --bg: #1a0e20; --line: #301e3a; --line2: #563e64; --gray: #9c80aa; --ink: #faecf6;
+  --lilac: #c4aaff; --hot: #ff5aae; --act: #58e8be;
   --k1: #ff96c8; --k2: #58e8be; --k3: #fae45a; --k4: #ff8c28;
   --f: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; background: var(--bg); }
-body { margin: 0; color: var(--ink); font: 500 18px/1.45 var(--f); overflow-x: hidden;
-       padding-bottom: 96px; -webkit-font-smoothing: antialiased; }
+body { margin: 0; color: var(--ink); font: 600 18px/1.4 var(--f); overflow-x: hidden;
+       padding-bottom: 92px; -webkit-font-smoothing: antialiased; }
 a { color: inherit; }
 ::selection { background: var(--hot); color: var(--bg); }
 :focus-visible { outline: 2px solid var(--act); outline-offset: 3px; border-radius: 6px; }
+img { image-rendering: pixelated; }
 
-/* the screen: a faint pixel grid and a glow, over everything */
+/* the screen: scanlines and a vignette over everything, a glow behind */
 body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
-  background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px),
-              radial-gradient(ellipse at 50% 30%, transparent 55%, rgba(8,3,12,.65) 100%); }
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px),
+              radial-gradient(ellipse at 50% 35%, transparent 55%, rgba(8,3,12,.6) 100%); }
 body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1;
-  background: radial-gradient(60vw 50vh at 85% 8%, rgba(255,90,174,.16), transparent 70%),
-              radial-gradient(50vw 45vh at 5% 60%, rgba(185,156,255,.12), transparent 70%); }
+  background: radial-gradient(60vw 50vh at 85% 10%, rgba(255,90,174,.17), transparent 70%),
+              radial-gradient(50vw 45vh at 5% 70%, rgba(185,156,255,.12), transparent 70%); }
 
-/* ---------------------------------------------------------------- the header strip */
+/* ---- the header strip */
 .strip { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 14px;
   padding: 10px clamp(14px, 4vw, 40px); background: rgba(26,14,32,.82); backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--line); font-weight: 600; letter-spacing: .02em; }
+  border-bottom: 1px solid var(--line); }
 .chip { background: var(--hot); color: var(--bg); font-weight: 800; padding: 1px 9px; border-radius: 6px;
-  font-size: 15px; text-decoration: none; }
-.strip .name { font-weight: 800; font-size: 20px; }
-.strip .flav { color: var(--gray); font-size: 15px; }
+  font-size: 15px; text-decoration: none; letter-spacing: .02em; }
 .strip .sp { flex: 1; }
-.strip nav { display: flex; gap: 18px; font-size: 15px; }
+.strip nav { display: flex; gap: 20px; font-size: 15px; }
 .strip nav a { text-decoration: none; color: var(--gray); }
 .strip nav a:hover { color: var(--ink); }
-.bpm { display: flex; align-items: center; gap: 6px; color: var(--gray); font-size: 17px; font-variant-numeric: tabular-nums; }
-.bpm .dots { display: flex; gap: 3px; }
-.bpm .dots i { width: 4px; height: 4px; border-radius: 1px; background: var(--line2); }
-.bpm .dots i.on { background: var(--act); }
-.bpm .tri { width: 0; height: 0; border-left: 9px solid var(--act); border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
-@media (max-width: 720px) { .strip nav, .strip .flav { display: none; } }
+.bpm { display: flex; align-items: center; gap: 6px; color: var(--gray); font-size: 17px; }
+.bpm i { width: 4px; height: 4px; border-radius: 1px; background: var(--line2); animation: dot 1.92s steps(1) infinite; }
+.bpm i:nth-child(2) { animation-delay: .48s; } .bpm i:nth-child(3) { animation-delay: .96s; } .bpm i:nth-child(4) { animation-delay: 1.44s; }
+@keyframes dot { 0%, 25% { background: var(--act); } 25.01%, 100% { background: var(--line2); } }
+.bpm b { width: 0; height: 0; border-left: 9px solid var(--act); border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+@media (max-width: 560px) { .strip nav { display: none; } }
 
-main { max-width: 1180px; margin: 0 auto; padding: 0 clamp(14px, 4vw, 40px); }
+main { max-width: 1200px; margin: 0 auto; padding: 0 clamp(14px, 4vw, 40px); }
 
-/* ---------------------------------------------------------------- hero */
-.hero { position: relative; min-height: calc(100svh - 150px); display: grid; align-content: center; gap: 26px; padding: 6vh 0 4vh; }
-/* the screen at rest, floating beside the name (wide screens) */
-.shot.float { position: absolute; right: 0; top: 30%; width: min(30vw, 380px); z-index: -1; animation: bob 7s ease-in-out infinite; }
-.float .bezel { --ry: -14deg; }
-@keyframes bob { 50% { translate: 0 -14px; } }
-@media (max-width: 1100px) { .shot.float { display: none; } }
-.kicker { color: var(--lilac); font-weight: 700; letter-spacing: .22em; font-size: 15px; }
-.big { font-weight: 800; font-size: clamp(88px, 21vw, 280px); line-height: .8; margin: 0; letter-spacing: -.01em;
+/* ---- buttons: the FM-1's */
+.cta { display: flex; flex-wrap: wrap; gap: 12px; }
+.key { display: inline-grid; place-items: center; min-width: 112px; padding: 13px 22px; border-radius: 12px;
+  text-decoration: none; font-weight: 800; letter-spacing: .1em; font-size: 16px; color: var(--gray);
+  background: linear-gradient(#2c1a35, #22132a); border: 1px solid var(--line2);
+  box-shadow: 0 3px 0 #0e0612, inset 0 1px 0 rgba(255,255,255,.06); transition: transform .08s, color .15s, box-shadow .08s; }
+.key:hover { color: var(--ink); }
+.key:active { transform: translateY(3px); box-shadow: none; }
+.key.lit { color: var(--bg); background: var(--hot); border-color: var(--hot); box-shadow: 0 3px 0 #8a1f5a, 0 0 30px rgba(255,90,174,.45); }
+
+/* ---- a screen: the FM-1's display, big, in a bezel */
+.screen { position: relative; padding: clamp(8px, 1.6vw, 16px); border-radius: clamp(18px, 3vw, 30px);
+  background: linear-gradient(145deg, #2a1832, #120914); border: 1px solid var(--line2);
+  box-shadow: 0 30px 90px -24px color-mix(in srgb, var(--c, var(--hot)) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.07); }
+.screen img { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: clamp(10px, 1.8vw, 18px); background: var(--bg); }
+
+/* ---- hero */
+.hero { min-height: calc(100svh - 140px); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr);
+  gap: clamp(24px, 4vw, 60px); align-items: center; padding: 5vh 0; }
+.kicker { color: var(--lilac); font-weight: 700; letter-spacing: .24em; font-size: 14px; margin: 0 0 14px; }
+.big { font-weight: 800; font-size: clamp(84px, 15vw, 230px); line-height: .8; margin: 0 0 22px; letter-spacing: -.01em;
   background: linear-gradient(100deg, var(--ink) 0 40%, var(--k1) 55%, var(--lilac) 75%, var(--ink) 95%);
   background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
   animation: sheen 9s ease-in-out infinite; }
 @keyframes sheen { 50% { background-position: 100% 0; } }
-.bars4 { display: flex; gap: 10px; }
-.bars4 i { height: 12px; width: clamp(40px, 7vw, 74px); border-radius: 3px; transform-origin: left; }
-.lede { font-size: clamp(21px, 2.6vw, 30px); line-height: 1.25; max-width: 30ch; margin: 0; font-weight: 600; }
-.lede b { color: var(--k1); font-weight: 800; }
-.cta { display: flex; flex-wrap: wrap; gap: 12px; }
-/* the FM-1's buttons */
-.key { display: inline-grid; place-items: center; min-width: 116px; padding: 13px 22px; border-radius: 12px;
-  text-decoration: none; font-weight: 800; letter-spacing: .08em; font-size: 16px; color: var(--gray);
-  background: linear-gradient(#2c1a35, #22132a); border: 1px solid var(--line2);
-  box-shadow: 0 3px 0 #0e0612, inset 0 1px 0 rgba(255,255,255,.06); transition: transform .08s, color .15s, box-shadow .08s; cursor: pointer; }
-.key:hover { color: var(--ink); }
-.key:active { transform: translateY(3px); box-shadow: 0 0 0 #0e0612; }
-.key.lit { color: var(--bg); background: var(--hot); border-color: var(--hot); box-shadow: 0 3px 0 #8a1f5a, 0 0 28px rgba(255,90,174,.45); }
-.key small { display: block; font-size: 11px; letter-spacing: .1em; font-weight: 600; opacity: .7; }
-.note { color: var(--gray); font-size: 15px; margin: 0; }
+.four { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 30px; font-size: clamp(24px, 3vw, 38px); font-weight: 800; }
+.four span::before { content: ""; display: inline-block; width: .5em; height: .5em; border-radius: 3px; margin-right: .3em; background: var(--c); vertical-align: .08em; }
+.hero .screen { transform: perspective(1200px) rotateY(-12deg) rotateX(4deg); animation: bob 7s ease-in-out infinite; }
+@keyframes bob { 50% { translate: 0 -12px; } }
 
-/* the hero's sequencer: playable */
-.seq { border: 1px solid var(--line); border-radius: 18px; padding: 18px; background: rgba(36,20,44,.88); backdrop-filter: blur(6px); }
-.seqhead { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-weight: 700; font-size: 15px; }
-.seqhead .rule { flex: 1; height: 1px; background: var(--line2); }
-.seqhead .tag { color: var(--hot); letter-spacing: .06em; }
-.lanes { display: grid; gap: 7px; }
-.lane { display: grid; grid-template-columns: 34px repeat(16, 1fr); gap: 5px; align-items: center; }
-.lane span { font-size: 12px; font-weight: 700; color: var(--gray); letter-spacing: .05em; }
-.cell { aspect-ratio: 1 / 1; max-height: 34px; border-radius: 5px; background: var(--line); border: 0; padding: 0; cursor: pointer; transition: background .1s; }
-.cell:nth-child(4n + 2) { background: #3a2545; }
-.cell.on { background: var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent); }
-.cell.ph { outline: 2px solid var(--act); outline-offset: 1px; }
-.cell.on.ph { filter: brightness(1.35); }
-.seqfoot { display: flex; align-items: center; gap: 14px; margin-top: 14px; flex-wrap: wrap; }
-.seqfoot .note { flex: 1; }
+/* ---- a showcase: one big animation, a huge word, one line */
+.show { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(24px, 5vw, 80px); align-items: center; padding: 14vh 0 4vh; }
+.show.flip .screen { order: 2; }
+.show .screen { max-width: 520px; width: 100%; justify-self: center; }
+.word { font-size: clamp(64px, 11vw, 168px); line-height: .82; font-weight: 800; margin: 0 0 18px; color: var(--c); }
+.list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.list li { border: 1px solid var(--line2); border-radius: 999px; padding: 5px 14px; font-size: 17px; font-weight: 700; }
 
-/* ---------------------------------------------------------------- the pages */
-.page { padding: 12vh 0 4vh; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: clamp(28px, 5vw, 70px); align-items: center; }
-.page:nth-of-type(even) .shot { order: 2; }
-.ptab { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-.ptab .chip { background: var(--c); font-size: 16px; }
-.ptab .rule { flex: 1; height: 1px; background: var(--line2); }
-.ptab .tag { color: var(--c); font-weight: 700; letter-spacing: .08em; font-size: 15px; }
-.page h2 { font-size: clamp(44px, 6.5vw, 86px); line-height: .92; margin: 0 0 18px; font-weight: 800; }
-.page h2 em { font-style: normal; color: var(--c); }
-.page p { color: #e2cfe0; max-width: 38ch; margin: 0 0 14px; }
-.facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; padding: 0; list-style: none; }
-.facts li { border: 1px solid var(--line2); border-radius: 999px; padding: 4px 13px; font-size: 15px; font-weight: 600; color: var(--ink); }
-.facts li::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 2px; background: var(--c); margin-right: 8px; vertical-align: 2px; }
-/* the device's screen, big: crisp pixels, a bezel, a glow in the page's colour */
-.shot { position: relative; justify-self: center; width: min(100%, 480px); }
-.shot .bezel { padding: clamp(10px, 2vw, 18px); border-radius: 30px; background: linear-gradient(145deg, #2a1832, #120914);
-  border: 1px solid var(--line2); box-shadow: 0 30px 80px -20px color-mix(in srgb, var(--c) 45%, transparent), inset 0 1px 0 rgba(255,255,255,.07);
-  transform: perspective(1200px) rotateY(var(--ry, -8deg)) rotateX(4deg); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
-.page:nth-of-type(even) .shot .bezel { --ry: 8deg; }
-.shot:hover .bezel { transform: perspective(1200px) rotateY(0) rotateX(0); }
-.shot img { display: block; width: 100%; height: auto; border-radius: 16px; image-rendering: pixelated; background: var(--bg); }
-.shot .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* ---- the features: a wall of screens */
+.wall { padding: 14vh 0 4vh; }
+.wall h2 { font-size: clamp(56px, 9vw, 130px); line-height: .85; margin: 0 0 34px; font-weight: 800; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 30px 22px; }
+.tiles figure { margin: 0; }
+.tiles .screen { padding: 8px; border-radius: 20px; box-shadow: 0 18px 50px -24px color-mix(in srgb, var(--c) 60%, transparent); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.tiles .screen img { border-radius: 13px; }
+.tiles figure:hover .screen { transform: translateY(-6px) scale(1.02); }
+.tiles figcaption { margin-top: 12px; font-size: 20px; font-weight: 800; letter-spacing: .04em; display: flex; align-items: center; gap: 9px; }
+.tiles figcaption::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+
+/* ---- get it */
+.get { padding: 16vh 0 10vh; display: grid; justify-items: center; text-align: center; gap: 26px; }
+.get h2 { font-size: clamp(60px, 11vw, 160px); line-height: .82; margin: 0; font-weight: 800; }
+.get h2 span { color: var(--hot); }
+.get p { margin: 0; color: var(--gray); font-size: 17px; }
+footer { color: var(--gray); font-size: 13px; font-weight: 500; border-top: 1px solid var(--line); padding: 20px clamp(14px, 4vw, 40px) 8px; max-width: 1200px; margin: 0 auto; }
+footer p { margin: 0 0 5px; }
+
+/* ---- the knob row */
+.knobs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: grid; grid-template-columns: repeat(4, 1fr);
+  background: rgba(26,14,32,.9); backdrop-filter: blur(10px); border-top: 1px solid var(--line);
+  padding: 6px max(8px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)); }
+.knobs a { display: grid; justify-items: center; text-decoration: none; padding: 2px 0; border-left: 1px solid var(--line); color: var(--gray); border-radius: 10px; }
+.knobs a:first-child { border-left: 0; }
+.knobs .lbl { font-size: 12px; font-weight: 800; letter-spacing: .1em; }
+.knobs svg { width: 40px; height: 40px; }
+.knobs .trk { fill: none; stroke: var(--line2); stroke-width: 3.5; stroke-linecap: round; }
+.knobs .val { fill: none; stroke: var(--c); stroke-width: 3.5; stroke-linecap: round; }
+.knobs .dot { fill: var(--ink); }
+.knobs a.cur { background: color-mix(in srgb, var(--c) 12%, transparent); }
+.knobs a.cur .lbl { color: var(--ink); }
 
 /* scroll reveal */
 .rv { opacity: 0; transform: translateY(40px); transition: opacity .8s ease, transform .8s cubic-bezier(.2,.8,.2,1); }
 .rv.in { opacity: 1; transform: none; }
 
-/* ---------------------------------------------------------------- get it */
-.get { padding: 14vh 0 8vh; text-align: center; display: grid; justify-items: center; gap: 22px; }
-.get h2 { font-size: clamp(52px, 9vw, 130px); line-height: .85; margin: 0; font-weight: 800; }
-.get h2 span { color: var(--hot); }
-.get .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; width: min(100%, 860px); margin: 10px 0; text-align: left; }
-.get .steps div { border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; background: rgba(36,20,44,.55); }
-.get .steps b { display: block; font-size: 34px; line-height: 1; color: var(--c); margin-bottom: 6px; }
-.get .steps p { margin: 0; color: #e2cfe0; font-size: 16px; }
-@media (max-width: 720px) { .get .steps { grid-template-columns: 1fr; } }
-footer { color: var(--gray); font-size: 14px; border-top: 1px solid var(--line); padding: 22px 0 10px; max-width: 1180px; margin: 0 auto; }
-footer p { margin: 0 0 6px; }
-footer .wrap { padding: 0 clamp(14px, 4vw, 40px); }
-
-/* ---------------------------------------------------------------- the knob row, fixed at the bottom */
-.knobs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: grid; grid-template-columns: repeat(4, 1fr);
-  background: rgba(26,14,32,.9); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding: 6px max(8px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)); }
-.knobs a { display: grid; justify-items: center; gap: 1px; text-decoration: none; padding: 2px 0; border-left: 1px solid var(--line); color: var(--gray); }
-.knobs a:first-child { border-left: 0; }
-.knobs .lbl { font-size: 12px; font-weight: 700; letter-spacing: .08em; }
-.knobs svg { width: 40px; height: 40px; overflow: visible; }
-.knobs .trk { fill: none; stroke: var(--line2); stroke-width: 3.5; stroke-linecap: round; }
-.knobs .val { fill: none; stroke: var(--c); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dashoffset .15s linear; }
-.knobs .dot { fill: var(--ink); }
-.knobs .num { font-size: 15px; font-weight: 800; color: var(--c); font-variant-numeric: tabular-nums; line-height: 1; }
-.knobs a.cur { background: color-mix(in srgb, var(--c) 12%, transparent); border-radius: 10px; }
-.knobs a.cur .lbl { color: var(--ink); }
-
+@media (max-width: 560px) {
+  .tiles { grid-template-columns: 1fr 1fr; gap: 20px 12px; }
+  .tiles .screen { padding: 5px; border-radius: 14px; }
+  .tiles .screen img { border-radius: 9px; }
+  .tiles figcaption { font-size: 16px; margin-top: 8px; }
+  .four { font-size: 24px; gap: 6px 16px; }
+}
 @media (max-width: 860px) {
-  .page { grid-template-columns: 1fr; padding-top: 9vh; }
-  .page:nth-of-type(even) .shot { order: 0; }
-  .shot .bezel, .page:nth-of-type(even) .shot .bezel { --ry: 0deg; transform: none; }
-  .lane { grid-template-columns: 26px repeat(16, 1fr); gap: 3px; }
-  .cell { border-radius: 3px; }
-  body { font-size: 17px; }
+  .hero, .show { grid-template-columns: 1fr; }
+  .hero .screen { transform: none; max-width: 340px; }
+  .show.flip .screen { order: 0; }
+  .show { padding-top: 10vh; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .big, .float { animation: none; }
+  .big, .hero .screen, .bpm i { animation: none; }
   .rv { opacity: 1; transform: none; transition: none; }
-  .shot .bezel { transform: none; }
 }
 </style>
 </head>
 <body>
 <header class="strip">
   <a class="chip" href="#top">AMEN-1</a>
-  <span class="name">FM-1</span><span class="flav">GROOVEBOX FIRMWARE</span>
   <span class="sp"></span>
   <nav aria-label="Pages"><a href="manual/">Manual</a><a href="emu/">Try it</a><a href="__REPO__">Source</a></nav>
-  <span class="bpm" aria-hidden="true"><span class="dots" id="dots"><i></i><i></i><i></i><i></i></span><span id="bpmv">125</span><span class="tri"></span></span>
+  <span class="bpm" aria-hidden="true"><i></i><i></i><i></i><i></i>125<b></b></span>
 </header>
 
 <main id="top">
 <section class="hero">
-  <div class="shot float" style="--c:var(--hot)" aria-hidden="true"><div class="bezel"><img src="manual/img/amen-idle.gif" width="240" height="240" alt=""></div></div>
-  <div class="kicker">FREE FIRMWARE FOR THE M-VAVE FM-1 · V__VERSION__</div>
-  <h1 class="big">AMEN-1</h1>
-  <div class="bars4" aria-hidden="true"><i style="background:var(--k1)"></i><i style="background:var(--k2)"></i><i style="background:var(--k3)"></i><i style="background:var(--k4)"></i></div>
-  <p class="lede">Your FM-1, a pocket groovebox: <b>drums, bass, chords and lead</b>. One beat, a mixer, effects you play.</p>
-  <div class="cta">
-    <a class="key lit" href="install/">INSTALL<small>CHROME · EDGE · USB</small></a>
-    <a class="key" href="emu/">TRY IT<small>IN THE BROWSER</small></a>
-    <a class="key" href="manual/">MANUAL<small>EVERY BUTTON</small></a>
-  </div>
-
-  <div class="seq" aria-label="A drum beat to play with">
-    <div class="seqhead"><span class="chip" style="background:var(--drum)">DRUM</span><span>808</span><span class="rule"></span><span class="tag">BEAT</span></div>
-    <div class="lanes" id="lanes"></div>
-    <div class="seqfoot">
-      <button class="key lit" id="play" type="button" aria-pressed="false">▶ PLAY</button>
-      <p class="note">Tap the cells to change the beat. This is how a beat looks on the FM-1's SEQ page.</p>
+  <div>
+    <p class="kicker">M-VAVE FM-1 FIRMWARE · V__VERSION__</p>
+    <h1 class="big">AMEN-1</h1>
+    <p class="four"><span style="--c:var(--k1)">Drums</span><span style="--c:var(--k2)">Bass</span><span style="--c:var(--k3)">Chords</span><span style="--c:var(--k4)">Lead</span></p>
+    <div class="cta">
+      <a class="key lit" href="install/">INSTALL</a>
+      <a class="key" href="emu/">TRY IT</a>
+      <a class="key" href="manual/">MANUAL</a>
     </div>
   </div>
+  <div class="screen"><img src="manual/img/amen-boot.gif" width="240" height="240" alt="AMEN-1 starting up."></div>
 </section>
 
-<section class="page rv" id="drum" style="--c:var(--k1)">
+<section class="show rv" id="kits" style="--c:var(--k1)">
+  <div class="screen"><img src="manual/img/amen-kits.gif" width="240" height="240" loading="lazy" alt="One beat played on each drum machine in turn."></div>
   <div>
-    <div class="ptab"><span class="chip">DRUM</span><span class="rule"></span><span class="tag">808 · 909 · 707 · 606 · SP-12</span></div>
-    <h2>Five drum<br>machines. <em>One beat.</em></h2>
-    <p>Pick a voice with its black key, set steps with the white ones. Hold a step to change its velocity
-      and nudge it early or late. Record live and it keeps your timing.</p>
-    <ul class="facts"><li>1, 2 or 4 bars</li><li>Velocity + nudge per step</li><li>Swing</li><li>Tap tempo</li></ul>
+    <h2 class="word">5 kits.</h2>
+    <ul class="list"><li>808</li><li>909</li><li>707</li><li>606</li><li>SP-12</li></ul>
   </div>
-  <div class="shot"><div class="bezel"><img src="manual/img/amen-beat.gif" width="240" height="240" loading="lazy" alt="A beat on the 808: the step grid with its playhead."></div></div>
 </section>
 
-<section class="page rv" id="synth" style="--c:var(--k2)">
+<section class="show flip rv" id="synths" style="--c:var(--k2)">
+  <div class="screen"><img src="manual/img/amen-synths.gif" width="240" height="240" loading="lazy" alt="Synth instruments played one after another, each with its own animation."></div>
   <div>
-    <div class="ptab"><span class="chip">SYNTH</span><span class="rule"></span><span class="tag">BASS · CHORDS · LEAD</span></div>
-    <h2>Three synth<br>tracks <em>on top.</em></h2>
-    <p>A bass, chords and a lead, each its own synth, each its own line of notes. Play them in live, or stop
-      and put a six-note chord on step 13 without playing in time.</p>
-    <ul class="facts"><li>Scales + chords</li><li>Arpeggiator</li><li>Step edit</li><li>Six notes a step</li></ul>
+    <h2 class="word">19 synths.</h2>
+    <ul class="list"><li>Reese</li><li>Acid</li><li>Rhodes</li><li>Organ</li><li>Pads</li><li>Strings</li><li>Bell</li><li>Pluck</li><li>…</li></ul>
   </div>
-  <div class="shot"><div class="bezel"><img src="manual/img/amen-synthrec.gif" width="240" height="240" loading="lazy" alt="Recorded chords as a note roll, playing back."></div></div>
 </section>
 
-<section class="page rv" id="mixer" style="--c:var(--k3)">
-  <div>
-    <div class="ptab"><span class="chip">MIXER</span><span class="rule"></span><span class="tag">FOUR TRACKS</span></div>
-    <h2>Every track<br>its own <em>channel.</em></h2>
-    <p>A fader and a meter per track, a mute on a white key, every drum voice on a black one. Each track has
-      its own filter and drive, and its own sends into the delay and the space.</p>
-    <ul class="facts"><li>Level + mute</li><li>Filter + drive per track</li><li>Delay + space sends</li></ul>
+<section class="wall rv" id="features">
+  <h2>Everything<br>moves.</h2>
+  <div class="tiles">
+    <figure style="--c:var(--k1)"><div class="screen"><img src="manual/img/amen-beat.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Sequencer</figcaption></figure>
+    <figure style="--c:var(--k2)"><div class="screen"><img src="manual/img/amen-stepedit.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Step edit</figcaption></figure>
+    <figure style="--c:var(--k3)"><div class="screen"><img src="manual/img/amen-synthrec.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Record live</figcaption></figure>
+    <figure style="--c:var(--k4)"><div class="screen"><img src="manual/img/amen-mute.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Mixer</figcaption></figure>
+    <figure style="--c:var(--k1)"><div class="screen"><img src="manual/img/amen-fx.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Effects</figcaption></figure>
+    <figure style="--c:var(--k2)"><div class="screen"><img src="manual/img/amen-perform.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Perform</figcaption></figure>
+    <figure style="--c:var(--k3)"><div class="screen"><img src="manual/img/amen-arp.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Arpeggiator</figcaption></figure>
+    <figure style="--c:var(--k4)"><div class="screen"><img src="manual/img/amen-scale.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Scales</figcaption></figure>
+    <figure style="--c:var(--k1)"><div class="screen"><img src="manual/img/amen-edit.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Sound design</figcaption></figure>
+    <figure style="--c:var(--k2)"><div class="screen"><img src="manual/img/amen-env.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Envelopes</figcaption></figure>
+    <figure style="--c:var(--k3)"><div class="screen"><img src="manual/img/amen-bars.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>4 bars</figcaption></figure>
+    <figure style="--c:var(--k4)"><div class="screen"><img src="manual/img/amen-save.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Save</figcaption></figure>
   </div>
-  <div class="shot"><div class="bezel"><img src="manual/img/amen-mute.gif" width="240" height="240" loading="lazy" alt="The mixer: a fader per track, tracks muted and back."></div></div>
-</section>
-
-<section class="page rv" id="fx" style="--c:var(--k4)">
-  <div>
-    <div class="ptab"><span class="chip">FX</span><span class="rule"></span><span class="tag">GLOBAL · PERFORM</span></div>
-    <h2>Effects you<br><em>play.</em></h2>
-    <p>Filter, colour, delay, space and pump over the whole mix. Then hold a white key: repeat, filter sweep,
-      echo throw, tape stop. Let go and the beat is back.</p>
-    <ul class="facts"><li>Beat repeat</li><li>Echo throw</li><li>Tape stop</li><li>Sidechain pump</li></ul>
-  </div>
-  <div class="shot"><div class="bezel pair"><img src="manual/img/amen-fx.gif" width="240" height="240" loading="lazy" alt="The delay under a beat, its echoes pulsing in time."><img src="manual/img/amen-perform.gif" width="240" height="240" loading="lazy" alt="Performance effects on the white keys."></div></div>
 </section>
 
 <section class="get rv" id="get">
-  <div class="kicker">THREE MINUTES · NO TOOLS</div>
-  <h2>Put it on<br>your <span>FM-1.</span></h2>
-  <div class="steps">
-    <div style="--c:var(--k1)"><b>1</b><p>Open the installer in Chrome or Edge and plug the FM-1 in by USB.</p></div>
-    <div style="--c:var(--k2)"><b>2</b><p>Press INSTALL and watch the bar. Don't unplug it while it writes.</p></div>
-    <div style="--c:var(--k3)"><b>3</b><p>It restarts as AMEN-1. The stock firmware goes back the same way.</p></div>
-  </div>
+  <h2>Get <span>AMEN-1.</span></h2>
   <div class="cta" style="justify-content:center">
     <a class="key lit" href="install/">INSTALL V__VERSION__</a>
-    <a class="key" href="emu/">TRY IT FIRST</a>
+    <a class="key" href="emu/">TRY IT</a>
   </div>
+  <p>Chrome or Edge, one USB cable. The stock firmware goes back the same way.</p>
 </section>
 </main>
 
-<footer><div class="wrap">
-  <p>Open source (GPL-3.0) on <a href="__REPO__">GitHub</a>. A fork of X0X by Charles Vestal, built on Felucca by Leo Kuroshita
-    (Hügelton Instruments). Full credits in the <a href="manual/#s10">manual</a>.</p>
-  <p>Shared as it is, at your own risk; no support. M-VAVE and FM-1 are trademarks of their owners; TR-808 and TR-909 are Roland
-    trademarks. Not affiliated with M-VAVE or Roland.</p>
-</div></footer>
+<footer>
+  <p>Free and open source (GPL-3.0): <a href="__REPO__">GitHub</a>. Based on X0X by Charles Vestal and Felucca by Leo Kuroshita
+    (Hügelton Instruments). <a href="manual/#s10">Credits</a>.</p>
+  <p>No warranty, no support. M-VAVE and FM-1 are trademarks of their owners; TR-808 and TR-909 are Roland trademarks.
+    Not affiliated with M-VAVE or Roland.</p>
+</footer>
 
 <nav class="knobs" aria-label="Sections">
-  <a href="#drum" style="--c:var(--k1)"><span class="lbl">DRUM</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="20" cy="20"/></svg></a>
-  <a href="#synth" style="--c:var(--k2)"><span class="lbl">SYNTH</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="20" cy="20"/></svg></a>
-  <a href="#mixer" style="--c:var(--k3)"><span class="lbl">MIXER</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="20" cy="20"/></svg></a>
-  <a href="#fx" style="--c:var(--k4)"><span class="lbl">FX</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="20" cy="20"/></svg></a>
+  <a href="#kits" style="--c:var(--k1)"><span class="lbl">KITS</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="13.6" cy="26.4"/></svg></a>
+  <a href="#synths" style="--c:var(--k2)"><span class="lbl">SYNTHS</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="13.6" cy="26.4"/></svg></a>
+  <a href="#features" style="--c:var(--k3)"><span class="lbl">FEATURES</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="13.6" cy="26.4"/></svg></a>
+  <a href="#get" style="--c:var(--k4)"><span class="lbl">INSTALL</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="13.6" cy="26.4"/></svg></a>
 </nav>
 
 <script>
 (() => {
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  /* ---- the hero's beat: four lanes of 16 steps, in the knob colours */
-  const LANES = [
-    { n: "BD", c: "var(--k1)", s: [0, 6, 10] },
-    { n: "SD", c: "var(--k2)", s: [4, 12] },
-    { n: "CH", c: "var(--k3)", s: [2, 6, 10, 14] },
-    { n: "CP", c: "var(--k4)", s: [12, 15] },
-  ];
-  const lanesEl = document.getElementById("lanes"), cells = [];
-  LANES.forEach((l, r) => {
-    const row = document.createElement("div");
-    row.className = "lane";
-    row.innerHTML = `<span>${l.n}</span>`;
-    cells[r] = [];
-    for (let i = 0; i < 16; i++) {
-      const b = document.createElement("button");
-      b.className = "cell" + (l.s.includes(i) ? " on" : "");
-      b.type = "button";
-      b.style.setProperty("--c", l.c);
-      b.setAttribute("aria-label", `${l.n} step ${i + 1}`);
-      b.setAttribute("aria-pressed", l.s.includes(i));
-      b.addEventListener("click", () => { b.classList.toggle("on"); b.setAttribute("aria-pressed", b.classList.contains("on")); });
-      row.appendChild(b);
-      cells[r].push(b);
-    }
-    lanesEl.appendChild(row);
-  });
-
-  /* ---- its sound: small Web Audio voices, only after PLAY */
-  let ac = null, noise = null, playing = false, step = 0, next = 0, timer = 0;
-  const BPM = 125, SIXT = 60 / BPM / 4;
-  function voices() {
-    ac = new (window.AudioContext || window.webkitAudioContext)();
-    noise = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  }
-  function env(g, t, a, len) { g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.0008, t + len); }
-  function hit(r, t) {
-    const out = ac.destination;
-    if (r === 0) {                                   /* BD: a sine falling in pitch */
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
-      env(g, t, 0.9, 0.45); o.connect(g).connect(out); o.start(t); o.stop(t + 0.5);
-    } else {
-      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-      s.buffer = noise;
-      f.type = r === 2 ? "highpass" : "bandpass";
-      f.frequency.value = r === 2 ? 7500 : r === 1 ? 1800 : 1200;
-      env(g, t, r === 2 ? 0.25 : 0.55, r === 2 ? 0.05 : r === 1 ? 0.18 : 0.12);
-      s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + 0.3);
-      if (r === 1) {                                 /* SD: a tone under the noise */
-        const o = ac.createOscillator(), g2 = ac.createGain();
-        o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(160, t + 0.08);
-        env(g2, t, 0.35, 0.1); o.connect(g2).connect(out); o.start(t); o.stop(t + 0.15);
-      }
-    }
-  }
-  const dots = document.querySelectorAll("#dots i");
-  function show(s) {
-    cells.forEach((row) => row.forEach((c, i) => c.classList.toggle("ph", i === s)));
-    dots.forEach((d, i) => d.classList.toggle("on", i === (s >> 2)));
-  }
-  function tick() {
-    while (next < ac.currentTime + 0.1) {
-      const s = step, at = next;
-      cells.forEach((row, r) => { if (row[s].classList.contains("on")) hit(r, at); });
-      setTimeout(() => playing && show(s), Math.max(0, (at - ac.currentTime) * 1000));
-      next += SIXT * (s % 2 ? 0.92 : 1.08);           /* a touch of swing */
-      step = (step + 1) % 16;
-    }
-  }
-  const play = document.getElementById("play");
-  play.addEventListener("click", () => {
-    if (!ac) voices();
-    playing = !playing;
-    play.setAttribute("aria-pressed", playing);
-    play.textContent = playing ? "■ STOP" : "▶ PLAY";
-    if (playing) { ac.resume(); step = 0; next = ac.currentTime + 0.05; timer = setInterval(tick, 25); }
-    else { clearInterval(timer); show(-1); }
-  });
-  /* silent: the playhead still walks, slowly, so the screen is alive */
-  if (!still) {
-    let s = 0;
-    setInterval(() => { if (!playing) { show(s); s = (s + 1) % 16; } }, SIXT * 1000 * 2);
-  }
-
-  /* ---- the knob row: each knob is how far through its page you are */
+  /* the knob row: each knob is how far through its section you are */
   const knobs = [...document.querySelectorAll(".knobs a")];
-  const pages = knobs.map((k) => document.querySelector(k.getAttribute("href")));
-  const vals = knobs.map((k) => k.querySelector(".val"));
-  const dotsK = knobs.map((k) => k.querySelector(".dot"));
-  const LEN = 2 * Math.PI * 14 * 0.75;                 /* the arc: 270 degrees */
+  const secs = knobs.map((k) => document.querySelector(k.getAttribute("href")));
+  const vals = knobs.map((k) => k.querySelector(".val")), dots = knobs.map((k) => k.querySelector(".dot"));
+  const LEN = 2 * Math.PI * 14 * 0.75;               /* the arc: 270 degrees */
   vals.forEach((v) => { v.style.strokeDasharray = LEN; v.style.strokeDashoffset = LEN; });
   function onScroll() {
     const vh = innerHeight;
     let cur = -1;
-    pages.forEach((p, i) => {
-      const r = p.getBoundingClientRect();
+    secs.forEach((s, i) => {
+      const r = s.getBoundingClientRect();
       const t = Math.min(1, Math.max(0, (vh * 0.85 - r.top) / (r.height + vh * 0.35)));
+      const a = (135 + 270 * t) * Math.PI / 180;     /* the pointer, from 7:30 round to 4:30 */
       vals[i].style.strokeDashoffset = LEN * (1 - t);
-      const a = (135 + 270 * t) * Math.PI / 180;       /* the pointer, from 7:30 round to 4:30 */
-      dotsK[i].setAttribute("cx", (20 + Math.cos(a) * 9).toFixed(2));
-      dotsK[i].setAttribute("cy", (20 + Math.sin(a) * 9).toFixed(2));
+      dots[i].setAttribute("cx", (20 + Math.cos(a) * 9).toFixed(2));
+      dots[i].setAttribute("cy", (20 + Math.sin(a) * 9).toFixed(2));
       if (r.top < vh * 0.5 && r.bottom > vh * 0.5) cur = i;
     });
     knobs.forEach((k, i) => k.classList.toggle("cur", i === cur));
@@ -393,9 +260,10 @@ footer .wrap { padding: 0 clamp(14px, 4vw, 40px); }
   addEventListener("scroll", onScroll, { passive: true });
   addEventListener("resize", onScroll);
   onScroll();
-
-  /* ---- pages come up as they scroll in */
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.15 });
+  /* sections come up as they scroll in */
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }), { threshold: 0.12 });
   document.querySelectorAll(".rv").forEach((el) => io.observe(el));
 })();
 </script>
