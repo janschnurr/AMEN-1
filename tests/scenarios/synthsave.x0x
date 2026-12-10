@@ -13,7 +13,7 @@ turn K1 10
 expect knob1 60
 wait 9000
 reboot
-turn PRESET 6
+turn PRESET 5
 wait 350
 expect sinst 1
 expect sflav 1
@@ -33,6 +33,9 @@ turn ALGO 1
 expect knob1 27
 # the settings as the firmware before wrote them (30 bytes and its zero padding: no syn_sel yet; cut to
 # the 30 here, the padding would hold this save's byte)
+# (1.7: and no synth layers, as before them: the save in the pattern places 2..4 gone too)
+nolayers
+wait 21000
 settrunc 34
 reboot
 turn PRESET 5

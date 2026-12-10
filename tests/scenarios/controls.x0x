@@ -22,11 +22,11 @@ wait 350
 expect mode 1
 expect sinst 1
 expect inst 2
-# and back: the kit it lands on
-turn PRESET -3
+# and back: 1.7: into the kits again lands on the kit the beat has (nothing changed on the way)
+turn PRESET -2
 wait 350
 expect mode 0
-expect inst 3
+expect inst 2
 # SELECT on FX: the slot
 tap FX
 expect fx 0

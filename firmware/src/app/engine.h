@@ -93,6 +93,10 @@ void engine_brk_live(int key, int down);
 void engine_perf(int fx, int on);       /* AMEN-1: a PERFORM effect held (PF_*, dsp/amen_perf.h) or let go */
 float engine_perf_vis(int *fx);         /* AMEN-1: the effect sounding (-1 none) and its progress 0..1 */
 void engine_syn_midi(int poly);         /* AMEN-1: SYNTH MIDI CH's notes play the synth (1) or the 303 (0, ACID) */
+void engine_syn_layer(int layer, int acid_mask);   /* AMEN-1 1.7: the layer the keys play (0 BASS 1 CHORDS
+                                                    * 2 LEAD, its commands go there) and the layers on the 303 */
+void engine_syn_to(int layer);           /* the next commands to that layer only (the keys stay where they are) */
+float engine_syn_peak(int layer);        /* the layer's peak since the last call, 1 = full scale (the screen) */
 void engine_syn_on(int note, int vel);
 void engine_syn_off(int note);
 void engine_syn_all_off(void);
@@ -106,8 +110,8 @@ void engine_arp_clear(void);
 extern volatile uint32_t eng_arp_notes;
 /* AMEN-1 1.6: the SYNTH's notes in the beat, played on the drums' steps as if their keys were pressed (into the
  * arp when it is on, the 303 for ACID) */
-void engine_synpart(const synpart_t *p);
-void engine_syn_skip(int step, uint32_t mask);    /* those notes of that step not once: they were just recorded
+void engine_synpart(int layer, const synpart_t *p);   /* 1.7: one per layer (BASS, CHORDS, LEAD) */
+void engine_syn_skip(int layer, int step, uint32_t mask);    /* those notes of that step not once: they were just recorded
                                                    * there and are sounding already */
 extern volatile uint32_t eng_trk_notes;           /* notes the track played (the simulator's tests) */
 void engine_brk_loops(void);                                /* (re)read the A / B loops of the current pattern */

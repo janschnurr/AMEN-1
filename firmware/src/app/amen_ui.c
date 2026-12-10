@@ -176,25 +176,58 @@ static int view_ph(void)                               /* the playhead among the
     return p >= 0 && p < 16 ? p : -1;
 }
 static dpart_t *drums(void) { return &beat()->drum[kit()]; }
-/* the SYNTH's notes in the beat (pattern.h synpart_t), in pattern 1's place */
-static synpart_t *synp(void) { return (synpart_t *)(void *)&proj.pat[1]; }
+/* AMEN-1 1.7: three synth layers in the beat: BASS (the BASS synths), CHORDS (KEYS and PAD) and LEAD. Each has
+ * its notes (pattern.h synpart_t, in pattern places 1..3: places AMEN-1 never plays) and its sound (place 4,
+ * synlayers_t), and plays on its own synth part (dsp/synth.h). The synth chosen says the layer the keys play and
+ * record; the others go on as they were. */
+enum { LY_BASS, LY_CHORDS, LY_LEAD, NLAYER };
+_Static_assert(NLAYER == SYN_NPART, "a synth part per layer");
+static const char *const LAYER_N[NLAYER] = {"BASS", "CHORDS", "LEAD"};
+static const uint8_t LAYER_DEF[NLAYER] = {0, 5, 14};  /* each its first: SUB, RHODES, BELL */
+#define SYNL_MAGIC 0x53594E4Cu                         /* "SYNL" */
+typedef struct {
+    uint8_t inst, pre;                                 /* the synth (its place in PRESETS' row), its preset; bit 7: set */
+    int8_t syn[SP_NUM];                                /* its parameters as played (SP_*) */
+} synlayer_t;
+typedef struct {
+    uint32_t magic;
+    synlayer_t l[NLAYER];
+} synlayers_t;
+_Static_assert(sizeof(synlayers_t) <= sizeof(pattern_t), "the layers' sounds fit a pattern place");
+static synlayers_t *synl(void) { return (synlayers_t *)(void *)&proj.pat[4]; }
+static int layer_of(int inst)
+{
+    int g;
+    syn_at(inst, &g);
+    return g == 0 ? LY_BASS : g == NSINST - 1 ? LY_LEAD : LY_CHORDS;
+}
+static int layer(void) { return layer_of(ui.inst[M_SYNTH]); }
+static synpart_t *synp_of(int L) { return (synpart_t *)(void *)&proj.pat[1 + L]; }
+static synpart_t *synp(void) { return synp_of(layer()); }   /* the layer played's notes */
 static void synp_check(void)                           /* a place without the magic: empty first */
 {
-    if (synp()->magic != SYNP_MAGIC) {
-        memset(synp(), 0, sizeof(synpart_t));
-        synp()->magic = SYNP_MAGIC;
+    int L;
+    for (L = 0; L < NLAYER; L++) {
+        synpart_t *sp = synp_of(L);
+        if (sp->magic != SYNP_MAGIC) {
+            memset(sp, 0, sizeof(synpart_t));
+            sp->magic = SYNP_MAGIC;
+        }
+        engine_synpart(L, sp);
     }
-    engine_synpart(synp());
 }
 static int syn_seq(void);
-static int synp_any(int s)                             /* step s holds a note */
+static int synp_any_of(int L, int s)                   /* step s of layer L holds a note */
 {
     int j;
     for (j = 0; j < SYNP_N; j++)
-        if (synp()->note[s][j])
+        if (synp_of(L)->note[s][j])
             return 1;
     return 0;
 }
+static int synp_any(int s) { return synp_any_of(layer(), s); }
+static float syn_lv[NLAYER];                           /* each layer's level (16-bit scale), falling by the clock */
+static float syn_lv01(int L) { return fm_minf(syn_lv[L] / 20000.0f, 1.0f); }
 
 
 /* ======================================================= X0X's helpers === */
@@ -1421,6 +1454,10 @@ static void synth_flavor_apply(void);
 static void synth_preset_apply(void);
 static void arp_send(void);
 static void synth_store(void);
+static void synth_keys_off(void);
+static void layer_enter(int L);
+static int layer_inst(int L);
+static int inst_region(int p);
 static void inst_apply(void)
 {
     int p = inst_pend;
@@ -1433,11 +1470,18 @@ static void inst_apply(void)
         if (p != ui.inst[M_DRUM])
             drum_inst(p);
     } else {
+        int n = p - NDINST, L = layer_of(n);
         mode_set(M_SYNTH);
-        if (p - NDINST != ui.inst[M_SYNTH]) {
-            ui.inst[M_SYNTH] = (uint8_t)(p - NDINST);
-            ui.flav[M_SYNTH] = 0;
-            synth_preset_apply();
+        if (n != ui.inst[M_SYNTH]) {
+            if (L != layer()) {                        /* another layer: its sound as it was, the one left plays on */
+                synth_keys_off();
+                layer_enter(L);
+            }
+            if (n != ui.inst[M_SYNTH]) {               /* another synth in the layer: its sound fresh */
+                ui.inst[M_SYNTH] = (uint8_t)n;
+                ui.flav[M_SYNTH] = 0;
+                synth_preset_apply();
+            }
             arp_send();
             synth_store();
             mark_dirty();
@@ -1648,6 +1692,20 @@ static void synth_release(void)
 _Static_assert(sizeof proj.set.syn == SP_NUM, "settings_t.syn holds every SYNTH parameter");
 
 /* the SYNTH choice and its sound as played, into the settings (saved with them) */
+static int acid_mask(void);
+static int layer(void);
+/* PRESETS' row in regions: the kits (-1), then each layer's synths */
+static int inst_region(int p) { return p < NDINST ? -1 : layer_of(p - NDINST); }
+/* layer L's synth, preset and sound (the knobs' now) into its saved place */
+static void synth_store_layer(int L)
+{
+    synlayer_t *l = &synl()->l[L];
+    int i;
+    l->inst = (uint8_t)(0x80u | ui.inst[M_SYNTH]);
+    l->pre = (uint8_t)(0x80u | ui.flav[M_SYNTH]);
+    for (i = 0; i < SP_NUM; i++)
+        l->syn[i] = (int8_t)ui.syn[i];
+}
 static void synth_store(void)
 {
     int i, g, n = ui.inst[M_SYNTH];
@@ -1658,6 +1716,79 @@ static void synth_store(void)
     proj.set.pre[1] = (uint8_t)(0x80u | ui.flav[M_SYNTH]);
     for (i = 0; i < SP_NUM; i++)
         proj.set.syn[i] = (int8_t)ui.syn[i];
+    synth_store_layer(layer());                        /* 1.7: and the layer's (proj.set keeps the one played) */
+    engine_syn_layer(layer(), acid_mask());
+}
+
+/* the layers on X0X's 303 (ACID): bit L */
+static int acid_mask(void)
+{
+    int L, m = 0;
+    for (L = 0; L < NLAYER; L++)
+        if ((synl()->l[L].inst & 0x80u) && (synl()->l[L].inst & 0x7F) < NSYN && syn_at(synl()->l[L].inst & 0x7F, 0)->eng == SYN_ACID)
+            m |= 1 << L;
+    return m;
+}
+
+/* the layer's synth as saved (or its first, as it comes): its place, preset and sound */
+static int layer_inst(int L)
+{
+    int n = synl()->l[L].inst & 0x7F;
+    return (synl()->l[L].inst & 0x80u) && n < NSYN && layer_of(n) == L ? n : LAYER_DEF[L];
+}
+/* the keys move to layer L: its synth, preset and sound into the knobs; the engine has it already */
+static void layer_enter(int L)
+{
+    const synlayer_t *l = &synl()->l[L];
+    int i, n = layer_inst(L);
+    ui.inst[M_SYNTH] = (uint8_t)n;
+    ui.flav[M_SYNTH] = (uint8_t)((l->pre & 0x80u) && (l->pre & 0x7F) < flav_num(M_SYNTH) ? l->pre & 0x7F : 0);
+    if (n == (l->inst & 0x7F) && (l->inst & 0x80u))
+        for (i = 0; i < SP_NUM; i++)
+            ui.syn[i] = l->syn[i];
+    engine_syn_layer(L, acid_mask());
+}
+/* layer L's sound to its part: the synth's as it comes, then the saved parameters this engine has */
+static void layer_load(int L)
+{
+    const synlayer_t *l = &synl()->l[L];
+    int i, n = layer_inst(L), saved = (l->inst & 0x80u) && n == (l->inst & 0x7F);
+    ui.inst[M_SYNTH] = (uint8_t)n;
+    ui.flav[M_SYNTH] = (uint8_t)(saved && (l->pre & 0x80u) && (l->pre & 0x7F) < flav_num(M_SYNTH) ? l->pre & 0x7F : 0);
+    engine_syn_to(L);
+    if (!saved) {
+        synth_preset_apply();
+        return;
+    }
+    synth_flavor_apply();
+    if (syn_acid())
+        return;
+    for (i = 0; i < SP_NUM; i++) {
+        const sparam_t *sp = sparam(sflav()->eng, i);
+        int v = l->syn[i];
+        if (v < sp->lo || v > sp->hi)
+            continue;                                  /* not this engine's: the synth's value stays */
+        ui.syn[i] = (int16_t)v;
+        engine_syn_set(i, v);
+    }
+}
+
+/* the held keys let go of the layer they play (it goes on with its notes) */
+static void synth_key(int k, int down);
+static void synth_keys_off(void)
+{
+    int k;
+    for (k = 0; k < NKEYS; k++)
+        if (ui.key_note[k])
+            synth_key(k, 0);
+    if (arp_on())
+        engine_arp_clear();
+    if (ui.note) {
+        engine_bass_off(0);
+        note_out(PART_303A, 0, ui.note, 0);
+        ui.note = 0;
+    }
+    memset(ui.key_note, 0, sizeof ui.key_note);
 }
 
 static void synth_flavor_apply(void)
@@ -1704,10 +1835,12 @@ static void synth_preset_apply(void)
 
 static void arp_send(void) { engine_arp(arp_on() ? proj.set.harm[4] : 0, (proj.set.harm[5] ^ 3) | key_vel() << 3); }
 
-/* the saved SYNTH choice and sound (proj.set.syn_sel, syn[]), or BASS SUB as it comes */
+/* the saved synths: the three layers' sounds (synlayers_t), the one played last on the keys. A project from
+ * before 1.7 has one synth (proj.set.syn_sel / syn_inst, syn[]): it and its notes become its layer's, the other
+ * layers start with their first synth as it comes */
 static void synth_restore(void)
 {
-    int in = proj.set.syn_sel & 7u, fl = proj.set.syn_sel >> 3 & 7u, n = 0, pr = 0, i;
+    int in = proj.set.syn_sel & 7u, fl = proj.set.syn_sel >> 3 & 7u, n = 0, pr = 0, i, L, live;
     if (proj.set.syn_inst & 0x80u) {                   /* 1.4 on: the place in the row and the preset */
         n = proj.set.syn_inst & 0x7F;
         pr = proj.set.pre[1] & 0x80u ? proj.set.pre[1] & 0x7F : 0;
@@ -1716,20 +1849,29 @@ static void synth_restore(void)
             n += SINST[i].nflav;
         n += fl < SINST[in].nflav ? fl : 0;
     }
-    ui.inst[M_SYNTH] = (uint8_t)(n < NSYN ? n : 0);
-    ui.flav[M_SYNTH] = (uint8_t)(pr < flav_num(M_SYNTH) ? pr : 0);
-    synth_flavor_apply();
-    arp_send();
-    if (!(proj.set.syn_sel & 0x80u) || syn_acid())
-        return;
-    for (i = 0; i < SP_NUM; i++) {
-        const sparam_t *sp = sparam(sflav()->eng, i);
-        int v = proj.set.syn[i];
-        if (v < sp->lo || v > sp->hi)
-            continue;                                  /* not this engine's: the flavor's value stays */
-        ui.syn[i] = (int16_t)v;
-        engine_syn_set(i, v);
+    n = n < NSYN ? n : 0;
+    live = layer_of(n);
+    if (synl()->magic != SYNL_MAGIC) {                 /* before 1.7 */
+        synlayer_t *l = &synl()->l[live];
+        memset(synl(), 0, sizeof(synlayers_t));
+        synl()->magic = SYNL_MAGIC;
+        l->inst = (uint8_t)(0x80u | n);
+        l->pre = (uint8_t)(0x80u | (pr < flav_num(M_SYNTH) ? pr : 0));
+        for (i = 0; i < SP_NUM; i++)                   /* (an engine's own range sorts out what is not its) */
+            l->syn[i] = (proj.set.syn_sel & 0x80u) ? proj.set.syn[i] : (int8_t)-128;
+        if (live != LY_BASS) {                         /* the notes were the synth's: now its layer's */
+            memcpy(synp_of(live), synp_of(LY_BASS), sizeof(synpart_t));
+            memset(synp_of(LY_BASS), 0, sizeof(synpart_t));
+            synp_of(LY_BASS)->magic = SYNP_MAGIC;
+        }
     }
+    for (L = 0; L < NLAYER; L++) {                     /* each layer's part; the one played last, last */
+        int q = (live + 1 + L) % NLAYER;
+        layer_load(q);
+        synth_store_layer(q);
+    }
+    synth_store();
+    arp_send();
 }
 
 static int8_t page_dir = 1;            /* the page turn's direction: +1 forward (from the left), -1 back */
@@ -1775,8 +1917,10 @@ static void clear_beat(void)
                 d->hit[r][w] = 0;
         }
     }
-    memset(synp()->note, 0, sizeof synp()->note);      /* the synth's notes too */
-    memset(synp()->len, 0, sizeof synp()->len);
+    for (k = 0; k < NLAYER; k++) {                     /* the synth layers' notes too */
+        memset(synp_of(k)->note, 0, sizeof synp_of(k)->note);
+        memset(synp_of(k)->len, 0, sizeof synp_of(k)->len);
+    }
     mark_dirty();
     say("BEAT CLEARED", 0);
 }
@@ -1848,17 +1992,19 @@ static void set_bars(int n)
                         sm_flip(m, st);
             }
         }
-    for (br = old; br < n; br++) {                     /* the synth's notes: an empty bar repeats the ones there were */
-        int any = 0;
-        for (st = br * 16; st < br * 16 + 16 && !any; st++)
-            any = synp_any(st);
-        if (any)
-            continue;
-        for (st = br * 16; st < br * 16 + 16; st++) {
-            memcpy(synp()->note[st], synp()->note[st % (old * 16)], SYNP_N);
-            memcpy(synp()->len[st], synp()->len[st % (old * 16)], SYNP_N);
+    for (k = 0; k < NLAYER; k++)                       /* each synth layer: an empty bar repeats the ones there were */
+        for (br = old; br < n; br++) {
+            synpart_t *sp = synp_of(k);
+            int any = 0;
+            for (st = br * 16; st < br * 16 + 16 && !any; st++)
+                any = synp_any_of(k, st);
+            if (any)
+                continue;
+            for (st = br * 16; st < br * 16 + 16; st++) {
+                memcpy(sp->note[st], sp->note[st % (old * 16)], SYNP_N);
+                memcpy(sp->len[st], sp->len[st % (old * 16)], SYNP_N);
+            }
         }
-    }
     for (k = 0; k < NKIT; k++) {
         beat()->drum[k].len = (uint8_t)(n * 16);
         seq.t[TRK_DRUM + k].pos = (uint8_t)(seq.t[TRK_DRUM + k].pos % (n * 16));   /* the same place in a bar */
@@ -2116,7 +2262,7 @@ static void rec_notes(int key, const uint8_t *t, int c)
         m |= 1u << j;
     }
     if (ahead)                                         /* sounding now: the step to come would strike it again */
-        engine_syn_skip(s, m);
+        engine_syn_skip(layer(), s, m);
     rec_at[key] = (uint8_t)(s + 1);
     rec_m[key] = (uint8_t)m;
     mark_dirty();
@@ -2450,8 +2596,12 @@ static void input(void)
         }
     }
     if ((e = enc(EN_PRESET)) != 0) {                   /* PRESETS: the instrument, the kits then the synths; */
-        int n = (inst_pend >= 0 ? inst_pend : inst_pos()) + (e > 0 ? 1 : -1);   /* it changes when the knob rests */
-        inst_pend = (int8_t)(n < 0 ? 0 : n >= NINST ? NINST - 1 : n);
+        int c = inst_pend >= 0 ? inst_pend : inst_pos(), n = c + (e > 0 ? 1 : -1);   /* it changes when the knob rests */
+        n = n < 0 ? 0 : n >= NINST ? NINST - 1 : n;
+        if (inst_region(n) != inst_region(c))          /* into the kits or another layer: the one it has now, */
+            n = inst_region(n) < 0 ? ui.inst[M_DRUM]  /* nothing changed; from the kits: the synth played last */
+              : inst_region(c) < 0 ? NDINST + ui.inst[M_SYNTH] : NDINST + layer_inst(inst_region(n));
+        inst_pend = (int8_t)n;
         inst_pend_t = plat_ms();
     }
     if (inst_pend >= 0 && plat_ms() - inst_pend_t >= INST_REST_MS)
@@ -3021,12 +3171,24 @@ static void draw_syn_seq(void)
     const synpart_t *sp = synp();
     int c, j, st, ph = view_ph(), b0 = bar0(), n = bars() * 16, lo = 127, hi = 0;
     char t[8];
+    int L, olo = 127, ohi = 0;
     for (st = 0; st < n; st++)
         for (j = 0; j < SYNP_N; j++)
             if (sp->note[st][j]) {
                 lo = sp->note[st][j] < lo ? sp->note[st][j] : lo;
                 hi = sp->note[st][j] > hi ? sp->note[st][j] : hi;
             }
+    for (L = 0; L < NLAYER; L++)                       /* 1.7: the range takes in the other layers' notes too */
+        for (st = 0; st < n && L != layer(); st++)
+            for (j = 0; j < SYNP_N; j++)
+                if (synp_of(L)->note[st][j]) {
+                    olo = synp_of(L)->note[st][j] < olo ? synp_of(L)->note[st][j] : olo;
+                    ohi = synp_of(L)->note[st][j] > ohi ? synp_of(L)->note[st][j] : ohi;
+                }
+    if (hi >= lo && ohi >= olo) {
+        lo = olo < lo ? olo : lo;
+        hi = ohi > hi ? ohi : hi;
+    }
     if (ph >= 0)
         box(27 + ph * 13 + (ph >> 2) - 1, 6, 13, MAIN_H - 8, dim(C_ACT, 3));
     if (bars() > 1) {
@@ -3054,6 +3216,27 @@ static void draw_syn_seq(void)
         cv_text(2, vc(&FONT_T, top - 2, 10), &FONT_T, t, C_GRAY);
         put_note(t, lo);
         cv_text(2, vc(&FONT_T, bot - 9, 10), &FONT_T, t, C_GRAY);
+        {                                              /* 1.7: the other layers' notes faintly behind, as
+                                                        * thin lines */
+            for (L = 0; L < NLAYER; L++) {
+                const synpart_t *op = synp_of(L);
+                if (L == layer())
+                    continue;
+                for (st = 0; st < n; st++)
+                    for (j = 0; j < SYNP_N; j++) {
+                        int nt = op->note[st][j], l = op->len[st][j] < 1 ? 1 : op->len[st][j], c0 = st - b0, c1 = c0 + l;
+                        int32_t x0, x1, y;
+                        if (!nt || nt < lo || nt > hi || c1 <= 0 || c0 >= 16)
+                            continue;
+                        c0 = c0 < 0 ? 0 : c0;
+                        c1 = c1 > 16 ? 16 : c1;
+                        x0 = 27 + c0 * 13 + (c0 >> 2);
+                        x1 = 27 + (c1 - 1) * 13 + ((c1 - 1) >> 2) + 11;
+                        y = bot - (int32_t)((float)(nt - lo + 1) * row + 0.5f) + (int32_t)row / 2;
+                        rframe(x0, y - rh / 2, x1 - x0, rh, 2, C_DIM);
+                    }
+            }
+        }
         for (st = 0; st < n; st++)                     /* notes from earlier bars reach into this one too */
             for (j = 0; j < SYNP_N; j++) {
                 int nt = sp->note[st][j], l = sp->len[st][j] < 1 ? 1 : sp->len[st][j], c0 = st - b0, c1 = c0 + l;
@@ -3118,7 +3301,7 @@ static float syn_p01(int sp)
     int m = q->hi - q->lo;
     return m ? (float)(ui.syn[sp] - q->lo) / (float)m : 0.0f;
 }
-static float syn_level(void) { return fm_minf((float)eng_peak[syn_acid() ? PART_303A : PART_BRK] / 20000.0f, 1.0f); }
+static float syn_level(void) { return syn_lv01(layer()); }   /* the layer played's own, not the others' */
 /* the pitch classes the held keys sound (bit i = C + i) */
 static uint32_t syn_held_pcs(void)
 {
@@ -5162,12 +5345,16 @@ static void draw_header(void)
         int pm = inst_pend < NDINST ? M_DRUM : M_SYNTH, i, g = 0, at = inst_pend, n = NDINST;
         uint16_t pc = pm == M_SYNTH ? C_SYNTH : C_DRUM;
         const char *gn = MODE_N[M_DRUM];
-        if (pm == M_SYNTH) {
-            syn_at(inst_pend - NDINST, &g);
-            gn = SINST[g].name;
-            n = SINST[g].nflav;
-            for (at = inst_pend - NDINST, i = 0; i < g; i++)
-                at -= SINST[i].nflav;
+        if (pm == M_SYNTH) {                           /* 1.7: the layer, a dot for each of its synths */
+            int L = layer_of(inst_pend - NDINST);
+            gn = LAYER_N[L];
+            for (n = 0, i = 0; i < NSYN; i++)
+                if (layer_of(i) == L) {
+                    if (i == inst_pend - NDINST)
+                        at = n;
+                    n++;
+                }
+            (void)g;
         }
         w = tw(&FONT_T, gn) + 8;
         box(0, 2, w, 15, pc);
@@ -5176,7 +5363,7 @@ static void draw_header(void)
         for (i = 0; i < n; i++)
             dot(x + i * 7, 10, i == at ? 2 : 1, i == at ? pc : C_LINE);
     } else {
-        const char *gn = ui.mode == M_SYNTH ? syn_group() : MODE_N[M_DRUM];
+        const char *gn = ui.mode == M_SYNTH ? LAYER_N[layer()] : MODE_N[M_DRUM];
         int k = pre_user(ui.mode);
         w = tw(&FONT_T, gn) + 8;
         box(0, 2, w, 15, mode_col());
@@ -5184,6 +5371,18 @@ static void draw_header(void)
         x = cv_text(w + 5, vc(&FONT_B, 1, 17), &FONT_B, inst_name(ui.mode), C_INK) + 5;
         cv_text(x, vc(&FONT_XS, 1, 17), &FONT_XS, flav_name(ui.mode),
                 k >= 0 && !user_used(ui.mode, k) ? C_DIM : k >= 0 ? mode_col() : C_GRAY);   /* USER: its colour, dim when empty */
+    }
+    if (inst_pend < 0) {                               /* 1.7: the synth layers, B C L, each a little meter:
+                                                        * the one the keys play in the synth's colour, a layer
+                                                        * with notes grey, an empty one a stub */
+        int L;
+        for (L = 0; L < NLAYER; L++) {
+            int32_t h = 3 + (int32_t)(syn_lv01(L) * 9.0f + 0.5f), lx = 172 + L * 5;
+            int any = 0, st;
+            for (st = 0; st < bars() * 16 && !any; st++)
+                any = synp_any_of(L, st);
+            cv_rect(lx, 15 - h, 3, h, ui.mode == M_SYNTH && L == layer() ? C_SYNTH : any ? C_GRAY : C_LINE);
+        }
     }
     {   /* following an external clock, the measured tempo wanders a little from clock to clock: the
          * display averages it over about a second, and moves only when that is half a BPM away */
@@ -5685,7 +5884,7 @@ static void draw_idle(void)
     }
 }
 
-static float fall_pk, fall_hit;
+static float fall_pk = 1.0f, fall_hit;
 void ui_frame(void)
 {
     uint32_t i;
@@ -5707,6 +5906,10 @@ void ui_frame(void)
     }
     for (i = 0; i < NPARTS; i++)
         eng_peak[i] = (uint16_t)((float)eng_peak[i] * fall_pk);
+    for (i = 0; i < NLAYER; i++) {                     /* each synth layer's own level (ACID's: the 303's) */
+        float v = (acid_mask() >> i & 1) ? (float)eng_peak[PART_303A] : engine_syn_peak((int)i) * 32768.0f;
+        syn_lv[i] = fm_maxf(syn_lv[i] * fall_pk, v);
+    }
     for (i = 0; i < NKIT * NDRUM; i++) {               /* the drum voices' hits fall away */
         static uint8_t seen[NKIT * NDRUM];
         volatile uint8_t *h = &eng_hit[i / NDRUM][i % NDRUM];

@@ -5,8 +5,8 @@
 #include "synth.h"
 #include "fastmath.h"
 
-#define NVOICE 6
-#define NPART 1
+#define NVOICE 6                 /* voices in all: the parts share them (one budget, the CPU's) */
+#define NPART SYN_NPART
 
 /* the part's state lives in the .pool RAM region on the device (the .data/.bss RAM is full) */
 #ifdef X0X_HOST
@@ -36,6 +36,8 @@ typedef struct track {
     voice_t v[NVOICE];
 } track_t;
 static track_t trk[NPART] FE_POOL;
+static int P;                            /* the part the API call or the render is at */
+static volatile float pk[NPART];         /* each part's peak since the screen last took it */
 
 #include "../felucca/dsp.c"
 #include "../felucca/eng_analog.c"
@@ -47,13 +49,16 @@ static track_t trk[NPART] FE_POOL;
  * patch, its operator envelopes the voice's amplitude (they end it: ownenv). E0 the patch, E1 the
  * feedback (+-), E2 the brightness (the modulators' level, 64 = the patch's), E3 the carriers'
  * detune (cents apart), E4 the patch's own LFO (vibrato / tremolo depth, 0 off) */
-static fm6_note_t fm_note[NVOICE] FE_POOL;
-static uint8_t fm_p[FP_SIZE] FE_POOL;       /* the patch playing */
-static int16_t fm_patch_now = -1;
-static fm6_lfo_t fm_lfo FE_POOL;
+static fm6_note_t fm_notes[NPART][NVOICE] FE_POOL;
+static uint8_t fm_ps[NPART][FP_SIZE] FE_POOL;   /* each part's patch playing */
+static int16_t fm_patch_nows[NPART] = {-1, -1, -1};
+static fm6_lfo_t fm_lfos[NPART] FE_POOL;
+#define fm_p (fm_ps[P])
+#define fm_patch_now (fm_patch_nows[P])
+#define fm_lfo (fm_lfos[P])
 static void fm_patch(void)
 {
-    int k = clamp(trk[0].p[SP_E0], 0, FM_NPATCH - 1);
+    int k = clamp(trk[P].p[SP_E0], 0, FM_NPATCH - 1);
     if (k == fm_patch_now)
         return;
     {
@@ -64,7 +69,7 @@ static void fm_patch(void)
     fm6_lfo_reset(&fm_lfo, fm_p);
     fm_patch_now = (int16_t)k;
 }
-static fm6_note_t *fm_note_of(track_t *t, voice_t *v) { (void)t; return &fm_note[v - trk[0].v]; }
+static fm6_note_t *fm_note_of(track_t *t, voice_t *v) { return &fm_notes[t - trk][v - t->v]; }
 static void fm_note_on(track_t *t, voice_t *v)
 {
     fm6_note_t *n = fm_note_of(t, v);
@@ -89,7 +94,7 @@ static void fm_block(track_t *t)
     (void)t;
     fm_patch();
     fm_lfo_v = fm6_lfo_sample(&fm_lfo);
-    fm_lfo_d = mulq15(fm6_lfo_delay(&fm_lfo) >> 9, trk[0].p[SP_E4] * 258) << 9;
+    fm_lfo_d = mulq15(fm6_lfo_delay(&fm_lfo) >> 9, trk[P].p[SP_E4] * 258) << 9;
 }
 static void fm_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const vmod_t *m)
 {
@@ -141,9 +146,11 @@ static struct {
     int32_t acc[CTL];
     int32_t pos;                              /* samples of acc[] not yet handed out */
     float level;
-} sy FE_POOL;
+    uint8_t idle;                             /* its last block had no voice and none sounds: it is skipped */
+} sys[NPART] FE_POOL;
 
-#define T (&trk[0])
+#define T (&trk[P])
+#define sy (sys[P])
 
 /* 0..127 -> seconds, ~1 ms .. 10 s, exponential */
 static float ktime(int x) { return 0.001f * fm_exp2f((float)x * (13.3f / 127.0f)); }
@@ -153,21 +160,32 @@ void synth_init(void)
 {
     static const int16_t def[SP_NUM] = {0, 12, 64, 0, 90, 30, 10, 64, 2, 70, 100, 50, 0, 0, 30, 20, 40, 0, 0, 100};
     int i;
-    for (i = 0; i < SP_NUM; i++)
-        T->p[i] = def[i];
-    for (i = 0; i < NVOICE; i++)
-        T->v[i] = (voice_t){0};
-    sy.eng = SYN_ANALOG;
-    sy.nheld = 0;
-    sy.pos = 0;
-    sy.level = 100.0f / 100.0f;
+    for (P = 0; P < NPART; P++) {
+        for (i = 0; i < SP_NUM; i++)
+            T->p[i] = def[i];
+        for (i = 0; i < NVOICE; i++)
+            T->v[i] = (voice_t){0};
+        sy.eng = SYN_ANALOG;
+        sy.nheld = 0;
+        sy.pos = 0;
+        sy.level = 100.0f / 100.0f;
+        fm_patch_nows[P] = -1;
+    }
+    P = 0;
+}
+static int part_ok(int part)
+{
+    if (part < 0 || part >= NPART)
+        return 0;
+    P = part;
+    return 1;
 }
 
-void synth_engine(int e)
+void synth_engine(int part, int e)
 {
-    if (e < 0 || e >= SYN_NENG || e == sy.eng)
+    if (!part_ok(part) || e < 0 || e >= SYN_NENG || e == sy.eng)
         return;
-    synth_all_off();
+    synth_all_off(part);
     {
         int i;
         for (i = 0; i < NVOICE; i++)
@@ -175,17 +193,17 @@ void synth_engine(int e)
     }
     sy.eng = (uint8_t)e;
 }
-int synth_engine_now(void) { return sy.eng; }
+int synth_engine_now(int part) { return part_ok(part) ? sy.eng : 0; }
 
-void synth_set(int i, int v)
+void synth_set(int part, int i, int v)
 {
-    if (i < 0 || i >= SP_NUM)
+    if (!part_ok(part) || i < 0 || i >= SP_NUM)
         return;
     T->p[i] = (int16_t)v;
     if (i == SP_LEVEL)
         sy.level = (float)v / 100.0f;
 }
-int synth_get(int i) { return i >= 0 && i < SP_NUM ? T->p[i] : 0; }
+int synth_get(int part, int i) { return part_ok(part) && i >= 0 && i < SP_NUM ? T->p[i] : 0; }
 
 /* ---------------------------------------------------------------- voices --- */
 static void voice_start(voice_t *v, int note, int vel, int glide)
@@ -218,6 +236,22 @@ static void voice_start(voice_t *v, int note, int vel, int glide)
     }
 }
 
+static int n_active(void)
+{
+    int q, i, n = 0;
+    for (q = 0; q < NPART; q++)
+        for (i = 0; i < NVOICE; i++)
+            n += trk[q].v[i].active;
+    return n;
+}
+static int better_steal(const voice_t *v, const voice_t *best)   /* the oldest released, else the oldest */
+{
+    return !best || (v->stage == 3 && best->stage != 3) || ((v->stage == 3) == (best->stage == 3) && v->age < best->age);
+}
+/* a voice for the note in part P. The parts share NVOICE voices: while some are free, a free one; when
+ * all sound, the part steals its own oldest, or, if it has none sounding, the oldest of another part
+ * (that voice ended there, at once, then started here) */
+static void steal_other(void);
 static voice_t *voice_alloc(int note)
 {
     voice_t *best = 0;
@@ -225,20 +259,52 @@ static voice_t *voice_alloc(int note)
     for (i = 0; i < NVOICE; i++)                       /* the same note again: its own voice */
         if (T->v[i].active && T->v[i].note == note)
             return &T->v[i];
+    if (n_active() < NVOICE)
+        for (i = 0; i < NVOICE; i++)
+            if (!T->v[i].active)
+                return &T->v[i];
+    for (i = 0; i < NVOICE; i++)
+        if (T->v[i].active && better_steal(&T->v[i], best))
+            best = &T->v[i];
+    if (best)
+        return best;
+    steal_other();                                     /* none of ours sounds: another part gives one up */
     for (i = 0; i < NVOICE; i++)
         if (!T->v[i].active)
             return &T->v[i];
-    for (i = 0; i < NVOICE; i++) {                     /* steal: the oldest released, else the oldest */
-        voice_t *v = &T->v[i];
-        if (!best || (v->stage == 3 && best->stage != 3) || ((v->stage == 3) == (best->stage == 3) && v->age < best->age))
-            best = v;
-    }
-    return best;
+    return &T->v[0];
 }
 
-void synth_note_on(int note, int vel)
+/* another part gives up a voice: the part with the most sounding (a held chord before a lone bass or
+ * lead), its oldest released, else its oldest */
+static void steal_other(void)
 {
-    if (note < 0 || note > 127)
+    voice_t *best = 0;
+    int i, q, bq = -1, most = 0;
+    for (q = 0; q < NPART; q++)
+        if (q != P) {
+            int c = 0;
+            for (i = 0; i < NVOICE; i++)
+                c += trk[q].v[i].active;
+            if (c > most) {
+                most = c;
+                bq = q;
+            }
+        }
+    if (bq < 0)
+        return;
+    for (i = 0; i < NVOICE; i++)
+        if (trk[bq].v[i].active && better_steal(&trk[bq].v[i], best))
+            best = &trk[bq].v[i];
+    if (best) {
+        if (sys[bq].eng == SYN_FM)
+            fm_notes[bq][best - trk[bq].v].live = 0;
+        *best = (voice_t){0};
+    }
+}
+void synth_note_on(int part, int note, int vel)
+{
+    if (!part_ok(part) || note < 0 || note > 127)
         return;
     vel = vel < 1 ? 1 : vel > 127 ? 127 : vel;
     if (T->p[SP_MONO]) {
@@ -257,17 +323,22 @@ void synth_note_on(int note, int vel)
             if (legato) {                              /* glide to it, the envelope runs on */
                 v->note = (uint8_t)note;
                 v->pitch16 = note * 16;
-            } else
+            } else {
+                if (!v->active && n_active() >= NVOICE)  /* the budget is spent: another part gives one up */
+                    steal_other();
                 voice_start(v, note, vel, 0);
+            }
         }
         return;
     }
     voice_start(voice_alloc(note), note, vel, 0);
 }
 
-void synth_note_off(int note)
+void synth_note_off(int part, int note)
 {
     int i;
+    if (!part_ok(part))
+        return;
     if (T->p[SP_MONO]) {
         int j;
         voice_t *v = &T->v[0];
@@ -295,9 +366,11 @@ void synth_note_off(int note)
     }
 }
 
-void synth_all_off(void)
+void synth_all_off(int part)
 {
     int i;
+    if (!part_ok(part))
+        return;
     sy.nheld = 0;
     for (i = 0; i < NVOICE; i++)
         if (T->v[i].active) {
@@ -306,9 +379,13 @@ void synth_all_off(void)
         }
 }
 
-int synth_voices(void)
+int synth_voices(int part)
 {
     int i, n = 0;
+    if (part < 0)
+        return n_active();
+    if (!part_ok(part))
+        return 0;
     for (i = 0; i < NVOICE; i++)
         n += T->v[i].active;
     return n;
@@ -416,24 +493,63 @@ static int block(void)
 
 int synth_render(float *out, int n)
 {
-    int i = 0, any = 0;
-    float g = sy.level * (0.3f / 32768.0f);              /* one voice ~ -12 dBFS: a full chord has room */
-    while (i < n) {
-        int k;
-        if (!sy.pos) {
-            if (block())
-                any = 1;
-            sy.pos = CTL;
+    int any = 0;
+    for (P = 0; P < NPART; P++) {                        /* each part in turn, mixed (part 0 writes, the rest add) */
+        int i = 0, v, live = 0;
+        float g = sy.level * (0.3f / 32768.0f);          /* one voice ~ -12 dBFS: a full chord has room */
+        for (v = 0; v < NVOICE; v++)
+            live |= T->v[v].active;
+        if (!live && sy.idle) {                          /* silent: no work (part 0 still writes the zeros) */
+            if (!P)
+                for (v = 0; v < n; v++)
+                    out[v] = 0.0f;
+            continue;
         }
-        k = n - i < sy.pos ? n - i : sy.pos;
-        {
-            const int32_t *a = &sy.acc[CTL - sy.pos];
-            int j;
-            for (j = 0; j < k; j++)
-                out[i + j] = (float)a[j] * g;
+        if (sy.idle) {                                   /* a note again: a fresh block */
+            sy.idle = 0;
+            sy.pos = 0;
         }
-        sy.pos -= k;
-        i += k;
+        while (i < n) {
+            int k;
+            if (!sy.pos) {
+                if (block())
+                    any = 1;
+                else if (!live)
+                    sy.idle = 1;                         /* (this block's zeros are still handed out) */
+                sy.pos = CTL;
+            }
+            k = n - i < sy.pos ? n - i : sy.pos;
+            {
+                const int32_t *a = &sy.acc[CTL - sy.pos];
+                int j;
+                int32_t m = 0;
+                for (j = 0; j < k; j++) {
+                    int32_t x = a[j] < 0 ? -a[j] : a[j];
+                    m = x > m ? x : m;
+                }
+                if ((float)m * g > pk[P])
+                    pk[P] = (float)m * g;
+                if (P)
+                    for (j = 0; j < k; j++)
+                        out[i + j] += (float)a[j] * g;
+                else
+                    for (j = 0; j < k; j++)
+                        out[i + j] = (float)a[j] * g;
+            }
+            sy.pos -= k;
+            i += k;
+        }
     }
-    return any || synth_voices();
+    P = 0;
+    return any || n_active();
+}
+
+float synth_peak_take(int part)
+{
+    float v;
+    if (part < 0 || part >= NPART)
+        return 0.0f;
+    v = pk[part];
+    pk[part] = 0.0f;
+    return v;
 }

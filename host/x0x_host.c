@@ -1052,7 +1052,9 @@ static int expect(const char *what, const char *val)
     else if (!strcmp(what, "sflav"))
         got = ui.flav[M_SYNTH];
     else if (!strcmp(what, "synv"))                 /* the SYNTH part's sounding voices */
-        got = synth_voices();
+        got = synth_voices(-1);
+    else if (!strcmp(what, "layer"))                /* 1.7: the synth layer the keys play (0 BASS 1 CHORDS 2 LEAD) */
+        got = layer();
     else if (!strcmp(what, "flav"))                 /* AMEN-1: the drum flavor */
         got = ui.flav[M_DRUM];
     else if (!strcmp(what, "fx"))                   /* the FX slot */
@@ -1440,12 +1442,15 @@ int main(int argc, char **argv)
                                                          * (they pack badly: the stream spans several objects) */
             uint32_t r = (uint32_t)atoi(a) * 2654435761u + 1u, p, k, v, w;
             for (p = 0; p < NPAT; p++)
-                for (k = 0; k < NKIT && p != 1; k++)   /* (pattern 1 holds the synth's notes: amen_ui.c synp) */
+                for (k = 0; k < NKIT && (p < 1 || p > 4); k++)   /* (1..4 hold the synth layers: amen_ui.c synp_of, synl) */
                     for (v = 0; v < NDRUM; v++)
                         for (w = 0; w < NSW; w++) {
                             r ^= r << 13, r ^= r >> 17, r ^= r << 5;
                             proj.pat[p].drum[k].hit[v][w] = r;
                         }
+            mark_dirty();
+        } else if (!strcmp(cmd, "nolayers")) {          /* the project as before 1.7: no synth layers saved */
+            memset(&proj.pat[2], 0, 3 * sizeof(pattern_t));
             mark_dirty();
         } else if (!strcmp(cmd, "snapproj")) {
             memcpy(pat_snap, proj.pat, sizeof pat_snap);

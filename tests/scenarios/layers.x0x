@@ -1,0 +1,80 @@
+# 1.7: three synth layers in the beat. The synth chosen says the layer the keys play and record: BASS (the BASS
+# synths), CHORDS (KEYS, PAD), LEAD. Each keeps its notes and its sound; the others play on. PRESETS into another
+# layer lands on its synth as it was, nothing changed.
+wait 300
+turn PRESET 5
+wait 900
+expect mode 1
+expect layer 0
+expect sinst 0
+# a bass note recorded at step 4
+tap REC
+tap PLAY
+wait 290
+key w0 down
+wait 250
+key w0 up
+wait 1400
+tap PLAY
+tap REC
+expect snote3.0 41
+# on to CHORDS: RHODES, its notes empty; the bass's stay
+turn PRESET 5
+wait 350
+expect layer 1
+expect sinst 5
+expect snote3.0 0
+turn K1 10
+expect knob1 74
+tap REC
+tap PLAY
+wait 900
+tapkey w4
+wait 1200
+tap PLAY
+tap REC
+expect snote8.0 48
+expect snote3.0 0
+
+# both layers play back (the bass's note played once while recording): two more in a loop
+expect trkn 1
+tap PLAY
+wait 1900
+shot layers_chords.png
+tap PLAY
+expect trkn 3
+# back to BASS: SUB as it was, its note there
+turn PRESET -1
+wait 350
+expect mode 1
+expect layer 0
+expect sinst 0
+expect snote3.0 41
+# and CHORDS again: RHODES as turned
+turn PRESET 5
+wait 350
+expect layer 1
+expect sinst 5
+expect knob1 74
+# SEQ shows the chords' notes, the bass's faintly behind
+tap SEQ
+wait 400
+shot layers_seq.png
+tap SEQ
+wait 300
+# saved and back: the layer played, each layer's notes and sound
+tap SAVE
+wait 1500
+reboot
+wait 500
+# (from the kits: the synth played last)
+turn PRESET 5
+wait 350
+expect layer 1
+expect sinst 5
+expect knob1 74
+expect snote8.0 48
+turn PRESET -1
+wait 350
+expect layer 0
+expect snote3.0 41

@@ -35,10 +35,10 @@ int main(void)
     int e;
     synth_init();
     /* ANALOG: a chord, held then released */
-    synth_note_on(48, 100); synth_note_on(55, 100); synth_note_on(60, 100); synth_note_on(63, 100);
+    synth_note_on(0, 48, 100); synth_note_on(0, 55, 100); synth_note_on(0, 60, 100); synth_note_on(0, 63, 100);
     run(44100);
-    CHECK(synth_voices() == 4, "four voices, got %d", synth_voices());
-    synth_note_off(48); synth_note_off(55); synth_note_off(60); synth_note_off(63);
+    CHECK(synth_voices(0) == 4, "four voices, got %d", synth_voices(0));
+    synth_note_off(0, 48); synth_note_off(0, 55); synth_note_off(0, 60); synth_note_off(0, 63);
     {
         int i;
         for (i = 44100; i < 44100 * 3; i += 128) synth_render(buf + i, 128);
@@ -46,51 +46,79 @@ int main(void)
     printf("analog chord peak %.3f, tail peak %.5f\n", peak(0, 44100), peak(44100 * 2, 44100 * 3));
     CHECK(peak(0, 44100) > 0.05f && peak(0, 44100) < 2.0f, "chord level %.3f", peak(0, 44100));
     CHECK(peak(44100 * 2, 44100 * 3) < 0.001f, "release ends");
-    CHECK(synth_voices() == 0, "voices end, %d left", synth_voices());
+    CHECK(synth_voices(0) == 0, "voices end, %d left", synth_voices(0));
     wav("build/host/synth_analog_chord.wav", buf, 44100 * 3);
     /* MONO: a glide from C2 to C3 */
-    synth_set(SP_MONO, 1); synth_set(SP_GLIDE, 70); synth_set(SP_E0, 0); synth_set(SP_E1, 18);
-    synth_note_on(36, 100); run(22050);
-    synth_note_on(48, 100); run(22050);
-    CHECK(synth_voices() == 1, "mono: one voice, got %d", synth_voices());
-    synth_note_off(48); synth_note_off(36);
+    synth_set(0, SP_MONO, 1); synth_set(0, SP_GLIDE, 70); synth_set(0, SP_E0, 0); synth_set(0, SP_E1, 18);
+    synth_note_on(0, 36, 100); run(22050);
+    synth_note_on(0, 48, 100); run(22050);
+    CHECK(synth_voices(0) == 1, "mono: one voice, got %d", synth_voices(0));
+    synth_note_off(0, 48); synth_note_off(0, 36);
     wav("build/host/synth_mono_glide.wav", buf, 44100);
-    synth_set(SP_MONO, 0);
+    synth_set(0, SP_MONO, 0);
     /* every engine: a note, finite and bounded */
     for (e = 0; e < SYN_NENG; e++) {
-        synth_engine(e);
-        synth_note_on(60, 100); synth_note_on(64, 100); synth_note_on(67, 100);
+        synth_engine(0, e);
+        synth_note_on(0, 60, 100); synth_note_on(0, 64, 100); synth_note_on(0, 67, 100);
         run(44100);
         CHECK(peak(0, 44100) > 0.01f && peak(0, 44100) < 2.0f, "engine %d level %.3f", e, peak(0, 44100));
-        synth_all_off();
+        synth_all_off(0);
         run(44100 * 2);
     }
-    synth_engine(SYN_FM);                              /* RHODES: a chord, held, let go; it rings out by itself */
-    synth_set(SP_E0, 0); synth_set(SP_E1, 64); synth_set(SP_E2, 64); synth_set(SP_E4, 30);
-    synth_set(SP_ATK, 0); synth_set(SP_SUS, 127); synth_set(SP_REL, 110); synth_set(SP_LDEPTH, 0);
-    synth_note_on(51, 90); synth_note_on(55, 90); synth_note_on(58, 90); synth_note_on(62, 90);
+    synth_engine(0, SYN_FM);                              /* RHODES: a chord, held, let go; it rings out by itself */
+    synth_set(0, SP_E0, 0); synth_set(0, SP_E1, 64); synth_set(0, SP_E2, 64); synth_set(0, SP_E4, 30);
+    synth_set(0, SP_ATK, 0); synth_set(0, SP_SUS, 127); synth_set(0, SP_REL, 110); synth_set(0, SP_LDEPTH, 0);
+    synth_note_on(0, 51, 90); synth_note_on(0, 55, 90); synth_note_on(0, 58, 90); synth_note_on(0, 62, 90);
     run(44100);
-    synth_all_off();
+    synth_all_off(0);
     { int i; for (i = 44100; i < 44100 * 3; i += 128) synth_render(buf + i, 128); }
     printf("fm rhodes peak %.3f\n", peak(0, 44100));
     CHECK(peak(0, 44100) > 0.05f && peak(0, 44100) < 2.0f, "rhodes level %.3f", peak(0, 44100));
-    CHECK(synth_voices() == 0, "fm voices end by themselves, %d left", synth_voices());
+    CHECK(synth_voices(0) == 0, "fm voices end by themselves, %d left", synth_voices(0));
     wav("build/host/synth_fm_rhodes.wav", buf, 44100 * 3);
-    synth_engine(SYN_WHEEL);
-    synth_note_on(48, 100); synth_note_on(55, 100); synth_note_on(60, 100); synth_note_on(64, 100);
+    synth_engine(0, SYN_WHEEL);
+    synth_note_on(0, 48, 100); synth_note_on(0, 55, 100); synth_note_on(0, 60, 100); synth_note_on(0, 64, 100);
     run(44100 * 2);
     wav("build/host/synth_wheel.wav", buf, 44100 * 2);
-    synth_all_off();
+    synth_all_off(0);
     /* the cost: six voices of ANALOG, host CPU (a hint only; the device's is PERF TEST's) */
-    synth_engine(SYN_ANALOG);
-    { int i; clock_t c0; for (i = 0; i < 6; i++) synth_note_on(48 + i * 3, 100);
+    synth_engine(0, SYN_ANALOG);
+    { int i; clock_t c0; for (i = 0; i < 6; i++) synth_note_on(0, 48 + i * 3, 100);
       c0 = clock(); for (i = 0; i < 20; i++) run(44100);
       printf("six ANALOG voices: %.1f ns a sample (host)\n", (double)(clock() - c0) / CLOCKS_PER_SEC * 1e9 / (20.0 * 44100)); }
-    synth_all_off(); run(44100 * 3);
-    synth_engine(SYN_FM);
-    { int i; clock_t c0; for (i = 0; i < 6; i++) synth_note_on(48 + i * 3, 100);
+    synth_all_off(0); run(44100 * 3);
+    synth_engine(0, SYN_FM);
+    { int i; clock_t c0; for (i = 0; i < 6; i++) synth_note_on(0, 48 + i * 3, 100);
       c0 = clock(); for (i = 0; i < 10; i++) run(44100);
       printf("six FM voices: %.1f ns a sample (host)\n", (double)(clock() - c0) / CLOCKS_PER_SEC * 1e9 / (10.0 * 44100)); }
+    synth_all_off(0); run(44100 * 3);
+    {   /* 1.7: three parts share the six voices: a bass and a lead keep theirs while a big chord plays */
+        int i;
+        synth_engine(0, SYN_ANALOG); synth_engine(1, SYN_FM); synth_engine(2, SYN_ANALOG);
+        synth_set(0, SP_MONO, 1); synth_set(2, SP_MONO, 1); synth_set(1, SP_MONO, 0);
+        synth_set(0, SP_SUS, 100); synth_set(0, SP_REL, 50);   /* (the RHODES test above left a long release) */
+        synth_note_on(0, 36, 100);
+        synth_note_on(2, 72, 100);
+        for (i = 0; i < 6; i++) synth_note_on(1, 48 + i * 3, 100);
+        run(4410);
+        CHECK(synth_voices(-1) <= 6, "the parts share six voices, %d sound", synth_voices(-1));
+        CHECK(synth_voices(0) == 1 && synth_voices(2) == 1, "bass %d and lead %d keep a voice each", synth_voices(0), synth_voices(2));
+        CHECK(synth_voices(1) == 4, "the chord has the four left, got %d", synth_voices(1));
+        synth_note_on(0, 38, 100);                     /* the bass again (legato) and a new lead note: still one each */
+        synth_note_off(2, 72); run(44100); synth_note_on(2, 74, 100); run(4410);
+        CHECK(synth_voices(0) == 1 && synth_voices(2) == 1 && synth_voices(-1) <= 6, "mono parts again: %d %d of %d",
+              synth_voices(0), synth_voices(2), synth_voices(-1));
+        { float pb = synth_peak_take(0), pc = synth_peak_take(1);
+          CHECK(pb > 0.0f && pc > 0.0f && synth_peak_take(1) == 0.0f, "each part its peak: %f %f", (double)pb, (double)pc); }
+        synth_all_off(0); synth_all_off(1); synth_all_off(2);
+        for (i = 0; i < 44100 * 3; i += 128) synth_render(buf, 128);
+        CHECK(synth_voices(-1) == 0, "all parts end, %d left (%d %d %d)", synth_voices(-1), synth_voices(0), synth_voices(1), synth_voices(2));
+        synth_engine(1, SYN_ANALOG);                   /* the worst case: six voices across the parts */
+        synth_note_on(0, 36, 100); synth_note_on(2, 72, 100);
+        for (i = 0; i < 4; i++) synth_note_on(1, 48 + i * 3, 100);
+        { clock_t c0 = clock(); for (i = 0; i < 20; i++) run(44100);
+          printf("six ANALOG voices over three parts: %.1f ns a sample (host)\n", (double)(clock() - c0) / CLOCKS_PER_SEC * 1e9 / (20.0 * 44100)); }
+    }
     printf(fails ? "synth: FAILED\n" : "synth: ok\n");
     return fails != 0;
 }

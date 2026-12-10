@@ -440,7 +440,21 @@ void engine_bass_on(int part, int note, int accent, int slide)
 void engine_bass_off(int part) { cq_put(C_BOFF, (uint32_t)part, 0, 0); }
 void engine_brk_live(int key, int down) { cq_put(C_BRK, (uint32_t)key, (uint32_t)(down != 0), 0); }
 /* AMEN-1 SYNTH part (dsp/synth.c): played and set through the queue, like the rest */
-static volatile uint8_t syn_poly;        /* AMEN-1: the main loop's, read by midi_in */
+static volatile uint8_t syn_poly;        /* AMEN-1: the main loop's, read by midi_in: the live layer is no 303 */
+/* AMEN-1 1.7: three synth layers (BASS, CHORDS, LEAD: synth.c's parts). The keys play the live layer; each
+ * command carries its layer (a's high nibble), so a switch never sends a queued one to the wrong part.
+ * syn_live / syn_acid: the main loop's, read by the audio (the live layer; the layers on the 303) */
+static uint8_t syn_ui;                   /* the main loop's live layer, put into its commands */
+static volatile uint8_t syn_live, syn_acid;
+void engine_syn_layer(int layer, int acid_mask)
+{
+    syn_ui = (uint8_t)(layer < 0 ? 0 : layer >= SYN_NPART ? SYN_NPART - 1 : layer);
+    syn_acid = (uint8_t)acid_mask;
+    syn_live = syn_ui;
+}
+void engine_syn_to(int layer) { syn_ui = (uint8_t)(layer < 0 ? 0 : layer >= SYN_NPART ? SYN_NPART - 1 : layer); }
+float engine_syn_peak(int layer) { return synth_peak_take(layer); }
+#define SYQ(what) ((uint32_t)(what) | (uint32_t)syn_ui << 4)
 void engine_perf(int fx, int on) { cq_put(C_PERF, (uint32_t)fx, (uint32_t)(on != 0), 0); }
 float engine_perf_vis(int *which)
 {
@@ -448,15 +462,15 @@ float engine_perf_vis(int *which)
     return perf.buf_fx >= 0 ? perf.vis : perf.fmode ? perf.fpos : fx.throw_g;
 }
 void engine_syn_midi(int poly) { syn_poly = (uint8_t)(poly != 0); }
-void engine_syn_on(int note, int vel) { cq_put(C_SYN, SY_ON, (uint32_t)note & 127u, (uint32_t)vel & 127u); }
-void engine_syn_off(int note) { cq_put(C_SYN, SY_OFF, (uint32_t)note & 127u, 0); }
-void engine_syn_all_off(void) { cq_put(C_SYN, SY_ALLOFF, 0, 0); }
-void engine_syn_engine(int e) { cq_put(C_SYN, SY_ENG, (uint32_t)e, 0); }
-void engine_syn_set(int i, int v) { cq_put(C_SYN, SY_SET, (uint32_t)i, (uint32_t)(v + 2048) & 0xFFFu); }   /* signed */
-void engine_arp(int mode, int rate) { cq_put(C_SYN, SY_ARP, (uint32_t)mode, (uint32_t)rate); }
-void engine_arp_add(int note) { cq_put(C_SYN, SY_ARPADD, (uint32_t)note & 127u, 0); }
-void engine_arp_del(int note) { cq_put(C_SYN, SY_ARPDEL, (uint32_t)note & 127u, 0); }
-void engine_arp_clear(void) { cq_put(C_SYN, SY_ARPCLR, 0, 0); }
+void engine_syn_on(int note, int vel) { cq_put(C_SYN, SYQ(SY_ON), (uint32_t)note & 127u, (uint32_t)vel & 127u); }
+void engine_syn_off(int note) { cq_put(C_SYN, SYQ(SY_OFF), (uint32_t)note & 127u, 0); }
+void engine_syn_all_off(void) { cq_put(C_SYN, SYQ(SY_ALLOFF), 0, 0); }
+void engine_syn_engine(int e) { cq_put(C_SYN, SYQ(SY_ENG), (uint32_t)e, 0); }
+void engine_syn_set(int i, int v) { cq_put(C_SYN, SYQ(SY_SET), (uint32_t)i, (uint32_t)(v + 2048) & 0xFFFu); }   /* signed */
+void engine_arp(int mode, int rate) { cq_put(C_SYN, SYQ(SY_ARP), (uint32_t)mode, (uint32_t)rate); }
+void engine_arp_add(int note) { cq_put(C_SYN, SYQ(SY_ARPADD), (uint32_t)note & 127u, 0); }
+void engine_arp_del(int note) { cq_put(C_SYN, SYQ(SY_ARPDEL), (uint32_t)note & 127u, 0); }
+void engine_arp_clear(void) { cq_put(C_SYN, SYQ(SY_ARPCLR), 0, 0); }
 
 /* ------------------------------------------------------------------ arp --- */
 /* AMEN-1's arpeggiator: the held notes (sorted) played one by one on the SYNTH part, in the audio ISR so
@@ -473,6 +487,7 @@ static struct {
     float to_next, to_off;                /* samples to the next note, to this one's end (<= 0: none) */
     uint32_t rnd;
     uint8_t just;                         /* it fired in this stretch's step: a beat there adds none */
+    uint8_t part, spart;                  /* the layer it plays (its notes'), the one sounding on */
 } arp X0X_POOL;
 volatile uint32_t eng_arp_notes;          /* the arp's notes so far (the simulator's tests) */
 static float arp_period(void)
@@ -483,7 +498,7 @@ static float arp_period(void)
 static void arp_stop_note(void)
 {
     if (arp.sounding) {
-        synth_note_off(arp.sounding);
+        synth_note_off(arp.spart, arp.sounding);
         arp.sounding = 0;
     }
     arp.to_off = 0.0f;
@@ -521,13 +536,18 @@ static void arp_fire(void)
     }
     arp.sounding = arp.note[i];
     eng_arp_notes++;
-    synth_note_on(arp.sounding, arp.vel ? arp.vel : 100);
+    arp.spart = arp.part;
+    synth_note_on(arp.spart, arp.sounding, arp.vel ? arp.vel : 100);
     arp.to_off = per * 0.5f;
 }
 static void arp_cmd(uint32_t a, uint32_t b, uint32_t v)
 {
     int i, j;
-    switch (a) {
+    if ((a & 15u) != SY_ARPCLR || (a >> 4) == arp.part)  /* the layer the arp plays: the keys' (a clear of */
+        arp.part = (uint8_t)((a >> 4) % SYN_NPART);     /* another layer's notes leaves it be) */
+    else
+        return;
+    switch (a & 15u) {
     case SY_ARP:
         if (!b && arp.mode)
             arp_stop_note();
@@ -674,46 +694,57 @@ static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
     plat_midi_out(cin | ((uint32_t)st << 8) | ((uint32_t)d1 << 16) | ((uint32_t)d2 << 24));
 }
 /* ------------------------------------------------------- the synth's notes --- */
-static const synpart_t *volatile trk_part;
+static const synpart_t *volatile trk_parts[SYN_NPART];
 static struct {
     uint8_t n;
     uint8_t note[8], left[8];             /* sounding: steps still to go */
     int8_t skip;                          /* step + 1 whose notes in skip_m are not played once (0: none) */
     uint8_t skip_m;
-} snt X0X_POOL;
+} snts[SYN_NPART] X0X_POOL;
 volatile uint32_t eng_trk_notes;
-void engine_synpart(const synpart_t *p) { trk_part = p; }
-void engine_syn_skip(int step, uint32_t mask)
+void engine_synpart(int layer, const synpart_t *p)
 {
-    snt.skip_m = (uint8_t)mask;
-    snt.skip = (int8_t)(step + 1);
+    if (layer >= 0 && layer < SYN_NPART)
+        trk_parts[layer] = p;
 }
-static void trk_key(int note, int on)                 /* a key of the track: as synth_key would press it */
+void engine_syn_skip(int layer, int step, uint32_t mask)
 {
-    if (!syn_poly) {
+    if (layer < 0 || layer >= SYN_NPART)
+        return;
+    snts[layer].skip_m = (uint8_t)mask;
+    snts[layer].skip = (int8_t)(step + 1);
+}
+/* a key of a layer's track, as the keys would press it: the 303 for an ACID layer, the arp when it is on
+ * and the layer is the one played live (the arp is the keys'), else the layer's part */
+static void trk_key(int L, int note, int on)
+{
+    if (syn_acid >> L & 1u) {
         if (on)
             bass303_note_on(&b303[0], note, 0, 0);
         else
             bass303_note_off(&b303[0]);
-    } else if (arp.mode)
-        arp_cmd(on ? SY_ARPADD : SY_ARPDEL, (uint32_t)note, 0);
+    } else if (arp.mode && L == syn_live)
+        arp_cmd((on ? SY_ARPADD : SY_ARPDEL) | (uint32_t)L << 4, (uint32_t)note, 0);
     else if (on)
-        synth_note_on(note, 100);
+        synth_note_on(L, note, 100);
     else
-        synth_note_off(note);
+        synth_note_off(L, note);
 }
 static void trk_all_off(void)
 {
-    while (snt.n)
-        trk_key(snt.note[--snt.n], 0);
+    int L;
+    for (L = 0; L < SYN_NPART; L++)
+        while (snts[L].n)
+            trk_key(L, snts[L].note[--snts[L].n], 0);
 }
-static void trk_step(int p)
+#define snt (snts[L])
+static void trk_step_layer(int L, int p)
 {
-    const synpart_t *sp = trk_part;
+    const synpart_t *sp = trk_parts[L];
     int i, j;
     for (i = 0; i < snt.n;)                           /* the notes whose time is up */
         if (!--snt.left[i]) {
-            trk_key(snt.note[i], 0);
+            trk_key(L, snt.note[i], 0);
             snt.n--;
             snt.note[i] = snt.note[snt.n];
             snt.left[i] = snt.left[snt.n];
@@ -732,14 +763,21 @@ static void trk_step(int p)
                 continue;
             snt.n++;
         } else
-            trk_key(n, 0);                            /* sounding still: struck again */
+            trk_key(L, n, 0);                         /* sounding still: struck again */
         snt.note[i] = (uint8_t)n;
         snt.left[i] = (uint8_t)(l < 1 ? 1 : l);
-        trk_key(n, 1);
+        trk_key(L, n, 1);
         eng_trk_notes++;
     }
     if (snt.skip == p + 1)
         snt.skip = 0;
+}
+#undef snt
+static void trk_step(int p)
+{
+    int L;
+    for (L = 0; L < SYN_NPART; L++)
+        trk_step_layer(L, p);
 }
 
 static void s_step(void *x, int t, int p)
@@ -1066,9 +1104,9 @@ static void midi_in(uint32_t pkt)
         }
     if (syn_poly && seq.ch[PART_303A] == ch) {         /* AMEN-1: SYNTH MIDI CH plays the synth's flavor */
         if (ty == 0x90)
-            synth_note_on(d1, d2);
+            synth_note_on(syn_live, d1, d2);
         else if (ty == 0x80)
-            synth_note_off(d1);
+            synth_note_off(syn_live, d1);
         return;
     }
     for (k = 0; k < NBASS; k++)                         /* the 303s: overlapping notes slide */
@@ -1108,19 +1146,23 @@ static void drain(void)
         else if (type == C_PERF)
             perf_key(&perf, (int)a, (int)b);
         else if (type == C_SYN) {
-            if (a >= SY_ARP)
+            uint32_t w = a & 15u;
+            int L = (int)(a >> 4);
+            if (L >= SYN_NPART)
+                L = 0;
+            if (w >= SY_ARP)
                 arp_cmd(a, b, v);
-            else if (a == SY_ON)
-                synth_note_on((int)b, (int)v);
-            else if (a == SY_OFF)
-                synth_note_off((int)b);
-            else if (a == SY_SET)
-                synth_set((int)b, (int)v - 2048);
-            else if (a == SY_ENG)
-                synth_engine((int)b);
+            else if (w == SY_ON)
+                synth_note_on(L, (int)b, (int)v);
+            else if (w == SY_OFF)
+                synth_note_off(L, (int)b);
+            else if (w == SY_SET)
+                synth_set(L, (int)b, (int)v - 2048);
+            else if (w == SY_ENG)
+                synth_engine(L, (int)b);
             else {
-                synth_all_off();
-                arp_cmd(SY_ARPCLR, 0, 0);
+                synth_all_off(L);
+                arp_cmd(SY_ARPCLR | (uint32_t)L << 4, 0, 0);
             }
         }
     }
@@ -1360,9 +1402,9 @@ void engine_render(int32_t *out_lr, uint32_t n)
         n = 256u;
     eng_prof_frames += n;
     cc_lanes_sent = 0;
-    if (!seq.playing && (snt.n || snt.skip)) {         /* stopped: the synth track's notes let go */
-        trk_all_off();
-        snt.skip = 0;
+    if (!seq.playing && (snts[0].n || snts[1].n || snts[2].n || snts[0].skip || snts[1].skip || snts[2].skip)) {
+        trk_all_off();                                 /* stopped: the synth tracks' notes let go */
+        snts[0].skip = snts[1].skip = snts[2].skip = 0;
     }
     if ((mot_was_on && !mot_on) || mot_release_req) {   /* motion off, or its lanes replaced: knobs back */
         mot_release_req = 0;

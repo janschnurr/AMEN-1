@@ -2,6 +2,26 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.7.0 – 2026-12-10
+
+- **Three synth layers: bass, chords and lead over the drums.** The beat now holds three lines of synth
+  notes: **BASS** (the BASS synths), **CHORDS** (KEYS and PAD) and **LEAD**. The synth you pick says the
+  layer you play and record into. Each layer keeps its own synth, preset and knobs, and the others go
+  on playing, so switching to RHODES no longer turns your recorded bass into a piano.
+- **PRESETS lands where you were:** turning into another layer (or back into the kits) lands on the
+  sound it has now, so nothing changes on the way. From the kits, it goes back to the synth you played
+  last. The top line's tab says the layer: BASS, CHORDS or LEAD.
+- **Three little layer meters** left of the tempo: each rises with its layer's sound; the one you
+  play is lilac, a layer with notes gray.
+- **SEQ in SYNTH** shows the other layers' notes as faint outlines behind the layer you are on.
+- The three layers share the six synth voices (a bass and a lead keep one each, a chord gets the
+  rest), so the sound engine works no harder than before. Silent layers cost nothing.
+- Each synth scene follows its own layer's sound, not the others'.
+- **Knobs and meters follow the sound closely:** levels and drum hits fall by the clock, so they die
+  away with the sound at any frame rate, and the pictures follow a turned knob within ~30 ms.
+- Older projects load as they were: their synth and its notes become that synth's layer; the other
+  layers start empty with their first synth.
+
 ## 1.6.2 – 2026-12-10
 
 - **Instruments switch at once:** PRESETS changes the sound 0.1 s after the knob rests (was 0.3 s), and

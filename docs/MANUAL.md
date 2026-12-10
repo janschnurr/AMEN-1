@@ -59,7 +59,7 @@ The three encoders at the top left:
 
 | Encoder | Does |
 |---|---|
-| **PRESETS** | the instrument, in one row: the kits **808 · 909 · 707 · 606 · SP-12**, then every synth, group by group: **BASS** (SUB, REESE …), **KEYS** (RHODES, WURLI …), **PAD**, **LEAD**. An instrument is anything with its own moving picture. While you turn, the top line shows the group, the instrument and a dot for each in its group; the instrument changes when the knob rests, so turning past the kits to a synth leaves the beat's kit alone. |
+| **PRESETS** | the instrument, in one row: the kits **808 · 909 · 707 · 606 · SP-12**, then every synth, group by group: **BASS** (SUB, REESE …), **KEYS** (RHODES, WURLI …), **PAD**, **LEAD**. An instrument is anything with its own moving picture. While you turn, the top line shows the kits or the synth's layer (**BASS**, **CHORDS** for KEYS and PAD, **LEAD**), the instrument and a dot for each in it; the instrument changes when the knob rests. Turning into the kits or into another layer lands on the one it has now, so nothing changes on the way: the beat's kit and the other layers' sounds stay. |
 | **ALGORITHM** | the instrument's preset: its factory presets (lists in sections 4 and 5), then **USER 1–4**, your own |
 | **SELECT** | picks what the page holds: the drum voice (without playing it), the FX slot, the GLO row |
 
@@ -82,8 +82,10 @@ opens, the instrument's name on it at first.
 ![Turning PRESETS through the instruments: a row of dots points while you turn; when the knob rests, the new instrument opens from a line drawn as its sound.](img/amen-presets.gif "PRESETS")
 
 The top line of the screen always shows where you are: a coloured tab (pink DRUM for a kit,
-lilac BASS, KEYS, PAD or LEAD for a synth), the instrument and its preset (a USER one in the tab's colour), the tempo, a mint play sign while it plays and a red
-dot while it records. A small gray dot means there are unsaved changes.
+lilac BASS, CHORDS or LEAD for a synth's layer), the instrument and its preset (a USER one in the tab's colour), the tempo, a mint play sign while it plays and a red
+dot while it records. A small gray dot means there are unsaved changes. Left of the tempo, three little
+bars are the synth layers **BASS, CHORDS, LEAD**: each rises with its sound, the one you play is lilac, a
+layer with notes gray, an empty one a stub.
 
 The four knobs always have the same colours: **KNOB 1 pink, KNOB 2 mint, KNOB 3 lemon, KNOB 4
 pumpkin.** Every value on the screen is drawn in the colour of the knob that changes it.
@@ -232,8 +234,8 @@ rest steps back. On RHODES, WURLI and HOUSE PNO each key strikes its own tine, r
 BELL each note name rings its own tube.
 
 Turn PRESETS past the kits to a synth. All 27 keys play the instrument, every key its own voice (up to
-six at once). PRESETS picks the instrument (the top line's tab says its group), ALGORITHM its preset:
-three factory presets each, then USER 1–4.
+six at once, shared by the three layers). PRESETS picks the instrument (the top line's tab says its
+layer), ALGORITHM its preset: three factory presets each, then USER 1–4.
 
 | Group | Instrument | Factory presets | Engine |
 |---|---|---|---|
@@ -308,17 +310,22 @@ next key you press starts a new set. Not on ACID.
 
 ![The synth's SEQ: the recorded notes as a roll, chords stacked, each as long as it was held; the step playing lit mint.](img/amen-synthrec.gif "Synth notes")
 
-The beat holds one line of synth notes next to the drums. Press **REC**, then **PLAY**, and play the
-keys: each key's notes (its whole chord with CHORD on) land on the nearest 16th, as the pads do, and
+The beat holds three layers of synth notes next to the drums: **BASS** (the BASS synths), **CHORDS**
+(KEYS and PAD) and **LEAD**. The synth you pick says the layer you play and record; each layer keeps its
+own synth, preset and knobs, and the other two play on. Record a bass on REESE, turn PRESETS on to
+RHODES and record chords over it, then a lead on BELL. The three share six voices: a bass and a lead
+keep one each, a chord gets the rest.
+
+Press **REC**, then **PLAY**, and play the keys: each key's notes (its whole chord with CHORD on) land on the nearest 16th, as the pads do, and
 each note keeps as long as you held it. Up to four notes per step. Press REC again to stop.
 
-The beat plays them back on the synth instrument you have chosen, also while you are on a kit, as if
-the keys were pressed again: with the arp on, the arp plays the recorded chords; on ACID, the 303
-plays them. Change the instrument and the same notes play on the new one. They are saved with the
+The beat plays each layer back on its synth, also while you are on a kit, as if the keys were pressed
+again: with the arp on, the arp plays the layer you are on; on ACID, the 303 plays the bass. Change the
+synth within a layer and its notes play on the new one. They are saved with the
 beat, follow BARS like the drums, and CLEAR BEAT (GLO) clears them too.
 
-**SEQ** in SYNTH shows them as a roll: a column per step of the bar, higher notes higher, the lowest
-and highest named on the left. A **white key** clears its step. **OCT− / OCT+** page the bars here.
+**SEQ** in SYNTH shows the layer you are on as a roll, the other layers' notes as faint outlines behind: a column per step of the bar, higher notes higher, the lowest
+and highest named on the left. A **white key** clears its step (of this layer). **OCT− / OCT+** page the bars here.
 SEQ again goes to the drums' sequencer.
 
 ---

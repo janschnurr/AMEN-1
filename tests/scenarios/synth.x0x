@@ -44,8 +44,13 @@ key 12 up
 key 16 up
 key 19 up
 wait 600
-# BASS REESE WIDE, its macros on the knobs
-turn PRESET -4
+# BASS REESE WIDE, its macros on the knobs. 1.7: back into the BASS layer lands on its synth as it was (SUB),
+# then on along the row
+turn PRESET -1
+wait 350
+expect sinst 0
+expect layer 0
+turn PRESET 1
 wait 350
 expect sinst 1
 turn ALGO 1
