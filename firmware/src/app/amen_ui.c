@@ -41,6 +41,13 @@ static const char *const FXSLOT_N[NFXSLOTS] = {"TRACK", "FILTER", "COLOR", "DELA
 /* 1.7: FX tapped: TRACK, the track played's own; held (FX_HOLD_MS): the global slots, the one used last */
 #define FX_HOLD_MS 400u
 static uint8_t fx_glob = FX_FILTER;
+/* 1.8: the global slots on KNOB 1, as a list: a slot with four knobs has two stops (KNOBS 2-4 its first three,
+ * then its last three) */
+static const uint8_t FXSTOP_SLOT[] = {FX_FILTER, FX_COLOR, FX_COLOR, FX_DELAY, FX_DELAY, FX_SPACE, FX_SPACE, FX_PUMP, FX_PERFORM};
+static const uint8_t FXSTOP_OFF[] = {0, 0, 1, 0, 1, 0, 1, 0, 0};
+#define NFXSTOP ((int)sizeof FXSTOP_SLOT)
+static uint8_t fx_off;                                 /* the stop's window into its slot's knobs: 0 or 1 */
+static int fx_stop(void);
 static uint8_t perf_keys;                             /* FX > PERFORM: the pads held (bit: PF_*) */
 
 /* instruments and their flavors (SPEC.md 6, 7): the drums' in amen_kits.h; the synth's come in M3 */
@@ -273,8 +280,12 @@ static uint8_t sedit, sedit_pos, sedit_len = 4;        /* on, the step chosen (S
 /* a white key held on SEQ (step_hold) */
 static int8_t hold_st = -1;                            /* the step held (of the whole beat), -1 none */
 static uint8_t hold_w, hold_was, hold_edit;
-static int step_held(void) { return hold_st >= 0 && ui.page == P_SEQ; }
-static uint8_t *held_x(void) { return ui.mode == M_DRUM ? dx(kit(), veng(ui.voice), hold_st) : sx(layer(), hold_st); }
+/* a step held on the drums' SEQ, or (1.8) STEP EDIT's step: the one whose velocity and nudge the knobs turn */
+static int step_held(void) { return (hold_st >= 0 || (sedit && ui.mode == M_SYNTH)) && ui.page == P_SEQ; }
+static uint8_t *held_x(void)
+{
+    return ui.mode == M_DRUM ? dx(kit(), veng(ui.voice), hold_st) : sx(layer(), sedit ? sedit_pos : hold_st);
+}
 
 static float syn_lv[NLAYER];                           /* each layer's level (16-bit scale), falling by the clock */
 static float syn_lv01(int L) { return fm_minf(syn_lv[L] / 20000.0f, 1.0f); }
@@ -1250,7 +1261,7 @@ static int find_param(int t, int v, const char *const *names, uint32_t *used)
 }
 
 /* ------------------------------------------------------------- the knobs --- */
-enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS, K_SYN, K_HARM, K_BARS, K_BAR, K_STEPV, K_STEPN, K_SPOS, K_SLEN };
+enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS, K_SYN, K_HARM, K_BARS, K_BAR, K_STEPV, K_STEPN, K_SPOS, K_SLEN, K_GLOROW, K_FXPOS };
 typedef struct {
     uint8_t kind, t, v, i, i2;         /* K_SEND: i the reverb send, i2 the delay send */
     const char *label;                 /* 0: the parameter's own name */
@@ -1310,7 +1321,8 @@ static void page_knobs(knob_t k[4])
         if (sedit) {                                   /* STEP EDIT: where the notes go, how long */
             k[0] = KN(K_SPOS, 0, 0, 0, 0, "STEP");
             k[1] = KN(K_SLEN, 0, 0, 0, 0, "LENGTH");
-            k[3] = KN(K_TEMPO, 0, 0, 0, 0, "TEMPO");
+            k[2] = KN(K_STEPV, 0, 0, 0, 0, "VELOCITY");
+            k[3] = KN(K_STEPN, 0, 0, 0, 0, "NUDGE");
             break;
         }
         if (step_held()) {                             /* 1.7: a step held: its velocity and nudge */
@@ -1365,38 +1377,54 @@ static void page_knobs(knob_t k[4])
             k[3] = KN(K_PARAM, T_MIX, p, MX_REV, 0, "SPACE");
             break;
         }
+        default: {                                    /* 1.8: global: KNOB 1 the slot, KNOBS 2-4 three of its knobs */
+            knob_t g[4] = {KN(K_NONE, 0, 0, 0, 0, 0), KN(K_NONE, 0, 0, 0, 0, 0), KN(K_NONE, 0, 0, 0, 0, 0),
+                           KN(K_NONE, 0, 0, 0, 0, 0)};
+            switch (ui.fx) {
         case FX_FILTER:                               /* TYPE DJ: one knob, low-pass left, high-pass right */
-            k[0] = pget(T_MST, 0, MST_FTYPE) ? KN(K_PARAM, T_MST, 0, MST_CUTOFF, 0, "CUTOFF")
+            g[0] = pget(T_MST, 0, MST_FTYPE) ? KN(K_PARAM, T_MST, 0, MST_CUTOFF, 0, "CUTOFF")
                                              : KN(K_PARAM, T_MST, 0, MST_DJF, 0, "FILTER");
-            k[1] = KN(K_PARAM, T_MST, 0, MST_RESO, 0, "RESO");
-            k[2] = KN(K_PARAM, T_MST, 0, MST_FTYPE, 0, "TYPE");
+            g[1] = KN(K_PARAM, T_MST, 0, MST_RESO, 0, "RESO");
+            g[2] = KN(K_PARAM, T_MST, 0, MST_FTYPE, 0, "TYPE");
             break;
         case FX_COLOR:
-            k[0] = KN(K_PARAM, T_FX, 0, FX_DRIVE, 0, "DRIVE");
-            k[1] = KN(K_PARAM, T_FX, FX_VOICE(FX_DIST), FX_INDEX(FX_DIST), 0, "TYPE");
-            k[2] = KN(K_PARAM, T_FX, FX_VOICE(FX_WOBBLE), FX_INDEX(FX_WOBBLE), 0, "WOBBLE");
-            k[3] = KN(K_PARAM, T_MST, 0, MST_COMP1, 0, "COMP");
+            g[0] = KN(K_PARAM, T_FX, 0, FX_DRIVE, 0, "DRIVE");
+            g[1] = KN(K_PARAM, T_FX, FX_VOICE(FX_DIST), FX_INDEX(FX_DIST), 0, "TYPE");
+            g[2] = KN(K_PARAM, T_FX, FX_VOICE(FX_WOBBLE), FX_INDEX(FX_WOBBLE), 0, "WOBBLE");
+            g[3] = KN(K_PARAM, T_MST, 0, MST_COMP1, 0, "COMP");
             break;
         case FX_DELAY:
-            k[0] = KN(K_PARAM, T_FX, 0, FX_DL_TIME, 0, "TIME");
-            k[1] = KN(K_PARAM, T_FX, 0, FX_DL_FDBK, 0, "FEEDBK");
-            k[2] = KN(K_PARAM, T_FX, 0, FX_DL_TONE, 0, "TONE");
-            k[3] = KN(K_PARAM, T_FX, FX_VOICE(FX_DL_WIDTH), FX_INDEX(FX_DL_WIDTH), 0, "PING");
+            g[0] = KN(K_PARAM, T_FX, 0, FX_DL_TIME, 0, "TIME");
+            g[1] = KN(K_PARAM, T_FX, 0, FX_DL_FDBK, 0, "FEEDBK");
+            g[2] = KN(K_PARAM, T_FX, 0, FX_DL_TONE, 0, "TONE");
+            g[3] = KN(K_PARAM, T_FX, FX_VOICE(FX_DL_WIDTH), FX_INDEX(FX_DL_WIDTH), 0, "PING");
             break;
         case FX_SPACE:
-            k[0] = KN(K_PARAM, T_FX, FX_VOICE(FX_RV_TYPE), FX_INDEX(FX_RV_TYPE), 0, "TYPE");
-            k[1] = KN(K_PARAM, T_FX, 0, FX_RV_DECAY, 0, "SIZE");
-            k[2] = KN(K_PARAM, T_FX, 0, FX_RV_TONE, 0, "TONE");
-            k[3] = KN(K_PARAM, T_FX, 0, FX_RV_LEVEL, 0, "MIX");
+            g[0] = KN(K_PARAM, T_FX, FX_VOICE(FX_RV_TYPE), FX_INDEX(FX_RV_TYPE), 0, "TYPE");
+            g[1] = KN(K_PARAM, T_FX, 0, FX_RV_DECAY, 0, "SIZE");
+            g[2] = KN(K_PARAM, T_FX, 0, FX_RV_TONE, 0, "TONE");
+            g[3] = KN(K_PARAM, T_FX, 0, FX_RV_LEVEL, 0, "MIX");
             break;
         case FX_PERFORM: break;                       /* the white keys play it: no knobs */
         default:
-            k[0] = KN(K_PARAM, T_MST, 0, MST_PUMP, 0, "AMOUNT");
-            k[1] = KN(K_PARAM, T_MST, 0, MST_RELEASE, 0, "RELEASE");
+            g[0] = KN(K_PARAM, T_MST, 0, MST_PUMP, 0, "AMOUNT");
+            g[1] = KN(K_PARAM, T_MST, 0, MST_RELEASE, 0, "RELEASE");
             break;
         }
+            k[0] = KN(K_FXPOS, 0, 0, 0, 0, "EFFECT");
+            for (i = 0; i < 3; i++)
+                k[1 + i] = g[(fx_off + i) & 3];
+            if (fx_off && g[3].kind == K_NONE)         /* (a stop past a slot's knobs: its first three) */
+                for (i = 0; i < 3; i++)
+                    k[1 + i] = g[i];
+            break;
+        }
+        }
         break;
-    case P_GLO: k[0] = KN(K_GLO, 0, 0, 0, 0, "VALUE"); break;
+    case P_GLO:                                       /* 1.8: KNOB 1 the row, KNOB 2 its value */
+        k[0] = KN(K_GLOROW, 0, 0, 0, 0, "SETTING");
+        k[1] = KN(K_GLO, 0, 0, 0, 0, "VALUE");
+        break;
     case P_PERF: k[0] = KN(K_STALLS, 0, 0, 0, 0, "STALLS"); break;
     default: break;
     }
@@ -1404,10 +1432,10 @@ static void page_knobs(knob_t k[4])
 
 /* ------------------------------------------------------------ settings --- */
 enum { G_CLEAR, G_DCH, G_SCH, G_CLK, G_NOTES, G_LIGHTS, G_VEL, G_OUT, G_USB, G_CORE, G_PERF, G_TEST, G_WARM, G_SPK, G_RESET, G_ABOUT,
-       G_MIDI, G_SYS, G_BACK, NG };
+       G_MIDI, G_SYS, G_BACK, G_RECQ, NG };
 /* 1.7: GLO shows only what is needed; MIDI and SYSTEM open a list of their own (BACK on top). KEY LIGHTS and
  * WARM MASTER are no rows any more: always on */
-static const uint8_t GLO_MAIN[] = {G_CLEAR, G_SPK, G_OUT, G_VEL, G_MIDI, G_SYS, G_RESET};
+static const uint8_t GLO_MAIN[] = {G_CLEAR, G_RECQ, G_SPK, G_OUT, G_VEL, G_MIDI, G_SYS, G_RESET};
 static const uint8_t GLO_MIDI[] = {G_BACK, G_DCH, G_SCH, G_CLK, G_NOTES};
 static const uint8_t GLO_SYSL[] = {G_BACK, G_ABOUT, G_TEST, G_PERF, G_CORE, G_USB};
 static uint8_t glo_sub;                                /* 0 the main list, 1 MIDI, 2 SYSTEM */
@@ -1427,7 +1455,8 @@ static int glo_row(void)                               /* the place of the row c
 static const char *const GLO_N[NG] = {"CLEAR BEAT", "DRUM MIDI CH", "SYNTH MIDI CH", "CLOCK OUT", "NOTES OUT",
                                       "KEY LIGHTS", "KEY VELOCITY",
                                       "OUTPUT", "USB AUDIO", "2ND CORE", "PERFORMANCE", "PERF TEST",
-                                      "WARM MASTER", "SPEAKER", "FACTORY RESET", "ABOUT", "MIDI", "SYSTEM", "BACK"};
+                                      "WARM MASTER", "SPEAKER", "FACTORY RESET", "ABOUT", "MIDI", "SYSTEM", "BACK",
+                                      "REC QUANTIZE"};
 static const char *const ONOFF_N[] = {"OFF", "ON"};
 static const char *const LIGHTS_N[] = {"OFF", "ON", "KEYS"};
 static const char *const OUT_N[] = {"NORMAL", "LOUD"};
@@ -1466,6 +1495,7 @@ static int glo_get(int g)
     case G_CORE: return proj.set.one_core;
     case G_WARM: return !proj.set.warm_off;
     case G_SPK: return proj.set.spk_on;
+    case G_RECQ: return proj.set.rec_quant;
     default: return 0;
     }
 }
@@ -1488,7 +1518,8 @@ static void glo_value(int g, char *t)
     case G_USB: put_s(t, USBA_N[v & 1]); break;
     case G_CORE: put_s(t, CORES_N[v & 1]); break;
     case G_WARM: put_s(t, ONOFF_N[v & 1]); break;
-    case G_SPK: put_s(t, v ? "ON" : "OFF"); break;
+    case G_SPK:
+    case G_RECQ: put_s(t, v ? "ON" : "OFF"); break;
     case G_ABOUT: put_s(t, X0X_VERSION); break;
     default: put_s(t, ""); break;
     }
@@ -1511,6 +1542,7 @@ static void glo_set(int g, int v)
     case G_USB: proj.set.usb_full = (uint8_t)v; engine_usb_full(v); break;
     case G_WARM: proj.set.warm_off = (uint8_t)!v; engine_warm(v); break;
     case G_SPK: proj.set.spk_on = (uint8_t)(v != 0); engine_speaker(v); break;
+    case G_RECQ: proj.set.rec_quant = (uint8_t)(v != 0); break;
     case G_CORE:
         proj.set.one_core = (uint8_t)v;
         say("AT THE NEXT POWER-ON", 0);
@@ -2180,6 +2212,14 @@ static void set_bars(int n)
     mark_dirty();
 }
 
+static int fx_stop(void)
+{
+    int i;
+    for (i = 0; i < NFXSTOP; i++)
+        if (FXSTOP_SLOT[i] == ui.fx && FXSTOP_OFF[i] == fx_off)
+            return i;
+    return 0;
+}
 static int kmax(const knob_t *k)
 {
     const x0x_param_t *d;
@@ -2195,6 +2235,12 @@ static int kmax(const knob_t *k)
     case K_SLEN: return 15;
     case K_STEPN: return 14;                           /* -7 .. +7 sixteenths of a step */
     case K_GLO: return glo_max(ui.glo_sel);
+    case K_GLOROW: {
+        int n;
+        glo_list(&n);
+        return n - 1;
+    }
+    case K_FXPOS: return NFXSTOP - 1;
     case K_STALLS: return 1;
     case K_SYN: {
         const sparam_t *sp = sparam(sflav()->eng, k->i);
@@ -2227,6 +2273,8 @@ static int kget(const knob_t *k)
         return (n >= 8 ? n - 16 : n) + 7;
     }
     case K_GLO: return glo_get(ui.glo_sel);
+    case K_GLOROW: return glo_row();
+    case K_FXPOS: return fx_stop();
     case K_STALLS: return perf.stalls_on;
     case K_SYN: return ui.syn[k->i] - sparam(sflav()->eng, k->i)->lo;
     case K_HARM: return k->i == 5 ? proj.set.harm[5] ^ 3 : k->i == 2 ? hmode_swap(proj.set.harm[2]) : proj.set.harm[k->i & 7];
@@ -2259,8 +2307,9 @@ static void kset(const knob_t *k, int v)
     case K_SWING: beat()->swing = (uint8_t)v; mark_dirty(); break;
     case K_BARS: set_bars(1 << v); break;
     case K_BAR: ui.bar = (uint8_t)v; break;
-    case K_SPOS: {                                     /* a step: LENGTH shows its notes' */
-        int j;
+    case K_SPOS: {                                     /* a step: LENGTH shows its notes'; 1.8: its notes said */
+        int j, any = 0;
+        char t[32], *q;
         sedit_pos = (uint8_t)v;
         ui.bar = (uint8_t)(v / 16);
         for (j = 0; j < SYNP_N; j++)
@@ -2268,6 +2317,19 @@ static void kset(const knob_t *k, int v)
                 sedit_len = synp()->len[v][j];
                 break;
             }
+        q = put_s(put_i(put_s(t, "STEP "), v + 1), ":");   /* (ui.msg holds 27: the rest as +) */
+        for (j = 0; j < SYNP_N; j++)
+            if (synp()->note[v][j]) {
+                if (q - t > 22) {
+                    q = put_s(q, " +");
+                    break;
+                }
+                q = put_note(put_s(q, " "), synp()->note[v][j]);
+                any = 1;
+            }
+        if (!any)
+            put_s(q, " EMPTY");
+        say(t, 0);
         break;
     }
     case K_SLEN: {                                     /* new notes' length, and the step's own notes with it */
@@ -2290,6 +2352,17 @@ static void kset(const knob_t *k, int v)
             hold_edit = 1;
             mark_dirty();
         }
+        break;
+    case K_GLOROW: {
+        int n;
+        const uint8_t *l = glo_list(&n);
+        ui.glo_sel = l[v < n ? v : n - 1];
+        ui.arm_t = 0;
+        break;
+    }
+    case K_FXPOS:
+        ui.fx = fx_glob = FXSTOP_SLOT[v];
+        fx_off = FXSTOP_OFF[v];
         break;
     case K_STALLS:
         perf.stalls_on = (uint8_t)v;
@@ -2351,6 +2424,13 @@ static void kvalue(const knob_t *k, int v, char *num, char *unit)
         return;
     case K_GLO: glo_value(ui.glo_sel, num); return;
     case K_STALLS: put_s(num, ONOFF_N[v & 1]); return;
+    case K_GLOROW: put_i(num, v + 1); return;
+    case K_FXPOS: {
+        static const char *const SH[NFXSLOTS] = {"TRK", "FILT", "COLOR", "DELAY", "SPACE", "PUMP", "PERF"};
+        put_s(num, SH[FXSTOP_SLOT[v]]);
+        put_s(unit, FXSTOP_OFF[v] ? "+" : "");
+        return;
+    }
     case K_SOON: put_s(num, "-"); return;
     case K_HARM: {
         static const char *const HMODE_N[3] = {"OFF", "HINT", "LOCK"};
@@ -2424,16 +2504,19 @@ static void note_out(int part, int on, int note, int vel)
     plat_midi_out_main((on ? 0x09u : 0x08u) | (uint32_t)((on ? 0x90 : 0x80) | ch) << 8 | (uint32_t)(note & 127) << 16 |
                        (uint32_t)(on ? vel & 127 : 0) << 24);
 }
-/* REC: the step a press belongs to, quantised to the nearest 16th where it was played: the key scan stamped the
+/* REC: the step a press belongs to, the nearest 16th where it was played: the key scan stamped the
  * press, so the time a slow frame kept it waiting is taken off first (it can reach back into the step before).
- * In the second half of a step it belongs to the next one; *ahead is then set: that step has not played yet */
-static int rec_step(int key, int *ahead)
+ * In the second half of a step it belongs to the next one; *ahead is then set: that step has not played yet.
+ * 1.8: *nx, the step-x byte's nudge bits for where it was played off that 16th (-7..7 sixteenths of a step,
+ * early or late); 0 with GLO's REC QUANTIZE on */
+static int rec_step(int key, int *ahead, uint8_t *nx)
 {
     const seq_track_t *t = &seq.t[TRK_DRUM + kit()];
-    int s, n = bars() * 16, back = 0;
+    int s, n = bars() * 16, back = 0, nu = 0;
     int32_t len, p;
     uint32_t lag;
     *ahead = 0;
+    *nx = 0;
     s = eng_step[TRK_DRUM + kit()] % n;
     if (t->started && t->step_len) {
         len = (int32_t)(t->step_len >> 8);
@@ -2448,23 +2531,30 @@ static int rec_step(int key, int *ahead)
         if (p >= len / 2) {
             s = (s + 1) % n;
             *ahead = !back;
+            p -= len;                                  /* (early: before that step) */
         }
+        if (len > 0)                                   /* (in floats: the chip has no 64-bit divide) */
+            nu = (int)fm_floorf((float)p * 16.0f / (float)len + 0.5f);
+        nu = nu < -7 ? -7 : nu > 7 ? 7 : nu;
+        if (!proj.set.rec_quant)
+            *nx = (uint8_t)(((uint32_t)nu & 15u) << 4);
     }
     return s;
 }
 static void live_hit(int role, int key)
 {
     int s, v = veng(role), ahead;
+    uint8_t nx;
     engine_drum(kit(), v, 0.8f);
     note_out(TRK_DRUM + kit(), 1, seq_gm_drum(kit(), v), 100);
     note_out(TRK_DRUM + kit(), 0, seq_gm_drum(kit(), v), 0);
     if (!ui.rec || !seq.playing)
         return;
-    s = rec_step(key, &ahead);
+    s = rec_step(key, &ahead, &nx);
     if (ahead && !sm_get(drums()->hit[v], s))          /* the step still to come: it would play it again */
         eng_rec_skip[kit()][v] = 1;
-    if (!sm_get(drums()->hit[v], s))
-        *dx(kit(), v, s) = 0;
+    if (!sm_get(drums()->hit[v], s))                   /* a new hit: full, where it was played */
+        *dx(kit(), v, s) = nx;
     sm_set(drums()->hit[v], s);
     mark_dirty();
 }
@@ -2476,11 +2566,12 @@ static void rec_notes(int key, const uint8_t *t, int c)
 {
     int s, ahead, i, j;
     uint32_t m = 0;
+    uint8_t nx;
     if (!ui.rec || !seq.playing)
         return;
-    s = rec_step(key, &ahead);
-    if (!synp_any(s))                                  /* a new step: full and on the grid */
-        *sx(layer(), s) = 0;
+    s = rec_step(key, &ahead, &nx);
+    if (!synp_any(s))                                  /* a new step: full, where it was played */
+        *sx(layer(), s) = nx;
     for (i = 0; i < c; i++) {
         int free = -1;
         for (j = 0; j < SYNP_N && synp()->note[s][j] != t[i]; j++)
@@ -2776,11 +2867,7 @@ static void key_event(int k, int down)
         sedit_key(k, down);
         return;
     }
-    if (syn_seq()) {                                   /* the synth's SEQ: a white key tapped clears its step, */
-        if (w >= 0)                                    /* held, the knobs change it */
-            step_hold(w, down);
-        return;
-    }
+    /* 1.8: the synth's SEQ: the keys play (STEP EDIT's step is chosen on KNOB 1 only) */
     if (ui.mode == M_DRUM && ui.page == P_SEQ && w >= 0) {   /* the drums' SEQ: tapped on / off, held: the knobs */
         step_hold(w, down);
         return;
@@ -2951,32 +3038,18 @@ static void input(void)
             enc((int)i);
         return;
     }
-    if ((e = enc(EN_SELECT)) != 0) {                   /* SELECT: picks what the page holds */
-        int d = e > 0 ? 1 : -1, s;
-        if (ui.page == P_GLO) {                        /* the row */
-            int n;
-            const uint8_t *l = glo_list(&n);
-            s = glo_row() + d;
-            ui.glo_sel = l[s < 0 ? 0 : s >= n ? n - 1 : s];
-            ui.arm_t = 0;
-        } else if (ui.page == P_FX && ui.fx != FX_TRACK) {   /* the global slot */
-            s = ui.fx + d;
-            s = s < FX_FILTER ? FX_FILTER : s >= NFXSLOTS ? NFXSLOTS - 1 : s;
-            if (s != ui.fx) {
-                ui.fx = fx_glob = (uint8_t)s;
-                ui.touched = -1;
+    if ((e = enc(EN_SELECT)) != 0) {                   /* 1.8: SELECT: always the track, on every page */
+        int d = e > 0 ? 1 : -1, s, t = ui.mode == M_DRUM ? 0 : 1 + layer(), pg = ui.page, pv = ui.prev_page;
+        s = t + d;
+        s = s < 0 ? 0 : s > NLAYER ? NLAYER : s;
+        if (s != t) {
+            inst_pend = (int8_t)(s ? NDINST + layer_inst(s - 1) : ui.inst[M_DRUM]);
+            inst_apply();
+            if (ui.page != pg && !(ui.mode == M_DRUM && (pg == P_ENV || pg == P_LFO || pg == P_ARP))) {
+                ui.page = (uint8_t)pg;                 /* the page stays (the drums have no ENV, LFO, ARP: HOME) */
+                ui.prev_page = (uint8_t)pv;
+                ui.page_t = 0;
             }
-        } else if (ui.page == P_HOME) {                /* 1.7: the track: DRUM, BASS, CHORDS, LEAD, each as it is */
-            int t = ui.mode == M_DRUM ? 0 : 1 + layer();
-            s = t + d;
-            s = s < 0 ? 0 : s > NLAYER ? NLAYER : s;
-            if (s != t) {
-                inst_pend = (int8_t)(s ? NDINST + layer_inst(s - 1) : ui.inst[M_DRUM]);
-                inst_apply();
-            }
-        } else if (ui.mode == M_DRUM && ui.page <= P_MUTE) {   /* the voice, without playing it */
-            s = ui.voice + d;
-            ui.voice = (uint8_t)(s < 0 ? 0 : s >= NROLE ? NROLE - 1 : s);
             ui.touched = -1;
         }
     }
@@ -3388,6 +3461,7 @@ static void draw_drum_home(void)
  * out), the drum voices under them as chips the black keys mute */
 static uint16_t kc(int j);
 static float ease(float x, float to, float rate);
+static float sat(float x);
 static void fbox(float x, float y, float w, float h, float r, uint16_t c, float a);
 static void aline(float x0, float y0, float x1, float y1, uint16_t c, float a);
 static void draw_mixer(void)
@@ -3398,10 +3472,9 @@ static void draw_mixer(void)
         int part = track_part(i), mu = synl()->mute >> i & 1u, me = i == track();
         float lv = (float)pget(T_MIX, part, MX_LEVEL) / 127.0f;
         float x = 8.0f + (float)i * 58.0f, h = 70.0f, y1 = 86.0f;
-        float a = i == TR_DRUM ? 0.0f : syn_lv[i - 1];
-        if (i == TR_DRUM)
-            a = fm_minf((float)eng_peak[part] / 16000.0f, 1.0f);
-        pk[i] = ease(pk[i], mu ? 0.0f : a, 10.0f);
+        float a = i == TR_DRUM ? fm_minf((float)eng_peak[part] / 16000.0f, 1.0f) : syn_lv01(i - 1);   /* 0..1 (1.8: the
+                                                       * layers' raw level, up to 20000, drew a fader a million rows tall) */
+        pk[i] = sat(ease(pk[i], mu ? 0.0f : sat(a), 10.0f));
         fbox(x, 10.0f, 50.0f, 92.0f, 6.0f, me ? dim(mode_col(), 4) : C_LINE, me ? 1.0f : 0.45f);
         fbox(x + 8.0f, y1 - h, 12.0f, h, 3.0f, C_BG, 1.0f);                     /* the fader's slot */
         fbox(x + 8.0f, y1 - h * lv, 12.0f, h * lv, 3.0f, mu ? C_DIM : kc(i), 1.0f);   /* its level */
@@ -3832,13 +3905,23 @@ static uint16_t mixc(uint16_t a, uint16_t b, float t) { return blend(a, b, (int)
 
 /* subpixel primitives. A rounded box at float coordinates (coverage from its distance field); a thin
  * antialiased line; one column of a wave (from ya to yb, w thick: cheap, for curves drawn x by x) */
+#ifdef X0X_HOST
+uint32_t ui_fbox_px;
+#endif
 static void fbox(float x, float y, float w, float h, float r, uint16_t c, float a)
 {
     int32_t px, py, x0 = (int32_t)fm_floorf(x), x1 = (int32_t)fm_floorf(x + w), y0 = (int32_t)fm_floorf(y), y1 = (int32_t)fm_floorf(y + h);
     float hx = w * 0.5f, hy = h * 0.5f, cx = x + hx, cy = y + hy;
     r = fm_minf(r, fm_minf(hx, hy));
-    if (a <= 0.0f || w <= 0.0f || h <= 0.0f)
+    if (a <= 0.0f || !(w > 0.0f) || !(h > 0.0f) || x > 240.0f || y > 240.0f || x + w < 0.0f || y + h < 0.0f)
         return;
+    x0 = x0 < 0 ? 0 : x0;                              /* 1.8: only what is on the screen (a wild size cost seconds) */
+    y0 = y0 < 0 ? 0 : y0;
+    x1 = x1 > 239 ? 239 : x1;
+    y1 = y1 > 239 ? 239 : y1;
+#ifdef X0X_HOST
+    ui_fbox_px += (uint32_t)((y1 - y0 + 1) * (x1 - x0 + 1));   /* (the tests: what a frame's boxes cost) */
+#endif
     for (py = y0; py <= y1; py++)
         for (px = x0; px <= x1; px++) {
             float dx = fm_fabsf((float)px + 0.5f - cx) - (hx - r), dy = fm_fabsf((float)py + 0.5f - cy) - (hy - r), d;
@@ -6053,14 +6136,14 @@ static const char *footer(void)
     switch (ui.page) {
     case P_HOME:
         return ui.mode == M_DRUM ? "SELECT: TRACK   BLACK KEYS PLAY" : "SELECT: TRACK   OCT- OCT+: OCTAVE";
-    case P_EDIT: return ui.mode == M_DRUM ? "SELECT: VOICE   SEQ: STEPS" : "HOME: BACK   OCT- OCT+: OCTAVE";
+    case P_EDIT: return ui.mode == M_DRUM ? "BLACK KEYS: VOICE   SEQ: STEPS" : "HOME: BACK   OCT- OCT+: OCTAVE";
     case P_SEQ:
         if (syn_seq())
             return sedit ? "KEYS: NOTE ON/OFF   REC: DONE" : "TAP: CHOOSE   HOLD: VELOCITY, NUDGE";
         return "TAP: STEP ON/OFF   HOLD: VELOCITY, NUDGE";
     case P_MUTE: return "WHITE 1-4: MUTE TRACK   BLACK: VOICE";
-    case P_FX: return ui.fx == FX_TRACK ? "THIS TRACK ONLY   HOLD FX: GLOBAL" : "SELECT: SLOT   FX: TRACK";
-    case P_GLO: return "SELECT: ROW   KNOB 1: VALUE   GLO: BACK";
+    case P_FX: return ui.fx == FX_TRACK ? "THIS TRACK ONLY   HOLD FX: GLOBAL" : "KNOB 1: EFFECT   FX: TRACK";
+    case P_GLO: return "KNOB 1: ROW   KNOB 2: VALUE   GLO: BACK";
     case P_PERF: return "GLO: BACK";
     default: return "HOME: BACK";
     }
@@ -6115,11 +6198,9 @@ static void draw_knobs(void)
                 cv_rect(xd + (i - FX_FILTER) * 5, 4, 3, 3, i == ui.fx ? C_HI : C_LINE);
     }
     cv_text(4, vc(&FONT_T, 70, 10), &FONT_T, footer(), C_DIM);
-    if (ui.page == P_FX && ui.fx == FX_PERFORM) {     /* no knobs: how it plays, in their place */
-        text_c(120, vc(&FONT_B, 18, 22), &FONT_B, "HOLD A WHITE KEY", C_INK);
-        text_c(120, vc(&FONT_XS, 42, 12), &FONT_XS, seq.playing ? "KEYS 1-8 . LET GO TO STOP" : "PLAY FIRST: IT WORKS ON THE MIX", seq.playing ? C_GRAY : C_WARN);
-        cv_commit(3, 0, KNOB_Y);
-        return;
+    if (ui.page == P_FX && ui.fx == FX_PERFORM) {     /* no knobs but KNOB 1: how it plays, in their place */
+        text_c(150, vc(&FONT_B, 18, 22), &FONT_B, "HOLD A WHITE KEY", C_INK);
+        text_c(150, vc(&FONT_XS, 42, 12), &FONT_XS, seq.playing ? "KEYS 1-8 . LET GO TO STOP" : "PLAY FIRST: IT WORKS ON THE MIX", seq.playing ? C_GRAY : C_WARN);
     }
     for (i = 0; i < 4; i++) {
         const knob_t *kn = &k[i];
@@ -6127,7 +6208,7 @@ static void draw_knobs(void)
         int cx = i * 60 + 30, val = kget(kn), m = kmax(kn), touched = ui.touched == i;
         uint16_t col = C_KNOB(i);                     /* each knob its own colour, everywhere */
         const x0x_param_t *d = kn->kind == K_PARAM || kn->kind == K_SEND ? engine_param(kn->t, kn->v, kn->i) : 0;
-        if (i)
+        if (i && !(ui.page == P_FX && ui.fx == FX_PERFORM && i > 1))
             cv_rect(i * 60, 14, 1, 50, C_LINE);
         if (kn->kind == K_NONE)
             continue;
@@ -6146,7 +6227,7 @@ static void draw_knobs(void)
             cell_value(cx, vc(&FONT_B, 32, 13), num, unit, col);
             continue;
         }
-        if ((d && d->names && d->max < 12) || kn->kind == K_STALLS) {   /* a switch: its positions as pips */
+        if ((d && d->names && d->max < 12) || kn->kind == K_STALLS || kn->kind == K_FXPOS || kn->kind == K_GLOROW) {   /* a switch: its positions as pips */
             int n = m + 1, q, pw = n > 6 ? 3 : 6, gap = 2, w0 = n * (pw + gap) - gap;
             for (q = 0; q < n; q++)
                 box(cx - w0 / 2 + q * (pw + gap), 33, pw, 9, q == val ? col : C_LINE);
@@ -6205,14 +6286,15 @@ static void leds(void)
                 else if ((int)i != ui.voice && sm_any(dp->hit[veng((int)i)]) && !mu)
                     d |= 1u << BLACK_KEY[i];
             }
-        } else if (syn_seq()) {                        /* the synth's SEQ: the steps with notes, the playhead blinking */
-            int ph = view_ph(), b0 = bar0();
-            for (i = 0; i < 16; i++) {
-                int on = synp_any(b0 + (int)i);
-                if ((int)i == ph)
-                    on = !on;
+        } else if (sedit && ui.page == P_SEQ) {        /* 1.8: STEP EDIT: the keys of the step's notes bright, the */
+            for (i = 0; i < NKEYS; i++) {              /* scale (MODE on) dim: a note is found to take it off */
+                int j, n = knote((int)i), on = 0;
+                for (j = 0; j < SYNP_N; j++)
+                    on |= synp()->note[sedit_pos][j] == n;
                 if (on)
-                    k |= 1u << WHITE_KEY[i];
+                    k |= 1u << i;
+                else if (proj.set.harm[2] && scale_degree(n, proj.set.harm[0], proj.set.harm[1]) >= 0)
+                    d |= 1u << i;
             }
         } else if (proj.set.harm[2]) {                 /* (MODE OFF: no scale on the keys) */
             for (i = 0; i < NKEYS; i++) {              /* the keyboard: SEL's scale dim, its key bright */

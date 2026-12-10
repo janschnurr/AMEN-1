@@ -13,7 +13,7 @@ expect step0.2 0
 press FX
 wait 500
 release FX
-turn SELECT 9
+turn K1 9
 expect page 8
 expect fx 6
 # stopped: said, nothing held

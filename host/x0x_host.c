@@ -509,6 +509,8 @@ static void wav_close(void)
 static double audio_due_ms;
 static uint32_t ui_due;
 static double render_ns_total, render_budget_ns_total, ui_ns_total, ui_ns_max;
+extern uint32_t ui_fbox_px;
+static uint32_t ui_fbox_max;
 static uint32_t ui_frames;
 /* instructions the kernel counted in engine_render (Felucca's tests/regress.c measure: the same
  * on every run, unlike wall time): per sample overall, and the worst block */
@@ -645,7 +647,10 @@ static void run_ms(uint32_t ms)
             ui_due = now_ms;                         /* asked again each ms (a touch asks for the next one now) */
             {                                        /* AMEN-1: a frame's drawing cost (X0X_PROFILE prints it) */
                 double f0 = now_ns(), fd;
+                ui_fbox_px = 0;
                 ui_frame();
+                if (ui_fbox_px > ui_fbox_max)
+                    ui_fbox_max = ui_fbox_px;
                 fd = now_ns() - f0;
                 qa_check();
                 ui_ns_total += fd;
@@ -1029,6 +1034,9 @@ static int expect(const char *what, const char *val)
         got = ui.page;
     else if (!strcmp(what, "kit"))                  /* the drum machine playing: 0 the 909, 1 the 808 */
         got = kit();
+    else if (!strcmp(what, "boxpx"))                /* AMEN-1 1.8: the most pixels one frame's rounded boxes covered
+                                                     * since uireset (the screen: 57600) */
+        got = (int)ui_fbox_max;
     else if (!strcmp(what, "inst"))                 /* AMEN-1: the drum instrument (0 808, 1 909, 2 707, 3 606, 4 SP-12) */
         got = ui.inst[M_DRUM];
     else if (!strcmp(what, "bars"))                 /* AMEN-1: the beat's bars (1, 2, 4) */
@@ -1462,6 +1470,8 @@ int main(int argc, char **argv)
                             proj.pat[p].drum[k].hit[v][w] = r;
                         }
             mark_dirty();
+        } else if (!strcmp(cmd, "uireset")) {          /* uireset: boxpx counts from here */
+            ui_fbox_max = 0;
         } else if (!strcmp(cmd, "inst")) {              /* inst N: straight to an instrument of PRESETS' old row (the
                                                          * kits, then every synth), as SELECT + PRESETS would */
             inst_pend = (int8_t)atoi(a);

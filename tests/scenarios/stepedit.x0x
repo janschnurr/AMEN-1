@@ -1,16 +1,20 @@
-# 1.7: STEP EDIT. On a synth track's SEQ a tapped white key chooses its step (nothing is cleared); REC while stopped
-# edits that step: each key adds its note (its chord), again takes it off; KNOB 1 moves to another step, KNOB 2
-# sets the length (of the step's notes too). REC again: done. PLAY from STEP EDIT records live.
+# STEP EDIT (1.7; 1.8: the step on KNOB 1 only, the keys always notes). REC while stopped on a synth track's SEQ
+# edits a step: each key adds its note (its chord), again takes it off, and the step's notes light their keys;
+# KNOB 1 the step, KNOB 2 the length (of the step's notes too). REC again: done. PLAY from STEP EDIT records live.
 wait 300
 inst 10
 wait 400
 tap SEQ
 expect page 2
-# step 13 chosen (bar 1: white key 13)
+# on SEQ a key plays, it chooses no step
 tapkey w12
+expect snote12.0 0
+# REC: STEP EDIT; KNOB 1 to step 13
 tap REC
 expect page 2
 expect rec 0
+turn K1 -40
+turn K1 12
 # three keys one after another: they add up
 tapkey w0
 tapkey w2
@@ -35,7 +39,7 @@ tapkey w5
 expect snote4.0 50
 expect slen4.0 8
 shot stepedit.png
-# REC: done; a tap on SEQ only chooses, nothing is cleared
+# REC: done; a key on SEQ plays, nothing is cleared
 tap REC
 expect page 2
 tapkey w4

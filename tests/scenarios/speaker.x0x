@@ -21,9 +21,9 @@ expect peak_db_min -30
 # SPEAKER ON (GLO, the second row), nothing plugged: plays
 jack 0
 tap GLO
-turn SELECT 1
+turn K1 2
 expect glosel 13
-turn K1 1
+turn K2 1
 tap GLO
 wait 400
 peakreset
@@ -31,7 +31,7 @@ wait 500
 expect peak_db_min -30
 # and OFF again: silent
 tap GLO
-turn K1 -1
+turn K2 -1
 tap GLO
 wait 300
 peakreset

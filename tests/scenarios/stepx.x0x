@@ -1,4 +1,5 @@
-# 1.7: each step's velocity and nudge. On SEQ a white key tapped turns a step on / off (the synth's: chooses it);
+# 1.7: each step's velocity and nudge. On SEQ a white key tapped turns a drum step on / off (1.8: the synth's in
+# STEP EDIT, its step on KNOB 1);
 # held, KNOB 1 is its velocity and KNOB 2 its nudge (sixteenths of a step, early or late); let go after turning:
 # it stays. They play back off the grid; saved with the beat.
 wait 300
@@ -54,20 +55,25 @@ wait 1400
 tap PLAY
 tap REC
 expect snote3.0 41
+# 1.8: as played, off the grid (REC QUANTIZE OFF): the step's nudge took it
+expect sx3 >0
 tap SEQ
 expect page 2
-key w3 down
-wait 50
-turn K2 -3
-turn K1 -4
-key w3 up
+# 1.8: STEP EDIT: KNOB 1 the step, KNOB 3 its velocity, KNOB 4 its nudge
+tap REC
+turn K1 -40
+turn K1 3
+turn K3 -4
+turn K4 -14
+turn K4 4
+tap REC
 expect snote3.0 41
 expect sx3 220
 tap PLAY
 wait 1950
 tap PLAY
 expect nudged 7 >3
-# a synth step tapped: only chosen, kept (notes go off in STEP EDIT)
+# 1.8: on the synth's SEQ a key plays: the step keeps its notes
 tapkey w3
 expect snote3.0 41
 # saved and back

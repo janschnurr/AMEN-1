@@ -62,6 +62,9 @@ typedef struct {
                                           * set = saved. Older projects: 0, taken from syn_sel */
     uint8_t spk_on;                      /* AMEN-1 1.7: GLO's SPEAKER, 1 = ON. Off unless switched on (spk_off before
                                           * it is no longer read: every project starts with the speaker off) */
+    uint8_t rec_quant;                   /* AMEN-1 1.8: GLO's REC QUANTIZE, 1 = ON (REC puts a press on the nearest
+                                          * 16th). Older projects: 0, OFF: a press goes where it was played (its
+                                          * step and that step's nudge) */
 } settings_t;
 
 /* the song and the motion lanes: one blob, split across OBJ_SONG and OBJ_MOTION */

@@ -68,7 +68,7 @@ turn PRESET -1
 wait 350
 expect kit 1
 expect step0.9 1
-# FX tapped: the track's; held: the global ones, SELECT their slot
+# FX tapped: the track's; held: the global ones, KNOB 1 their slot (a four-knob slot: two stops)
 tap FX
 expect page 8
 expect fx 0
@@ -79,16 +79,16 @@ release FX
 expect fx 1
 wait 100
 shot fx_filter.png
-turn SELECT 1
+turn K1 1
 expect fx 2
 shot fx_color.png
-turn SELECT 1
+turn K1 2
 expect fx 3
 shot fx_delay.png
-turn SELECT 1
+turn K1 2
 expect fx 4
 shot fx_space.png
-turn SELECT 1
+turn K1 2
 expect fx 5
 wait 100
 shot fx_pump.png
@@ -142,7 +142,7 @@ expect page 0
 # GLO: the settings, and back
 tap GLO
 expect page 9
-turn SELECT 3
+turn K1 4
 expect glosel 6
 wait 50
 shot glo.png

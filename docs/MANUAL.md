@@ -59,7 +59,7 @@ The three encoders at the top left:
 
 | Encoder | Does |
 |---|---|
-| **SELECT** (on HOME) | the **track**: **DRUM · BASS · CHORDS · LEAD**, at once. Each track keeps its instrument, preset, knobs and notes; the others play on. (On other pages SELECT picks what the page holds: the drum voice on EDIT and SEQ, the FX slot, the GLO row.) |
+| **SELECT** | the **track**: **DRUM · BASS · CHORDS · LEAD**, at once, on every page (the page stays; ENV, LFO and ARP go to HOME on the drums). Each track keeps its instrument, preset, knobs and notes; the others play on. The drum voice is picked with its black key. |
 | **PRESETS** | the instrument in the track: DRUM the kits **808 · 909 · 707 · 606 · SP-12**; BASS SUB, REESE, 808 BASS, ACID, FM; CHORDS the KEYS and PADS (RHODES … FM PAD); LEAD BELL … NYLON. It changes at once, each click; the top line shows the instrument and a dot for each in the track. |
 | **ALGORITHM** | the instrument's preset: its factory presets (lists in sections 4 and 5), then **USER 1–4**, your own |
 
@@ -103,7 +103,7 @@ pumpkin.** Every value on the screen is drawn in the colour of the knob that cha
 | **LFO** | Nothing (it says so) | LFO (not on ACID) |
 | **ARP** | Nothing (it says so) | Arpeggiator and chords (not on ACID) |
 | **SEL** | Key and scale (for every track) | same |
-| **FX** | **Tapped:** this track's effects. **Held:** the global effects (SELECT picks the slot) | same |
+| **FX** | **Tapped:** this track's effects. **Held:** the global effects (KNOB 1 scrolls through them) | same |
 | **GLO** | Settings; again: back | same |
 | **SAVE** | Save now | same |
 | **PLAY** | Start and stop | same |
@@ -211,8 +211,10 @@ are kept: turn it up again and they come back as they were. Live recording recor
 
 ![BARS: the beat made two bars long, OCT+ to bar 2, a snare fill added there; the strip over the grid shows the bar playing.](img/amen-bars.gif "Two bars")
 
-**Live record:** press REC, then PLAY, and play the pads (in DRUM). Each hit lands on the
-nearest 16th: a little early counts for the next step. Press REC again to stop recording.
+**Live record:** press REC, then PLAY, and play the pads (in DRUM). Each hit is kept **as you played
+it**: on its nearest step, with that step's nudge set to how early or late it came (up to 7/16 of a step,
+so the feel stays). Want it tight on the grid instead? Set GLO > **REC QUANTIZE** to ON. Press REC
+again to stop recording.
 
 **Tap tempo:** on the home page, tap HOME in time. From the third tap the tempo follows (60–200
 BPM). The first HOME from another page only takes you home.
@@ -326,24 +328,25 @@ play and record the track SELECT is on; each keeps its own synth, preset and kno
 on. Record a bass on REESE, turn SELECT to CHORDS and record RHODES chords over it, then a lead. The three share eight voices: a bass and a lead
 keep one each, a chord gets the rest.
 
-Press **REC**, then **PLAY**, and play the keys: each key's notes (its whole chord with CHORD on) land on the nearest 16th, as the pads do, and
-each note keeps as long as you held it. Up to six notes per step. Press REC again to stop.
+Press **REC**, then **PLAY**, and play the keys: each key's notes (its whole chord with CHORD on) are kept as you played them, as the pads are
+(GLO > REC QUANTIZE ON: on the grid), and each note keeps as long as you held it. Up to six notes per step. Press REC again to stop.
 
 The beat plays each layer back on its synth, also while you are on a kit, as if the keys were pressed
 again: with the arp on, the arp plays the layer you are on; on ACID, the 303 plays the bass. Change the
 synth within a layer and its notes play on the new one. They are saved with the
 beat, follow BARS like the drums, and CLEAR BEAT (GLO) clears them too.
 
-**Step edit: notes without playing in time.** On the synth track's SEQ, **tap a white key** to choose
-its step. Stop the beat and press **REC**: the roll marks the step in red. Now **each key you press adds
-its note** to the step (with CHORD on, its chord); press it again and the note goes off. Up to six notes.
-**KNOB 1 (STEP)** moves to another step, **KNOB 2 (LENGTH)** says how many steps the notes last, and turns
-the step's notes longer or shorter too, so a chord can ring over a bar. REC again ends it; PLAY instead
-starts live recording. Notes only go off in step edit.
+**Step edit: notes without playing in time.** On the synth track's SEQ, stop the beat and press
+**REC**: the roll marks a step in red. **KNOB 1 (STEP)** chooses the step; the screen names its notes and
+**their keys light up**. Now **each key you press adds its note** to the step (with CHORD on, its
+chord); press a lit key again and its note goes off. Up to six notes. **KNOB 2 (LENGTH)** says how many
+steps the notes last, and turns the step's notes longer or shorter too, so a chord can ring over a bar.
+**KNOB 3** is the step's **velocity**, **KNOB 4** its **nudge**. REC again ends it; PLAY instead starts
+live recording. Notes only go off in step edit.
 
 **SEQ** in SYNTH shows the layer you are on as a roll, the other layers' notes as faint outlines behind: a column per step of the bar, higher notes higher, the lowest
-and highest named on the left. A **white key** tapped chooses its step (for step edit); **held**, KNOB 1 and KNOB 2 set the step's
-velocity and nudge, as on the drums. **BAR** (KNOB 3) pages the bars.
+and highest named on the left. The keys play the track as on HOME (steps are chosen in step edit, on KNOB 1).
+**BAR** (KNOB 3) pages the bars.
 SEQ again goes to the MIXER.
 
 ---
@@ -354,11 +357,19 @@ SEQ again goes to the MIXER.
 
 **Tap FX** for the effects of the track you are on (DRUM, BASS, CHORDS or LEAD): its own FILTER and
 DRIVE, and how much of it goes into the delay and the space. **Hold FX** for the global effects, which
-work on the whole mix; SELECT picks their slot (FILTER, COLOR, DELAY, SPACE, PUMP, PERFORM).
+work on the whole mix. There, **KNOB 1 (EFFECT)** scrolls through them as a list (FILTER, COLOR, DELAY,
+SPACE, PUMP, PERFORM) and KNOBS 2–4 turn the effect's settings. COLOR, DELAY and SPACE have four
+settings: KNOB 1 stops twice on them, first on the first three, then (shown as COLOR+, DELAY+, SPACE+) on
+the last three. SELECT stays the track.
 
-| Slot | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 | Picture |
+The track's effects (FX tapped): **KNOB 1** FILTER (the track's own DJ filter: left low-pass, right
+high-pass, middle off), **KNOB 2** DRIVE, **KNOB 3** DELAY and **KNOB 4** SPACE (how much goes in). The
+picture is the track as a tone, the filter's curve over it, the other three small below.
+
+The global effects, setting by setting (KNOBS 2–4 show three of them at a time):
+
+| Effect | 1st | 2nd | 3rd | 4th | Picture |
 |---|---|---|---|---|---|
-| *track* (FX tapped) | FILTER (the track's own DJ filter: left low-pass, right high-pass, middle off) | DRIVE | DELAY (how much goes in) | SPACE (how much goes in) | the track as a tone, the filter's curve over it; the other three small below |
 | FILTER | FILTER (TYPE DJ: left low-pass, right high-pass, middle off) or CUTOFF (LP, BP, HP) | RESO | TYPE: DJ, LP, BP, HP | | the filter's curve over the spectrum, and your sound through it |
 | COLOR | DRIVE | TYPE: OFF, DIODE, SOFT, SAT, FUZZ, PDIST, FOLD, CRUSH, TAPE | WOBBLE (wow and flutter, as a worn tape) | COMP | your sound's wave through the character; tape reels for TAPE and WOBBLE |
 | DELAY | TIME | FEEDBACK | TONE | PING (the echoes left and right) | the echoes, spaced by the time, pulsing in its rhythm |
@@ -377,7 +388,7 @@ memory for one of each. Each track's volume is on the MIXER (SEQ twice).
 
 ![FX PERFORM: white keys held, REPEAT 1/8 and then ECHO THROW light up while the beat stutters.](img/amen-perform.gif "FX, the PERFORM slot")
 
-On the PERFORM slot (hold FX, then SELECT to PERFORM) the white keys 1–8 are effects for the whole
+On the PERFORM slot (hold FX, then KNOB 1 to PERFORM) the white keys 1–8 are effects for the whole
 mix, over every track. They work on what plays: with the beat stopped they say PLAY FIRST. **Hold** a key: the effect
 plays; let go: it stops (even if you have left the page in between).
 
@@ -401,14 +412,15 @@ warms the whole mix.
 
 ![GLO: the settings as a list, the selected row lit.](img/amen-glo.png "Settings")
 
-GLO opens the settings. **SELECT** moves through the rows, **KNOB 1** changes the value. Rows
+GLO opens the settings. **KNOB 1** moves through the rows, **KNOB 2** changes the value. Rows
 that do something (CLEAR BEAT, FACTORY RESET) ask for a second turn within two seconds, so
-nothing happens by accident. **MIDI** and **SYSTEM** open a list of their own (turn KNOB 1; BACK
+nothing happens by accident. **MIDI** and **SYSTEM** open a list of their own (turn KNOB 2; BACK
 on top goes back). GLO again leaves.
 
 | Row | What it does |
 |---|---|
 | CLEAR BEAT | Every step off (turn twice) |
+| REC QUANTIZE | OFF (default): live recording keeps your timing (the step and its nudge). ON: every hit and note on the nearest 16th |
 | SPEAKER | OFF (default): silent unless headphones or a cable are in the jack; or ON (the FM-1 cannot switch its speaker off on its own; USB audio always plays) |
 | OUTPUT | NORMAL, or LOUD (6 dB hotter) |
 | KEY VELOCITY | How hard every played note sounds: SOFT, MEDIUM, HARD. The FM-1's keys are plain switches and cannot tell how hard they are struck; the FM sounds get brighter with HARD |

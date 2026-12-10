@@ -81,10 +81,10 @@ GIFS = {
     "scale": ["wait 300", "inst 5", "wait 400", "tap SEL", rec(400), knob("K1", 5, 20), rec(400),
               knob("K2", 2, 10), rec(600)],
     # FX: the delay slot under a beat, the time and feedback turned
-    "fx": BEAT + ["tap PLAY", "press FX", "wait 500", "release FX", "turn SELECT 2 1", rec(600), knob("K2", 30, 16), rec(400),
-                  knob("K1", -3, 10), rec(900)],
+    "fx": BEAT + ["tap PLAY", "press FX", "wait 500", "release FX", "turn K1 3 1", rec(600), knob("K3", 30, 16), rec(400),
+                  knob("K2", -3, 10), rec(900)],
     # PERFORM: a white key held repeats the beat
-    "perform": BEAT + ["tap PLAY", "press FX", "wait 500", "release FX", "turn SELECT 5 1", rec(700), "key w1 down", rec(900), "key w1 up",
+    "perform": BEAT + ["tap PLAY", "press FX", "wait 500", "release FX", "turn K1 8 1", rec(700), "key w1 down", rec(900), "key w1 up",
                        rec(300), "key w6 down", rec(900), "key w6 up", rec(400)],
     # SAVE winds a tape
     "save": BEAT + ["wait 300", "tap SAVE", rec(1100)],

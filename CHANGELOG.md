@@ -2,6 +2,24 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.8.0 – 2026-12-10
+
+- **Fixed: the FM-1 froze on the MIXER while synth tracks played.** The mixer drew a synth track's meter
+  from its raw level instead of 0–1, a bar millions of pixels tall; drawing it took seconds per frame
+  and everything hung. Now the meter is right, and no box is ever drawn larger than the screen.
+- **Recording keeps your timing.** Live recording (drums and synth) no longer snaps to the 16ths: each hit
+  goes on its nearest step with that step's nudge set to how early or late you played it. GLO > **REC
+  QUANTIZE** ON brings back the tight grid.
+- **SELECT is always the track** (DRUM · BASS · CHORDS · LEAD), on every page, and the page stays (on the
+  drums ENV, LFO and ARP go to HOME). The drum voice is picked with its black key.
+- **Global FX on KNOB 1:** hold FX, then KNOB 1 (EFFECT) scrolls through FILTER, COLOR, DELAY, SPACE, PUMP
+  and PERFORM; KNOBS 2–4 turn three settings at a time. COLOR, DELAY and SPACE have two stops each
+  (COLOR+ and so on for the fourth setting), so nothing was dropped.
+- **GLO on the knobs:** KNOB 1 the row, KNOB 2 its value.
+- **Step edit, not blind any more:** the step is chosen on KNOB 1 only; the screen names its notes and
+  their keys light up, so a note is found to take it off. KNOB 3 is the step's velocity, KNOB 4 its nudge.
+  On the synth track's SEQ the keys now play the track (they no longer choose steps).
+
 ## 1.7.0 – 2026-12-10
 
 - **Three synth layers: bass, chords and lead over the drums.** The beat now holds three lines of synth

@@ -1,0 +1,26 @@
+# 1.8: the MIXER while synth tracks play. 1.7.0 drew a layer's meter from its raw level (up to 20000, not 0..1):
+# a fader a million rows tall, and the FM-1 hung. A frame's boxes stay about the screen's size.
+wait 300
+tapkey w0
+tapkey w4
+inst 10
+wait 400
+tap REC
+tap PLAY
+key 0 down
+key 4 down
+key 7 down
+wait 1000
+key 0 up
+key 4 up
+key 7 up
+tap REC
+tap SEQ
+tap SEQ
+expect page 3
+wait 500
+uireset
+wait 3000
+expect boxpx <120000
+shot mixplay.png
+tap PLAY
