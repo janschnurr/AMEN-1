@@ -3315,123 +3315,325 @@ static void mknob(float cx, float cy, float r, float v, uint16_t ring, uint16_t 
     disc(cx, cy, r, ring);
     cv_line((int32_t)cx, (int32_t)cy, (int32_t)(cx + fm_cosf(a) * (r - 0.5f)), (int32_t)(cy + fm_sinf(a) * (r - 0.5f)), ind);
 }
-static void msteps(int32_t x0, int32_t y, int32_t w, int32_t h, int32_t gap, const uint16_t grp[4], int led)
+static float hitv(int role) { return muted(role) ? 0.0f : fade(hit_age(role), 160.0f); }
+
+/* The machines keep the originals' layouts one to one (the user's call, 2026-12-11: recognised at a
+ * glance), drawn flat in our own shapes: no logos, no photos. Knobs follow the voices' pots, faders
+ * their levels, a hit lights its voice, the selected voice is pink, the keys run with the playhead */
+static float bpm01(void) { return fm_clampf((seq.bpm - 60.0f) / 140.0f, 0.0f, 1.0f); }
+static void cknob(float cx, float cy, float r, float v, uint16_t body, uint16_t cap, uint16_t ind)
 {
-    const dpart_t *d = drums();
-    int c, ph = view_ph(), b0 = bar0();
+    float a = 2.356f + v * 4.712f;
+    disc(cx, cy, r, body);
+    if (cap != body)
+        disc(cx, cy, r - 1.4f, cap);
+    cv_line((int32_t)cx, (int32_t)cy, (int32_t)(cx + fm_cosf(a) * (r - 0.3f)), (int32_t)(cy + fm_sinf(a) * (r - 0.3f)), ind);
+}
+static uint16_t vtint(int role, uint16_t base)          /* a voice's colour: selected pink, lit by a hit */
+{
+    if (role < 0)
+        return base;
+    if (muted(role))
+        return blend(base, C_DIM, 10);
+    return blend(role == ui.voice ? C_DRUM : base, C_ACT, (int)(hitv(role) * 12.0f));
+}
+static float vpot(int role, const char *p) { return role < 0 ? 0.7f : pot01(kit_target(), veng(role), p); }
+static int kstep(int c) { return sm_get(drums()->hit[veng(ui.voice)], bar0() + c); }
+/* 16 step keys: base colour per group of four, a LED over each (lit: the selected voice's steps) */
+static void keys16(int32_t x0, float pitch, int32_t y, int32_t w, int32_t h, const uint16_t grp[4], uint16_t led_off, int ledh)
+{
+    int c, ph = view_ph();
     for (c = 0; c < 16; c++) {
-        int32_t x = x0 + c * (w + gap) + (c >> 2) * gap;
-        int on = sm_get(d->hit[veng(ui.voice)], b0 + c);
-        if (led) {                                     /* a key with its LED over it (909) */
-            box(x, y + 4, w, h - 4, grp[c >> 2]);
-            box(x + w / 2 - 1, y, 3, 2, c == ph ? C_ACT : on ? C_REC : dim(C_REC, 4));
-        } else
-            box(x, y, w, h, c == ph ? C_ACT : on ? blend(grp[c >> 2], C_INK, 8) : grp[c >> 2]);
+        int32_t x = x0 + (int32_t)((float)c * pitch);
+        int on = kstep(c);
+        uint16_t k = grp[c >> 2];
+        box(x, y, w, h, c == ph ? blend(k, C_ACT, 9) : k);
+        cv_rect(x + w / 2 - 1, y + 2, 3, ledh, c == ph ? C_ACT : on ? RGB(255, 46, 36) : led_off);
     }
 }
-static float hitv(int role) { return muted(role) ? 0.0f : fade(hit_age(role), 160.0f); }
 
 static void mach_808(void)
 {
-    uint16_t grp[4] = {dim(C_DRUM, 12), dim(C_WARN, 12), dim(C_WARN, 8), dim(C_INK, 10)};
-    int r;
-    box(4, 2, 232, 82, dim(C_LINE, 14));                 /* the body */
-    cv_rect(4, 48, 232, 1, C_BG);
-    text_c(30, vc(&FONT_B, 54, 16), &FONT_B, "808", C_INK);
-    for (r = 0; r < NROLE; r++) {                        /* a column of pots per voice: level, tune, decay */
-        float cx = 21.5f + (float)r * 21.0f, h = hitv(r);
-        int t = kit_target(), e = veng(r);
-        uint16_t ring = r == ui.voice ? C_DRUM : dim(C_INK, 6), ind = C_BG;
-        if (h > 0.05f)
-            box((int32_t)cx - 9, 5, 18, 40, dim(C_ACT, (int)(h * 8.0f)));
-        mknob(cx, 13.5f, 5.5f, pot01(t, e, "Level"), muted(r) ? C_DIM : blend(ring, C_ACT, (int)(h * 12.0f)), ind);
-        mknob(cx, 28.5f, 4.0f, pot01(t, e, "Tune"), dim(C_INK, 5), ind);
-        mknob(cx, 40.5f, 4.0f, pot01(t, e, "Decay"), dim(C_INK, 5), ind);
+    /* columns as on the panel: AC BD SD LT MT HT RS CP CB CY OH CH; rows level, tone/tune, decay */
+    static const int8_t role[12] = {-1, R_BD, R_SD, R_LT, R_MT, R_HT, R_RS, R_CP, R_X2, R_X1, R_OH, R_CH};
+    static const uint8_t row2[12] = {0, 1, 1, 2, 2, 2, 0, 0, 0, 1, 0, 0};   /* 1 tone, 2 tune */
+    static const uint8_t row3[12] = {0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0};   /* decay / snappy */
+    const uint16_t body = RGB(40, 36, 38), knob = RGB(14, 12, 14), cap = RGB(240, 176, 60), cream = RGB(232, 222, 192),
+                   org = RGB(240, 104, 40), rule = RGB(78, 70, 72);
+    const uint16_t grp[4] = {RGB(232, 62, 44), RGB(246, 138, 46), RGB(244, 214, 64), RGB(236, 234, 222)};
+    int i;
+    box(4, 2, 232, 82, body);
+    rframe(7, 5, 46, 30, 2, org);                                   /* the write / select block, tempo below */
+    cknob(19.5f, 15.5f, 5.0f, 0.3f, knob, knob, org);
+    cknob(40.5f, 15.5f, 5.0f, (float)ui.voice / 10.0f, knob, knob, org);
+    disc(22.0f, 46.0f, 9.0f, rule);
+    cknob(22.0f, 46.0f, 7.5f, bpm01(), knob, knob, org);
+    cknob(43.5f, 47.5f, 3.5f, 0.5f, knob, knob, cream);
+    for (i = 0; i < 12; i++) {
+        float cx = 62.5f + (float)i * 14.6f;
+        int r = role[i];
+        if (i)
+            cv_rect((int32_t)(cx - 7.3f), 5, 1, 30, rule);
+        if (r >= 0 && hitv(r) > 0.05f)
+            box((int32_t)cx - 6, 5, 13, 30, dim(C_ACT, (int)(hitv(r) * 6.0f)));
+        cknob(cx, 10.5f, 4.0f, vpot(r, "Level"), knob, vtint(r, cap), C_INK);
+        if (row2[i])
+            cknob(cx, 20.5f, 3.4f, vpot(r, row2[i] == 1 ? "Tone" : "Tune"), knob, C_INK, knob);
+        else if (i >= 3 && i <= 7)
+            cv_rect((int32_t)cx - 1, 25, 3, 5, knob);                /* the conga / clave switches */
+        if (row3[i])
+            cknob(cx, 29.5f, 3.4f, vpot(r, "Decay"), knob, C_INK, knob);
+        box((int32_t)cx - 6, 36, 13, 5, vtint(r, cream));           /* the voice's label */
     }
-    msteps(54, 58, 9, 18, 2, grp, 0);
+    text_r(214, vc(&FONT_T, 42, 9), &FONT_T, "808", org);
+    cv_rect(56, 51, 160, 1, org);
+    cknob(226.5f, 46.5f, 5.0f, 0.75f, knob, knob, org);
+    box(6, 55, 228, 28, RGB(116, 110, 106));                         /* the grey key strip */
+    box(10, 62, 20, 15, cream);                                       /* start / stop */
+    for (i = 0; i < 16; i += 2)                                       /* the scale bars */
+        cv_rect(37 + (int32_t)((float)i * 11.0f), 57, 20, 2, RGB(150, 144, 140));
+    for (i = 0; i < 16; i += 4)
+        cv_rect(37 + (int32_t)((float)i * 11.0f), 60, 42, 1, RGB(150, 144, 140));
+    keys16(37, 11.0f, 64, 9, 14, grp, RGB(90, 30, 26), 2);
+    box(219, 62, 12, 15, cream);                                      /* tap */
 }
 
 static void mach_909(void)
 {
-    uint16_t grp[4] = {dim(C_INK, 8), dim(C_INK, 8), dim(C_INK, 8), dim(C_INK, 8)};
-    int r;
-    box(4, 2, 232, 82, dim(C_AMB, 4));                   /* silver-grey body, a dark band for the voices */
-    box(8, 6, 224, 40, dim(C_LINE, 12));
-    for (r = 0; r < NROLE; r++) {
-        float cx = 20.5f + (float)r * 20.0f, h = hitv(r);
-        int t = kit_target(), e = veng(r);
-        mknob(cx, 15.5f, 5.0f, pot01(t, e, "Tune"), dim(C_INK, 9), C_BG);
-        mknob(cx, 31.5f, 5.0f, pot01(t, e, "Level"), r == ui.voice ? C_DRUM : dim(C_INK, 9), C_BG);
-        box((int32_t)cx - 4, 40, 9, 3, h > 0.05f ? blend(C_REC, C_INK, (int)(h * 8.0f)) : dim(C_REC, 4));
+    /* sections as on the panel (units of 13 px): accent 1, then two each: BD SD LT MT HT RS/CP HH CY */
+    static const int8_t sec_role[9] = {-1, R_BD, R_SD, R_LT, R_MT, R_HT, R_CP, R_CH, R_X1};
+    typedef struct { int8_t sec, col, row, role; const char *pot; } k9_t;
+    static const k9_t K[] = {
+        {0, 0, 1, -1, "Level"},
+        {1, 0, 0, R_BD, "Tune"}, {1, 1, 0, R_BD, "Level"}, {1, 0, 1, R_BD, "Attack"}, {1, 1, 1, R_BD, "Decay"},
+        {2, 0, 0, R_SD, "Tune"}, {2, 1, 0, R_SD, "Level"}, {2, 0, 1, R_SD, "Tone"}, {2, 1, 1, R_SD, "Snappy"},
+        {3, 0, 0, R_LT, "Tune"}, {3, 1, 0, R_LT, "Level"}, {3, 0, 1, R_LT, "Decay"},
+        {4, 0, 0, R_MT, "Tune"}, {4, 1, 0, R_MT, "Level"}, {4, 0, 1, R_MT, "Decay"},
+        {5, 0, 0, R_HT, "Tune"}, {5, 1, 0, R_HT, "Level"}, {5, 0, 1, R_HT, "Decay"},
+        {6, 0, 0, R_RS, "Level"}, {6, 1, 0, R_CP, "Level"},
+        {7, 1, 0, R_CH, "Level"}, {7, 0, 1, R_CH, "Decay"}, {7, 1, 1, R_OH, "Decay"},
+        {8, 0, 0, R_X1, "Level"}, {8, 1, 0, R_X2, "Level"}, {8, 0, 1, R_X1, "Tune"}, {8, 1, 1, R_X2, "Tune"},
+    };
+    const uint16_t body = RGB(204, 202, 194), navy = RGB(64, 72, 92), knob = RGB(36, 40, 56), org = RGB(250, 128, 40),
+                   cream = RGB(238, 232, 210), line = RGB(160, 158, 150), key = RGB(228, 224, 210);
+    const uint16_t grp[4] = {key, key, key, key};
+    const float u = 13.1f, x0 = 9.0f;
+    char t[8];
+    int i;
+    box(4, 2, 232, 82, body);
+    for (i = 0; i < 9; i++) {                                         /* the section headers */
+        float a = x0 + (i ? (float)(2 * i - 1) : 0.0f) * u, w = (i ? 2.0f : 1.0f) * u;
+        int r = sec_role[i], hit = r >= 0 && (hitv(r) > 0.05f || (i == 6 && hitv(R_RS) > 0.05f) || (i == 7 && hitv(R_OH) > 0.05f) ||
+                                             (i == 8 && hitv(R_X2) > 0.05f));
+        int sel = r >= 0 && (r == ui.voice || (i == 6 && ui.voice == R_RS) || (i == 7 && ui.voice == R_OH) || (i == 8 && ui.voice == R_X2));
+        cv_rect((int32_t)a, 4, (int32_t)w - 1, 3, hit ? C_ACT : sel ? C_DRUM : navy);
+        cv_rect((int32_t)(a + w) - 1, 4, 1, 30, line);
     }
-    text_r(230, vc(&FONT_T, 50, 10), &FONT_T, "909", dim(C_INK, 8));
-    msteps(10, 62, 10, 18, 3, grp, 1);
+    for (i = 0; i < (int)(sizeof K / sizeof K[0]); i++) {
+        float a = x0 + (K[i].sec ? (float)(2 * K[i].sec - 1) : 0.0f) * u;
+        float cx = a + ((float)K[i].col + 0.5f) * u - 0.5f, cy = K[i].row ? 26.5f : 15.5f;
+        int r = K[i].role;
+        cknob(cx, cy, 4.0f, vpot(r, K[i].pot), r == ui.voice ? C_DRUM : knob, r == ui.voice ? C_DRUM : knob,
+              hitv(r < 0 ? 0 : r) > 0.05f && r >= 0 ? C_ACT : org);
+    }
+    box(10, 39, 12, 11, cream);                                       /* start, stop, the tempo LEDs */
+    box(25, 39, 12, 11, cream);
+    box(41, 39, 26, 11, RGB(96, 14, 14));
+    put_i(t, (int32_t)(seq.bpm + 0.5f));
+    text_c(54, vc(&FONT_T, 39, 11), &FONT_T, t, RGB(255, 70, 50));
+    cknob(80.5f, 44.5f, 6.0f, bpm01(), knob, knob, org);
+    for (i = 0; i < 15; i++) {                                        /* track / pattern / mode keys */
+        int32_t x = 94 + i * 7 + (i >= 4) * 4 + (i >= 8) * 4;
+        box(x, 40, 5, 5, RGB(214, 196, 190));
+        cv_rect(x + 2, 41, 1, 1, RGB(200, 60, 50));
+    }
+    cv_rect(94, 48, 26, 2, org);
+    cv_rect(126, 48, 26, 2, org);
+    cv_rect(158, 48, 40, 2, org);
+    box(203, 39, 11, 11, cream);                                      /* enter / total accent */
+    cknob(226.5f, 44.5f, 5.5f, 0.8f, knob, knob, org);
+    rframe(8, 54, 22, 28, 2, line);                                   /* the left key block */
+    for (i = 0; i < 6; i++)
+        box(11 + (i & 1) * 9, 57 + (i >> 1) * 8, 6, 5, RGB(214, 210, 198));
+    cv_rect(33, 55, 199, 2, navy);                                    /* the scale bars */
+    cv_rect(33, 58, 199, 2, navy);
+    cv_rect(33, 61, 199, 2, navy);
+    keys16(34, 12.4f, 65, 10, 13, grp, RGB(70, 76, 96), 1);
+    cv_rect(33, 80, 199, 2, navy);
 }
 
 static void mach_707(void)
 {
+    /* top: cartridge, the LCD with the beat as a grid, eleven faders and the volume; below: the keys */
+    static const int8_t fad[11] = {-1, R_BD, R_SD, R_LT, R_MT, R_HT, R_RS, R_CP, R_CH, R_X1, R_X2};
     const dpart_t *d = drums();
+    const uint16_t body = RGB(206, 204, 198), panel = RGB(190, 188, 182), dark = RGB(70, 70, 74), lcd = RGB(176, 184, 170),
+                   org = RGB(242, 112, 44), line = RGB(150, 148, 142);
+    const uint16_t grp[4] = {dark, dark, dark, dark};
     int r, c, ph = view_ph(), b0 = bar0();
-    box(4, 2, 232, 82, dim(C_LINE, 13));
-    for (r = 0; r < 10; r++) {                           /* ten level faders */
-        int32_t x = 12 + r * 9, y0 = 10, hgt = 52;
-        float lv = lvl(r), h = hitv(r);
-        cv_rect(x + 2, y0, 1, hgt, C_BG);
-        box(x, y0 + (int32_t)((1.0f - lv) * (float)(hgt - 6)), 5, 6,
-            muted(r) ? C_DIM : blend(r == ui.voice ? C_DRUM : dim(C_INK, 10), C_ACT, (int)(h * 12.0f)));
-    }
-    box(108, 8, 124, 58, dim(C_SYNTH, 3));               /* the LCD: the beat as dots, a row per voice */
-    rframe(108, 8, 124, 58, 3, dim(C_SYNTH, 7));
-    for (r = 0; r < NROLE; r++)
+    box(4, 2, 232, 82, body);
+    cv_rect(6, 37, 228, 1, line);
+    box(7, 5, 24, 30, panel);                                         /* the cartridge */
+    box(12, 7, 9, 26, RGB(156, 158, 166));
+    cv_rect(12, 30, 9, 3, RGB(40, 40, 44));
+    box(34, 5, 72, 30, panel);                                        /* the LCD */
+    box(37, 7, 66, 26, lcd);
+    for (r = 0; r < NROLE; r++) {
+        int on_r = r == ui.voice;
+        cv_rect(39, 8 + r * 2, 7, 1, on_r ? C_DRUM : RGB(120, 128, 116));
         for (c = 0; c < 16; c++) {
             int on = sm_get(d->hit[veng(r)], b0 + c);
-            uint16_t col = on ? (c == ph ? C_INK : r == ui.voice ? C_DRUM : C_SYNTH) : c == ph ? dim(C_ACT, 7) : dim(C_SYNTH, 5);
-            cv_rect(113 + c * 7 + (c >> 2), 12 + r * 5, 4, 3, col);
+            cv_rect(48 + c * 3 + (c >> 2), 8 + r * 2, 2, 1,
+                    on ? (on_r ? RGB(220, 40, 120) : RGB(34, 38, 34)) : c == ph ? RGB(120, 130, 116) : RGB(156, 164, 150));
         }
-    text_c(170, vc(&FONT_T, 70, 10), &FONT_T, "707", dim(C_INK, 9));
+    }
+    box(110, 5, 122, 30, RGB(214, 212, 206));                         /* the faders */
+    rframe(110, 5, 122, 30, 2, line);
+    for (r = 0; r < 12; r++) {
+        int32_t x = 115 + r * 9 + (r == 11) * 3;
+        int ro = r < 11 ? fad[r] : -1;
+        float lv = r == 11 ? 0.8f : ro < 0 ? 0.7f : lvl(ro);
+        cv_rect(x + 2, 8, 1, 23, RGB(60, 60, 64));
+        box(x, 8 + (int32_t)((1.0f - lv) * 19.0f), 5, 4, r == 11 ? org : vtint(ro, RGB(64, 64, 70)));
+    }
+    box(9, 42, 11, 10, dark);                                         /* stop / start / shift */
+    box(9, 56, 11, 10, dark);
+    box(9, 70, 11, 9, dark);
+    cv_rect(8, 80, 13, 2, org);
+    for (c = 0; c < 12; c++) {                                        /* pattern, shuffle, tempo, play, group */
+        static const uint8_t X[12] = {32, 39, 46, 53, 63, 72, 84, 91, 104, 111, 118, 125};
+        box(X[c], 44, 5, 5, dark);
+        if (c >= 8)
+            cv_rect(X[c] + 1, 41, 3, 1, RGB(110, 110, 110));
+    }
+    cv_rect(63, 51, 14, 2, org);
+    cv_rect(84, 51, 12, 2, org);
+    cv_rect(104, 51, 26, 2, org);
+    cv_rect(141, 41, 11, 2, org);                                     /* enter */
+    box(141, 44, 11, 12, dark);
+    disc(196.0f, 48.0f, 9.0f, line);
+    cknob(196.0f, 48.0f, 7.5f, bpm01(), RGB(36, 36, 40), RGB(36, 36, 40), org);
+    cv_rect(30, 58, 202, 2, RGB(90, 90, 94));                         /* the scale bars */
+    cv_rect(30, 61, 202, 2, RGB(90, 90, 94));
+    keys16(31, 12.6f, 65, 10, 14, grp, RGB(110, 110, 112), 1);
+    cv_rect(30, 80, 202, 2, org);
 }
 
 static void mach_606(void)
 {
-    uint16_t grp[4] = {dim(C_INK, 10), dim(C_INK, 10), dim(C_INK, 10), dim(C_INK, 10)};
-    int r;
-    box(36, 4, 168, 80, dim(C_AMB, 5));                  /* small, silver, striped sides */
-    for (r = 0; r < 5; r++) {
-        cv_rect(38 + r * 3, 6, 1, 76, dim(C_INK, 7));
-        cv_rect(200 - r * 3, 6, 1, 76, dim(C_INK, 7));
+    /* a small silver box: six level pots on top, tempo / instrument / mode / volume, the black key strip */
+    static const int8_t pot[6] = {-1, R_BD, R_SD, R_LT, R_X1, R_CH};
+    static const int8_t inst[8] = {-1, R_BD, R_SD, R_LT, R_HT, R_X1, R_OH, R_CH};   /* the selector's stops */
+    const uint16_t body = RGB(198, 198, 200), knob = RGB(226, 226, 230), rim = RGB(84, 84, 90), blk = RGB(30, 30, 32),
+                   key = RGB(150, 150, 154), line = RGB(150, 150, 154);
+    const uint16_t grp[4] = {key, key, key, key};
+    int i, stop = 0;
+    box(30, 2, 180, 82, body);
+    cv_rect(32, 22, 176, 1, line);
+    cv_rect(72, 5, 1, 15, line);
+    cv_rect(168, 5, 1, 15, line);
+    for (i = 0; i < 3; i++)                                           /* the jacks */
+        cv_rect(38 + i * 10, 8, 4, 1, rim);
+    for (i = 0; i < 4; i++)
+        cv_rect(174 + i * 9, 8, 4, 1, rim);
+    for (i = 0; i < 6; i++) {
+        float cx = 82.5f + (float)i * 15.6f;
+        int r = pot[i];
+        disc(cx, 13.5f, 5.6f, vtint(r, rim));
+        cknob(cx, 13.5f, 4.4f, r < 0 ? 0.7f : lvl(r), knob, knob, rim);
     }
-    for (r = 0; r < 7; r++) {                            /* its seven voices: a pot each */
-        static const uint8_t role[7] = {R_BD, R_SD, R_LT, R_HT, R_X1, R_OH, R_CH};
-        float cx = 66.5f + (float)r * 18.0f, h = hitv(role[r]);
-        mknob(cx, 18.5f, 5.5f, lvl(role[r]), muted(role[r]) ? C_DIM : blend(role[r] == ui.voice ? C_DRUM : dim(C_INK, 10), C_ACT, (int)(h * 12.0f)), C_BG);
-        disc(cx, 30.5f, 1.5f, h > 0.05f ? C_REC : dim(C_REC, 4));
+    for (i = 1; i < 8; i++)
+        if (inst[i] == ui.voice)
+            stop = i;
+    disc(52.0f, 34.0f, 7.5f, rim);                                    /* tempo, instrument, mode, volume */
+    cknob(52.0f, 34.0f, 6.3f, bpm01(), knob, knob, rim);
+    for (i = 0; i < 8; i++) {
+        float a = 2.356f + (float)i * 4.712f / 7.0f;
+        disc(88.0f + fm_cosf(a) * 10.0f, 34.0f + fm_sinf(a) * 10.0f, 0.9f, i == stop ? C_DRUM : rim);
     }
-    text_c(120, vc(&FONT_T, 38, 10), &FONT_T, "606", dim(C_INK, 9));
-    msteps(62, 56, 6, 12, 2, grp, 0);
+    disc(88.0f, 34.0f, 7.5f, rim);
+    cknob(88.0f, 34.0f, 6.3f, (float)stop / 7.0f, knob, knob, C_DRUM);
+    disc(122.0f, 34.0f, 7.5f, rim);
+    cknob(122.0f, 34.0f, 6.3f, ui.rec ? 0.0f : 0.25f, knob, knob, rim);
+    text_c(160, vc(&FONT_T, 29, 10), &FONT_T, "606", rim);
+    disc(194.0f, 34.0f, 7.0f, rim);
+    cknob(194.0f, 34.0f, 5.8f, 0.8f, knob, knob, rim);
+    box(32, 46, 176, 36, blk);                                        /* the black strip */
+    rframe(34, 48, 24, 10, 2, line);
+    box(39, 51, 14, 5, key);
+    rframe(34, 60, 24, 20, 2, line);
+    box(38, 64, 16, 12, key);
+    rframe(182, 48, 24, 10, 2, line);
+    box(187, 51, 14, 5, key);
+    rframe(182, 60, 24, 20, 2, line);
+    box(186, 64, 16, 12, key);
+    for (i = 0; i < 16; i += 2)                                       /* the scale */
+        cv_rect(62 + (int32_t)((float)i * 7.4f), 50, 12, 1, line);
+    for (i = 0; i < 16; i += 4)
+        cv_rect(62 + (int32_t)((float)i * 7.4f), 54, 26, 1, line);
+    box(61, 58, 119, 20, body);
+    keys16(62, 7.4f, 59, 6, 18, grp, RGB(90, 24, 22), 2);
 }
 
 static void mach_sp12(void)
 {
-    int r;
+    /* the light frame of navy panels: set-up, cassette, sync, sample; programming; performance with
+     * eight faders over eight pads; master control with the LCD and the keypad */
+    const uint16_t frame = RGB(52, 58, 70), face = RGB(220, 224, 234), navy = RGB(44, 56, 96), head = RGB(190, 196, 210),
+                   blue = RGB(64, 124, 224), led = RGB(150, 30, 30), silver = RGB(206, 206, 212), padc = RGB(34, 38, 52);
+    static const uint8_t TX[4] = {10, 54, 101, 122}, TW[4] = {41, 44, 18, 46};
     char t[8];
-    box(4, 2, 232, 82, dim(C_LINE, 14));
-    for (r = 0; r < 8; r++) {                            /* eight faders over eight pads */
-        int32_t x = 92 + r * 18;
-        float lv = lvl(r), h = hitv(r);
-        uint16_t c = muted(r) ? C_DIM : blend(r == ui.voice ? C_DRUM : dim(C_INK, 9), C_ACT, (int)(h * 12.0f));
-        cv_rect(x + 6, 6, 1, 30, C_BG);
-        box(x + 3, 6 + (int32_t)((1.0f - lv) * 24.0f), 7, 6, c);
-        box(x, 46 - (int32_t)(h * 2.0f), 14, 14, h > 0.05f ? c : dim(c, 7));
+    int i;
+    box(4, 2, 232, 82, frame);
+    box(7, 4, 226, 78, face);
+    for (i = 0; i < 4; i++) {                                         /* the top panels */
+        box(TX[i], 14, TW[i], 17, navy);
+        cv_rect(TX[i] + 1, 14, TW[i] - 2, 3, head);
+        box(TX[i] + 3, 21, 5, 5, blue);
+        disc((float)TX[i] + 5.5f, 19.5f, 0.9f, led);
+        if (TW[i] > 30) {
+            int j;
+            for (j = 0; j < 4; j++)
+                cv_rect(TX[i] + 12, 20 + j * 2, TW[i] - 16, 1, RGB(110, 120, 160));
+        }
     }
-    for (r = 8; r < NROLE; r++) {                        /* the rest: small pads on the left */
-        float h = hitv(r);
-        box(12 + (r - 8) * 22, 48, 16, 12, h > 0.05f ? C_ACT : dim(r == ui.voice ? C_DRUM : C_INK, 6));
+    box(10, 33, 158, 11, navy);                                       /* programming */
+    cv_rect(11, 33, 156, 2, head);
+    for (i = 0; i < 9; i++)
+        box(14 + (i ? 14 + i * 16 : 0), 37, 5, 5, i >= 1 && i <= 3 && hitv(7 + i) > 0.05f ? C_ACT : blue);
+    box(10, 46, 158, 34, navy);                                       /* performance */
+    cv_rect(11, 46, 156, 2, head);
+    box(14, 52, 5, 5, blue);
+    for (i = 0; i < 4; i++)
+        disc(24.5f, 66.5f + (float)i * 3.0f, 0.9f, led);
+    for (i = 0; i < 8; i++) {
+        int32_t cx = 40 + i * 16;
+        float lv = lvl(i), h = hitv(i);
+        cv_rect(cx, 50, 1, 14, RGB(150, 156, 180));
+        box(cx - 4, 50 + (int32_t)((1.0f - lv) * 11.0f), 9, 3, vtint(i, silver));
+        box(cx - 5, 68 - (int32_t)(h * 1.5f), 11, 10, h > 0.05f ? blend(padc, C_ACT, (int)(h * 14.0f)) : padc);
+        if (i == ui.voice)
+            rframe(cx - 6, 67, 13, 12, 2, C_DRUM);
     }
+    box(172, 14, 58, 52, navy);                                       /* master control */
+    cv_rect(173, 14, 56, 3, head);
+    for (i = 0; i < 4; i++)
+        box(176 + i * 13, 32, 5, 4, blue);
+    cknob(186.0f, 41.5f, 3.5f, 0.6f, RGB(20, 20, 24), RGB(20, 20, 24), C_INK);
+    cknob(212.0f, 41.5f, 3.5f, 0.7f, RGB(20, 20, 24), RGB(20, 20, 24), C_INK);
+    for (i = 0; i < 10; i++)
+        box(190 + (i < 9 ? (i % 3) * 8 : 8), 47 + (i < 9 ? (i / 3) * 4 : 12), 5, 3, blue);
+    box(172, 68, 58, 12, navy);                                       /* tap, run / stop, record */
+    box(180, 71, 8, 7, padc);
+    box(196, 71, 8, 7, padc);
+    box(214, 71, 8, 7, RGB(200, 40, 40));
     crush_band(0, PORT_H, 1 + (int)((pot01(kit_target(), veng(0), "Drive") + pot01(kit_target(), veng(1), "Drive")) * 2.0f));
-    box(10, 7, 70, 22, dim(C_REC, 3));                   /* the red display: the tempo, readable over the grit */
+    box(9, 5, 52, 8, face);
+    text_r(60, vc(&FONT_T, 5, 8), &FONT_T, "SP-12", navy);
+    box(178, 19, 46, 11, RGB(30, 30, 34));                            /* the LCD: the tempo, readable over the grit */
+    box(179, 20, 44, 9, RGB(170, 190, 120));
     put_i(t, (int32_t)(seq.bpm + 0.5f));
-    text_c(45, vc(&FONT_B, 8, 20), &FONT_B, t, C_REC);
-    text_c(45, vc(&FONT_T, 32, 10), &FONT_T, "SP-12", dim(C_INK, 8));
+    text_c(201, vc(&FONT_T, 20, 9), &FONT_T, t, RGB(30, 40, 20));
 }
 
 static void port_machine(void)
