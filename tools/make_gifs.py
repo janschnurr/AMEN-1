@@ -53,6 +53,11 @@ GIFS = {
     "presets": BEAT + ["tap PLAY", rec(300)] + sum(([f"turn PRESET {d} 1", rec(560)] for d in (1, 1, 1, 1, 1, 1, 4)), [])
                + sum(([ "turn ALGO 1 1", rec(700)] for _ in range(3)), []),
     # BARS: the beat made two bars long (bar 2 a copy), OCT+ to bar 2, a snare fill there; it plays through both
+    # the synth recorded into the beat: chords on RHODES, then its SEQ playing them back
+    "synthrec": BEAT + ["turn PRESET 10", "wait 900", "tap ARP", "spin K3 1", "tap HOME", "tap REC", "tap PLAY",
+                        "wait 150", "key w0 down", "wait 420", "key w0 up", "wait 60", "key w5 down", "wait 420",
+                        "key w5 up", "wait 60", "key w3 down", "wait 200", "key w3 up", "wait 40", "key w4 down",
+                        "wait 650", "key w4 up", "tap REC", "tap SEQ", rec(3900)],
     "bars": BEAT + ["tap SEQ", "tap PLAY", rec(900), knob("K2", 1, 6), rec(500), "tap OCT+", rec(400),
                     "tapkey b1", "tapkey w13", rec(150), "tapkey w14", rec(150), "tapkey w15", rec(2400)],
     # MUTE: the voices as LED meters, one muted

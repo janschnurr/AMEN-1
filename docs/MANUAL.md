@@ -96,7 +96,7 @@ peach.** Every value on the screen is drawn in the colour of the knob that chang
 |---|---|---|
 | **HOME** | Back to the home page. Tapped there in time: **tap tempo** | Back to the play page (tap tempo too) |
 | **EDIT** | The sound of the selected voice | More sound of the instrument |
-| **SEQ** | The step sequencer; **again: MUTE** | Goes to DRUM, step sequencer |
+| **SEQ** | The step sequencer; **again: MUTE** | The synth's notes in the beat; **again: the drums' sequencer** |
 | **ENV** | Goes to the synth, envelope | Envelope |
 | **LFO** | Goes to the synth, LFO | LFO |
 | **ARP** | Goes to the synth, arp | Arpeggiator and chords |
@@ -105,8 +105,8 @@ peach.** Every value on the screen is drawn in the colour of the knob that chang
 | **GLO** | Settings; again: back | same |
 | **SAVE** | Save now | same |
 | **PLAY** | Start and stop | same |
-| **REC** | Record the pads into the beat | |
-| **OCT− / OCT+** | The bar on the white keys (a beat of 2 or 4 bars) | Keyboard octave |
+| **REC** | Record the pads into the beat | Record the keys into the beat |
+| **OCT− / OCT+** | The bar on the white keys (a beat of 2 or 4 bars) | Keyboard octave (on SEQ: the bar) |
 | **MASTER** | Volume | Volume |
 
 **Keys.** In DRUM, the 11 black keys are pads (each plays a voice and selects it), and the 16
@@ -303,6 +303,23 @@ RATE sets how fast (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 of the tempo). While the b
 starts again on every beat, so it sits on the drums; stopped, it runs at the tempo by itself. With
 CHORD on, one key arpeggiates the whole chord. HOLD ON keeps the notes going after you let go; the
 next key you press starts a new set. Not on ACID.
+
+### Recording the synth
+
+![The synth's SEQ: the recorded notes as a roll, chords stacked, each as long as it was held; the step playing lit mint.](img/amen-synthrec.gif "Synth notes")
+
+The beat holds one line of synth notes next to the drums. Press **REC**, then **PLAY**, and play the
+keys: each key's notes (its whole chord with CHORD on) land on the nearest 16th, as the pads do, and
+each note keeps as long as you held it. Up to four notes per step. Press REC again to stop.
+
+The beat plays them back on the synth instrument you have chosen, also while you are on a kit, as if
+the keys were pressed again: with the arp on, the arp plays the recorded chords; on ACID, the 303
+plays them. Change the instrument and the same notes play on the new one. They are saved with the
+beat, follow BARS like the drums, and CLEAR BEAT (GLO) clears them too.
+
+**SEQ** in SYNTH shows them as a roll: a column per step of the bar, higher notes higher, the lowest
+and highest named on the left. A **white key** clears its step. **OCT− / OCT+** page the bars here.
+SEQ again goes to the drums' sequencer.
 
 ---
 

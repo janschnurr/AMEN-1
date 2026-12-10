@@ -2,7 +2,17 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
-## 1.5.2 – unreleased
+## 1.6.0 – unreleased
+
+- **Record the synth into the beat:** in SYNTH, REC and PLAY record the keys you play (chords too, up
+  to four notes a step) on the nearest 16th, each note as long as you held it. The beat plays them
+  back on the chosen synth instrument as if the keys were pressed again: through the arp when it is
+  on, on the 303 for ACID. Saved with the beat, it follows BARS, CLEAR BEAT clears it.
+- **SEQ in SYNTH** shows the recorded notes as a roll; a white key clears a step, OCT−/OCT+ page the
+  bars; SEQ again goes to the drums.
+- No extra RAM: the notes live in a pattern place AMEN-1 never played.
+
+## 1.5.2 – not released on its own (in 1.6.0)
 
 Quality pass after the first test on the FM-1.
 

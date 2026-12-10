@@ -104,6 +104,12 @@ void engine_arp_add(int note);           /* a held note joins the arp (in place 
 void engine_arp_del(int note);
 void engine_arp_clear(void);
 extern volatile uint32_t eng_arp_notes;
+/* AMEN-1 1.6: the SYNTH's notes in the beat, played on the drums' steps as if their keys were pressed (into the
+ * arp when it is on, the 303 for ACID) */
+void engine_synpart(const synpart_t *p);
+void engine_syn_skip(int step, uint32_t mask);    /* those notes of that step not once: they were just recorded
+                                                   * there and are sounding already */
+extern volatile uint32_t eng_trk_notes;           /* notes the track played (the simulator's tests) */
 void engine_brk_loops(void);                                /* (re)read the A / B loops of the current pattern */
 int engine_brk_slice(void);                                 /* slice sounding now, -1 none (UI) */
 void engine_brk_state(int *slice, int *bank, int *div, int *running);

@@ -76,6 +76,19 @@ typedef struct {
     uint8_t rsv[3];
 } pattern_t;
 
+/* AMEN-1 1.6: the SYNTH's notes in the beat, kept in a pattern place AMEN-1 never plays (one beat per project:
+ * pattern 1), so it costs no RAM and is saved with the patterns. Per step up to SYNP_N notes (0: none), each with
+ * its length in steps (1..64). A place without the magic (an older project, the defaults) is cleared first. */
+#define SYNP_N 4
+#define SYNP_MAGIC 0x53594E31u        /* "SYN1" */
+typedef struct {
+    uint32_t magic;
+    uint8_t rsv[12];
+    uint8_t note[NSTEPS][SYNP_N];
+    uint8_t len[NSTEPS][SYNP_N];
+} synpart_t;
+typedef char synpart_fits[sizeof(synpart_t) <= sizeof(pattern_t) ? 1 : -1];
+
 static inline int bstep_gate(const bstep_t *s) { return s->flags & BS_GATE_MASK; }
 
 /* a row of steps (NSW words): step s */

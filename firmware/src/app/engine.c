@@ -673,10 +673,81 @@ static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
     (void)x;
     plat_midi_out(cin | ((uint32_t)st << 8) | ((uint32_t)d1 << 16) | ((uint32_t)d2 << 24));
 }
+/* ------------------------------------------------------- the synth's notes --- */
+static const synpart_t *volatile trk_part;
+static struct {
+    uint8_t n;
+    uint8_t note[8], left[8];             /* sounding: steps still to go */
+    int8_t skip;                          /* step + 1 whose notes in skip_m are not played once (0: none) */
+    uint8_t skip_m;
+} snt X0X_POOL;
+volatile uint32_t eng_trk_notes;
+void engine_synpart(const synpart_t *p) { trk_part = p; }
+void engine_syn_skip(int step, uint32_t mask)
+{
+    snt.skip_m = (uint8_t)mask;
+    snt.skip = (int8_t)(step + 1);
+}
+static void trk_key(int note, int on)                 /* a key of the track: as synth_key would press it */
+{
+    if (!syn_poly) {
+        if (on)
+            bass303_note_on(&b303[0], note, 0, 0);
+        else
+            bass303_note_off(&b303[0]);
+    } else if (arp.mode)
+        arp_cmd(on ? SY_ARPADD : SY_ARPDEL, (uint32_t)note, 0);
+    else if (on)
+        synth_note_on(note, 100);
+    else
+        synth_note_off(note);
+}
+static void trk_all_off(void)
+{
+    while (snt.n)
+        trk_key(snt.note[--snt.n], 0);
+}
+static void trk_step(int p)
+{
+    const synpart_t *sp = trk_part;
+    int i, j;
+    for (i = 0; i < snt.n;)                           /* the notes whose time is up */
+        if (!--snt.left[i]) {
+            trk_key(snt.note[i], 0);
+            snt.n--;
+            snt.note[i] = snt.note[snt.n];
+            snt.left[i] = snt.left[snt.n];
+        } else
+            i++;
+    if (!sp || sp->magic != SYNP_MAGIC || p < 0 || p >= NSTEPS)
+        return;
+    for (j = 0; j < SYNP_N; j++) {
+        int n = sp->note[p][j], l = sp->len[p][j];
+        if (!n || (snt.skip == p + 1 && (snt.skip_m >> j & 1u)))
+            continue;
+        for (i = 0; i < snt.n && snt.note[i] != n; i++)
+            ;
+        if (i == snt.n) {
+            if (snt.n >= 8)
+                continue;
+            snt.n++;
+        } else
+            trk_key(n, 0);                            /* sounding still: struck again */
+        snt.note[i] = (uint8_t)n;
+        snt.left[i] = (uint8_t)(l < 1 ? 1 : l);
+        trk_key(n, 1);
+        eng_trk_notes++;
+    }
+    if (snt.skip == p + 1)
+        snt.skip = 0;
+}
+
 static void s_step(void *x, int t, int p)
 {
     (void)x;
     eng_step[t] = (uint8_t)p;
+    if (t == TRK_DRUM)
+        trk_step(p);
     if (t == TRK_DRUM && arp.mode && (p & 3) == 0 && !arp.just)   /* a beat of the drums: the arp's grid again */
         arp_fire();
     if (mot_on)
@@ -1289,6 +1360,10 @@ void engine_render(int32_t *out_lr, uint32_t n)
         n = 256u;
     eng_prof_frames += n;
     cc_lanes_sent = 0;
+    if (!seq.playing && (snt.n || snt.skip)) {         /* stopped: the synth track's notes let go */
+        trk_all_off();
+        snt.skip = 0;
+    }
     if ((mot_was_on && !mot_on) || mot_release_req) {   /* motion off, or its lanes replaced: knobs back */
         mot_release_req = 0;
         motion_release(&mot);

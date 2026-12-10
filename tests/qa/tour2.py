@@ -36,6 +36,11 @@ for i in range(24):
         L += ["tap HOME"]; w(800)
         L += ["key w1 up", "key w5 up"]; w(200)
         L += ["tap ARP"]; w(300); L += ["spin K1 -10", "tap HOME"]; w(400)
+        L += ["tap REC"]; w(100)                     # the synth's notes, then its SEQ in 1, 2 and 4 bars
+        for k in ("w0", "w4", "w9", "w2"): L += [f"key {k} down"]; w(260); L += [f"key {k} up"]; w(90)
+        L += ["tap REC", "tap SEQ"]; w(600)
+        for b in (1, 1, -2): L += [f"spin K2 {b}"]; w(500); L += ["tap OCT+"]; w(300)
+        L += ["tapkey w0", "tap HOME"]; w(400)
         for o in range(4): L += ["tap OCT+"]; w(200)
         L += ["tapkey w9"]; w(300)
         for o in range(8): L += ["tap OCT-"]; w(200)

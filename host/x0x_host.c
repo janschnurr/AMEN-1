@@ -1038,6 +1038,13 @@ static int expect(const char *what, const char *val)
         got = eng_step[TRK_DRUM + kit()];
     else if (!strcmp(what, "sinst"))                /* AMEN-1: the synth instrument (0 BASS, 1 KEYS, 2 PAD, 3 LEAD) */
         got = ui.inst[M_SYNTH];
+    else if (!strcmp(what, "trkn"))                 /* AMEN-1 1.6: notes the synth track played so far */
+        got = (int)eng_trk_notes;
+    else if (!strncmp(what, "snote", 5) || !strncmp(what, "slen", 4)) {   /* snoteS.J / slenS.J: the synth's notes */
+        int st = 0, j = 0;
+        sscanf(what + (what[1] == 'n' ? 5 : 4), "%d.%d", &st, &j);
+        got = st >= 0 && st < NSTEPS && j >= 0 && j < SYNP_N ? (what[1] == 'n' ? synp()->note[st][j] : synp()->len[st][j]) : -1;
+    }
     else if (!strcmp(what, "arpn"))                 /* the arp's notes so far */
         got = (int)eng_arp_notes;
     else if (!strcmp(what, "synsel"))               /* the saved SYNTH choice byte (settings_t.syn_sel) */
@@ -1433,7 +1440,7 @@ int main(int argc, char **argv)
                                                          * (they pack badly: the stream spans several objects) */
             uint32_t r = (uint32_t)atoi(a) * 2654435761u + 1u, p, k, v, w;
             for (p = 0; p < NPAT; p++)
-                for (k = 0; k < NKIT; k++)
+                for (k = 0; k < NKIT && p != 1; k++)   /* (pattern 1 holds the synth's notes: amen_ui.c synp) */
                     for (v = 0; v < NDRUM; v++)
                         for (w = 0; w < NSW; w++) {
                             r ^= r << 13, r ^= r >> 17, r ^= r << 5;

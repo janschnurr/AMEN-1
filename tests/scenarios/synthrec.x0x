@@ -1,0 +1,51 @@
+# 1.6: REC in SYNTH records the keys into the beat: each key's note on the step it was played on (quantised as the
+# drums are), its length in steps from how long it was held; the beat plays them back on the synth. The synth's SEQ
+# shows them, a white key there clears a step; OCT- / OCT+ page the bars there
+wait 300
+turn PRESET 5
+wait 900
+expect mode 1
+tap REC
+tap PLAY
+# held 250 ms (about two 16ths at 125 BPM) from step 2, a tap at step 9 (as reclate: they land a step on)
+wait 290
+key w0 down
+wait 250
+key w0 up
+wait 610
+tapkey w4
+wait 300
+tap PLAY
+tap REC
+expect snote3.0 41
+expect slen3.0 2
+expect snote10.0 48
+expect slen10.0 1
+expect snote4.0 0
+expect snote9.0 0
+# played back: two notes a loop
+expect trkn 0
+tap PLAY
+wait 2000
+tap PLAY
+expect trkn 2
+# the synth's SEQ: the notes as a roll; a white key clears its step
+tap SEQ
+wait 400
+expect page 2
+expect mode 1
+shot synthseq.png
+tapkey w10
+expect snote10.0 0
+expect snote3.0 41
+# SEQ again: the drums
+tap SEQ
+wait 300
+expect mode 0
+# saved and back
+tap SAVE
+wait 1500
+reboot
+wait 500
+expect snote3.0 41
+expect slen3.0 2

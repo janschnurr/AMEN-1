@@ -118,7 +118,11 @@ expect page 5
 tap ARP
 expect page 6
 shot synth_arp.png
-# SEQ from SYNTH: the drums' steps
+# SEQ from SYNTH: the synth's notes (1.6); again: the drums' steps
+tap SEQ
+wait 300
+expect mode 1
+expect page 2
 tap SEQ
 wait 300
 expect mode 0
