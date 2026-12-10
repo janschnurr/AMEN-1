@@ -1409,7 +1409,7 @@ static void amen_apply(void)
  * the mode). Turning only points; the instrument changes when the knob has rested INST_REST_MS, so
  * turning past the kits to a synth does not change the beat's kit on the way */
 #define NINST (NDINST + NSYN)
-#define INST_REST_MS 300u
+#define INST_REST_MS 100u              /* a quick turn moves on in well under this */
 static int8_t inst_pend = -1;          /* where PRESETS points while it turns, -1 at rest */
 static uint32_t inst_pend_t;
 static int inst_pos(void) { return ui.mode == M_DRUM ? ui.inst[M_DRUM] : NDINST + ui.inst[M_SYNTH]; }
@@ -5052,8 +5052,7 @@ static void draw_flip(uint32_t el)
     }
 }
 /* PRESETS: the new instrument's entrance, over its own page (which already shows: the old one is not kept) */
-#define INST_MS 420u
-static float sstep(float u) { u = sat(u); return u * u * (3.0f - 2.0f * u); }
+#define INST_MS 160u                    /* short: the new instrument is there at once */
 static int inst_family(void)                          /* 0 a kit, then the synth's group: 1 BASS 2 KEYS 3 PAD 4 LEAD */
 {
     int g;
@@ -5075,18 +5074,14 @@ static float fam_wave(int f, float x)
     default: ph = x * 5.0f - (float)(int)(x * 5.0f); return 1.0f - 2.0f * ph;
     }
 }
-static void inst_label(int32_t cy, uint16_t c)        /* the instrument's name, its group small above */
-{
-    const char *g = ui.mode == M_SYNTH ? syn_group() : MODE_N[M_DRUM];
-    text_c(120, vc(&FONT_XS, cy - 22, 12), &FONT_XS, g, c);
-    text_c(120, vc(&FONT_M, cy - 10, 26), &FONT_M, inst_name(ui.mode), c);
-}
 /* the page opens from a line, and the line is the new instrument's sound (a kit's hits, a bass's swell, keys
- * dying away, a pad's slow waves, a lead's saw) in the first two knob colours; it flattens as the page opens,
- * the name on it at first. Background only where the page is not open yet: no copy of the old page */
+ * dying away, a pad's slow waves, a lead's saw) in the first two knob colours; it flattens as the page opens
+ * (the name is in the header already). Background only where the page is not open yet: no copy of the old page */
 static void draw_inst_in(uint32_t el)
 {
-    float u = (float)el / (float)INST_MS, e = sstep(u), h = (float)MAIN_H * e, amp = 18.0f * (1.0f - e) + 2.0f;
+    float u = sat((float)el / (float)INST_MS), o = 1.0f - u;
+    float e = 0.3f + 0.7f * (1.0f - o * o * o);           /* opens a third at once, then eases out */
+    float h = (float)MAIN_H * e, amp = 18.0f * (1.0f - e) + 2.0f;
     float cy = (float)MAIN_H * 0.5f, py0 = 0.0f, py1 = 0.0f;
     int f = inst_family(), x;
     for (x = 0; x <= 240; x += 4) {
@@ -5102,8 +5097,6 @@ static void draw_inst_in(uint32_t el)
         }
         py0 = t0, py1 = b0;
     }
-    if (u < 0.45f)
-        inst_label((int32_t)cy + 6, blend(C_INK, C_BG, (int)(u * 30.0f)));
 }
 /* SAVE: a cassette rises over the page, its tape winds from one reel to the other, and it drops
  * away; the project is on the tape */
