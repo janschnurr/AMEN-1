@@ -18,14 +18,14 @@ def page(btn, extra=()):
 NINST = 24
 for i in range(NINST):
     if i:
-        L.append("turn PRESET 1"); w(900)
+        L.append(f"inst {i}"); w(900)                # (straight there: SELECT + PRESETS, controls.x0x)
     drum = i < 5
     L.append("tap HOME"); w(500)
     for a in range(9):                      # every preset of the instrument
         L.append("spin ALGO 1"); w(300)
     if drum:
-        for v in range(8):
-            L.append("spin SELECT 1"); w(120); knobs()
+        for v in range(8):                  # (on HOME a pad picks the voice; SELECT there is the track)
+            L.append(f"tapkey b{v}"); w(120); knobs()
         page("EDIT"); page("SEQ"); page("SEQ")
         L += ["tap SEQ"]; w(300)
         page("HOME")

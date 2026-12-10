@@ -32,7 +32,7 @@ peakreset
 wait 1000
 expect peak_db_min -20
 # the synth's track: its own knob, the drums' left alone
-turn PRESET 5
+inst 5
 wait 350
 expect mode 1
 tap FX

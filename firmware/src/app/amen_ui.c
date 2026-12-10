@@ -69,7 +69,7 @@ typedef struct {
                                         * in chord mode the chord's root */
     char chord_n[16];                  /* SYNTH: the chord last played, by name ("" = none) */
     uint8_t voice;                     /* the drum voice (role) the knobs and the steps are */
-    uint8_t bar;                       /* DRUM: the bar of the beat the white keys and the steps show (OCT- / OCT+) */
+    uint8_t bar;                       /* the bar of the beat the white keys and the steps show (SEQ's KNOB 3) */
     uint8_t fx;                        /* the FX slot */
     uint8_t glo_sel, glo_top;          /* GLO: the row */
     uint32_t arm_t;                    /* GLO: an action row armed by a first turn, until then */
@@ -1199,7 +1199,7 @@ static int find_param(int t, int v, const char *const *names, uint32_t *used)
 }
 
 /* ------------------------------------------------------------- the knobs --- */
-enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS, K_SYN, K_HARM, K_BARS };
+enum { K_NONE, K_PARAM, K_SEND, K_TEMPO, K_SWING, K_SOON, K_GLO, K_STALLS, K_SYN, K_HARM, K_BARS, K_BAR };
 typedef struct {
     uint8_t kind, t, v, i, i2;         /* K_SEND: i the reverb send, i2 the delay send */
     const char *label;                 /* 0: the parameter's own name */
@@ -1265,6 +1265,8 @@ static void page_knobs(knob_t k[4])
     case P_MUTE:
         k[0] = KN(K_SWING, 0, 0, 0, 0, "SWING");
         k[1] = KN(K_BARS, 0, 0, 0, 0, "BARS");
+        if (ui.page == P_SEQ)                          /* 1.7: the bar the white keys show */
+            k[2] = KN(K_BAR, 0, 0, 0, 0, "BAR");
         k[3] = KN(K_TEMPO, 0, 0, 0, 0, "TEMPO");
         break;
     case P_ENV:
@@ -1924,7 +1926,7 @@ static void mode_set(int m)
 {
     if (m == ui.mode)
         return;
-    synth_release();
+    synth_keys_off();                                  /* (the layer plays on) */
     ui.mode = (uint8_t)m;
     ui.page = P_HOME;
     ui.prev_page = P_HOME;
@@ -2052,6 +2054,7 @@ static int kmax(const knob_t *k)
     case K_TEMPO: return 200;
     case K_SWING: return 100;
     case K_BARS: return 2;
+    case K_BAR: return bars() - 1;
     case K_GLO: return glo_max(ui.glo_sel);
     case K_STALLS: return 1;
     case K_SYN: {
@@ -2073,6 +2076,7 @@ static int kget(const knob_t *k)
     case K_TEMPO: return (int)(seq.bpm + 0.5f);
     case K_SWING: return beat()->swing;
     case K_BARS: return bars() >> 1;                   /* 1, 2, 4 bars: 0, 1, 2 */
+    case K_BAR: return ui.bar < bars() ? ui.bar : 0;
     case K_GLO: return glo_get(ui.glo_sel);
     case K_STALLS: return perf.stalls_on;
     case K_SYN: return ui.syn[k->i] - sparam(sflav()->eng, k->i)->lo;
@@ -2105,6 +2109,7 @@ static void kset(const knob_t *k, int v)
         break;
     case K_SWING: beat()->swing = (uint8_t)v; mark_dirty(); break;
     case K_BARS: set_bars(1 << v); break;
+    case K_BAR: ui.bar = (uint8_t)v; break;
     case K_STALLS:
         perf.stalls_on = (uint8_t)v;
         plat_stalls_enable(v);
@@ -2148,6 +2153,7 @@ static void kvalue(const knob_t *k, int v, char *num, char *unit)
     case K_TEMPO: put_i(num, v); put_s(unit, "BPM"); return;
     case K_SWING: put_i(num, 50 + v / 4); put_s(unit, "%"); return;
     case K_BARS: put_i(num, 1 << v); put_s(unit, v ? "BARS" : "BAR"); return;
+    case K_BAR: put_i(num, v + 1); put_s(put_i(put_s(unit, "OF "), bars()), ""); return;
     case K_GLO: glo_value(ui.glo_sel, num); return;
     case K_STALLS: put_s(num, ONOFF_N[v & 1]); return;
     case K_SOON: put_s(num, "-"); return;
@@ -2553,19 +2559,13 @@ static void button_press(int b)
         break;
     case B_OCTDN:
     case B_OCTUP:
-        if (ui.mode == M_SYNTH && !syn_seq()) {
+        if (ui.mode == M_SYNTH) {                      /* 1.7: the octave, always (SEQ's bar: KNOB 3) */
             char t[12];
             int o = ui.oct + (b == B_OCTUP ? 1 : -1);
             ui.oct = (int8_t)(o < -2 ? -2 : o > 3 ? 3 : o);
             put_i(put_s(t, "OCTAVE "), ui.oct);
             say(t, 0);
-        } else if (bars() > 1) {                       /* DRUM, the synth's SEQ: the bar the white keys show */
-            char t[12];
-            int n = ui.bar + (b == B_OCTUP ? 1 : -1);
-            ui.bar = (uint8_t)(n < 0 ? 0 : n >= bars() ? bars() - 1 : n);
-            put_i(put_s(put_i(put_s(t, "BAR "), ui.bar + 1), " / "), bars());
-            say(t, 0);
-        }
+        }                                              /* DRUM: none (the bar: SEQ's KNOB 3) */
         break;
     default: break;
     }
@@ -2618,6 +2618,14 @@ static void input(void)
                 ui.fx = (uint8_t)s;
                 ui.touched = -1;
             }
+        } else if (ui.page == P_HOME) {                /* 1.7: the track: DRUM, BASS, CHORDS, LEAD, each as it is */
+            int t = ui.mode == M_DRUM ? 0 : 1 + layer();
+            s = t + d;
+            s = s < 0 ? 0 : s > NLAYER ? NLAYER : s;
+            if (s != t) {
+                inst_pend = (int8_t)(s ? NDINST + layer_inst(s - 1) : ui.inst[M_DRUM]);
+                inst_apply();
+            }
         } else if (ui.mode == M_DRUM && ui.page <= P_MUTE) {   /* the voice, without playing it */
             s = ui.voice + d;
             ui.voice = (uint8_t)(s < 0 ? 0 : s >= NROLE ? NROLE - 1 : s);
@@ -2627,9 +2635,8 @@ static void input(void)
     if ((e = enc(EN_PRESET)) != 0) {                   /* PRESETS: the instrument, the kits then the synths; */
         int c = inst_pend >= 0 ? inst_pend : inst_pos(), n = c + (e > 0 ? 1 : -1);   /* it changes when the knob rests */
         n = n < 0 ? 0 : n >= NINST ? NINST - 1 : n;
-        if (inst_region(n) != inst_region(c))          /* into the kits or another layer: the one it has now, */
-            n = inst_region(n) < 0 ? ui.inst[M_DRUM]  /* nothing changed; from the kits: the synth played last */
-              : inst_region(c) < 0 ? NDINST + ui.inst[M_SYNTH] : NDINST + layer_inst(inst_region(n));
+        if (inst_region(n) != inst_region(c))          /* 1.7: within the track (SELECT on HOME picks it) */
+            n = c;
         inst_pend = (int8_t)n;
         inst_pend_t = plat_ms();
     }
@@ -5632,12 +5639,12 @@ static const char *footer(void)
         return "";
     switch (ui.page) {
     case P_HOME:
-        return ui.mode == M_DRUM ? "BLACK KEYS PLAY   WHITE KEYS STEP" : "PLAY THE KEYS   OCT- OCT+: OCTAVE";
+        return ui.mode == M_DRUM ? "SELECT: TRACK   BLACK KEYS PLAY" : "SELECT: TRACK   OCT- OCT+: OCTAVE";
     case P_EDIT: return ui.mode == M_DRUM ? "SELECT: VOICE   SEQ: STEPS" : "HOME: BACK   OCT- OCT+: OCTAVE";
     case P_SEQ:
         if (syn_seq())
-            return bars() > 1 ? "WHITE KEY: CLEAR   OCT-/+: BAR   SEQ: DRUMS" : "WHITE KEY: CLEAR STEP   SEQ: DRUMS";
-        return bars() > 1 ? "WHITE KEY: STEP   OCT-/+: BAR   SEQ: MUTE" : "WHITE KEY: STEP ON/OFF   SEQ: MUTE";
+            return "WHITE KEY: CLEAR STEP   SEQ: DRUMS";
+        return "WHITE KEY: STEP ON/OFF   SEQ: MUTE";
     case P_MUTE: return "BLACK KEYS MUTE   SEQ: STEPS";
     case P_FX: return "SELECT OR FX: SLOT";
     case P_GLO: return "SELECT: ROW   KNOB 1: VALUE   GLO: BACK";
@@ -5750,13 +5757,9 @@ static void leds(void)
         b |= 1u << B_REC;
     if (ui.page != P_MUTE || blink)
         b |= 1u << PAGE_LED[ui.page];
-    if (ui.mode == M_SYNTH && ui.oct > 0 && !syn_seq())
+    if (ui.mode == M_SYNTH && ui.oct > 0)
         b |= 1u << B_OCTUP;
-    if (ui.mode == M_SYNTH && ui.oct < 0 && !syn_seq())
-        b |= 1u << B_OCTDN;
-    if ((ui.mode == M_DRUM || syn_seq()) && ui.bar + 1 < bars())   /* bars: more that way */
-        b |= 1u << B_OCTUP;
-    if ((ui.mode == M_DRUM || syn_seq()) && ui.bar > 0)
+    if (ui.mode == M_SYNTH && ui.oct < 0)
         b |= 1u << B_OCTDN;
     if (proj.set.keyled) {                             /* bright: on / chosen; dim: there, not chosen */
         if (ui.mode == M_DRUM) {

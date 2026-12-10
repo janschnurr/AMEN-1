@@ -1,8 +1,7 @@
-# 1.7: three synth layers in the beat. The synth chosen says the layer the keys play and record: BASS (the BASS
-# synths), CHORDS (KEYS, PAD), LEAD. Each keeps its notes and its sound; the others play on. PRESETS into another
-# layer lands on its synth as it was, nothing changed.
+# 1.7: three synth layers in the beat: BASS (the BASS synths), CHORDS (KEYS, PAD), LEAD. SELECT on HOME picks the
+# track the keys play and record (DRUM, BASS, CHORDS, LEAD); each keeps its notes and its sound, the others play on.
 wait 300
-turn PRESET 5
+turn SELECT 1
 wait 900
 expect mode 1
 expect layer 0
@@ -18,8 +17,8 @@ wait 1400
 tap PLAY
 tap REC
 expect snote3.0 41
-# on to CHORDS: RHODES, its notes empty; the bass's stay
-turn PRESET 5
+# SELECT on to CHORDS: RHODES, its notes empty; the bass's stay
+turn SELECT 1
 wait 350
 expect layer 1
 expect sinst 5
@@ -44,14 +43,14 @@ shot layers_chords.png
 tap PLAY
 expect trkn 3
 # back to BASS: SUB as it was, its note there
-turn PRESET -1
+turn SELECT -1
 wait 350
 expect mode 1
 expect layer 0
 expect sinst 0
 expect snote3.0 41
 # and CHORDS again: RHODES as turned
-turn PRESET 5
+turn SELECT 1
 wait 350
 expect layer 1
 expect sinst 5
@@ -67,14 +66,13 @@ tap SAVE
 wait 1500
 reboot
 wait 500
-# (from the kits: the synth played last)
-turn PRESET 5
+turn SELECT 2
 wait 350
 expect layer 1
 expect sinst 5
 expect knob1 74
 expect snote8.0 48
-turn PRESET -1
+turn SELECT -1
 wait 350
 expect layer 0
 expect snote3.0 41

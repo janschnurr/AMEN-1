@@ -36,6 +36,7 @@
  *   jack 0|1                     the headphone jack empty / plugged (GLO SPEAKER)
  *   midiclear                    forget the CCs sent (expect ccCH.N, ccouts, ccblockmax, notedrops)
  *   midirate N                   the computer takes N MIDI packets a second (0: as fast as they come)
+ *   inst N                       straight to instrument N (0-4 the kits, 5.. the synths in PRESETS' order)
  *   settrunc N                   the saved settings cut to N bytes (as an older firmware saved them)
  *   snapline B                   remember 303 B's line on the pattern shown (expect linechgB: 1 = it changed since)
  *   projimg FILE                 a project as the FM-1 holds it in RAM (fm1_debug peek of proj): saved
@@ -1449,6 +1450,10 @@ int main(int argc, char **argv)
                             proj.pat[p].drum[k].hit[v][w] = r;
                         }
             mark_dirty();
+        } else if (!strcmp(cmd, "inst")) {              /* inst N: straight to an instrument of PRESETS' old row (the
+                                                         * kits, then every synth), as SELECT + PRESETS would */
+            inst_pend = (int8_t)atoi(a);
+            inst_apply();
         } else if (!strcmp(cmd, "nolayers")) {          /* the project as before 1.7: no synth layers saved */
             memset(&proj.pat[2], 0, 3 * sizeof(pattern_t));
             mark_dirty();

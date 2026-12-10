@@ -9,15 +9,17 @@ def w(ms=250): L.append(f"wait {ms}")
 L += ["tap PLAY"]; w(300)
 for i in range(24):
     if i:
-        L.append("turn PRESET 1"); w(900)
+        L.append(f"inst {i}"); w(900)                # (straight there: SELECT + PRESETS, controls.x0x)
     if i < 5:
         L += ["tap REC"]; w(200)
         for p in ("HOME", "EDIT"):
             L.append(f"tap {p}"); w(400)
             for v in range(8):
-                L += ["spin SELECT 1"]; w(100); L += ["tapkey b%d" % (v % 8)]; w(150)
+                if p == "EDIT":
+                    L += ["spin SELECT 1"]; w(100)
+                L += ["tapkey b%d" % (v % 8)]; w(150)
         L += ["tap SEQ"]; w(400); L += ["spin K2 2"]; w(400)
-        L += ["tap OCT+"]; w(300); L += ["tap OCT+"]; w(300); L += ["tap OCT-", "tap OCT-"]; w(300)
+        L += ["spin K3 1"]; w(300); L += ["spin K3 1"]; w(300); L += ["spin K3 -2"]; w(300)
         L += ["tap SEQ"]; w(400)                      # MUTE
         for b in (0, 2, 4): L += ["tapkey b%d" % b]; w(200)
         for b in (0, 2, 4): L += ["tapkey b%d" % b]; w(100)
@@ -39,7 +41,7 @@ for i in range(24):
         L += ["tap REC"]; w(100)                     # the synth's notes, then its SEQ in 1, 2 and 4 bars
         for k in ("w0", "w4", "w9", "w2"): L += [f"key {k} down"]; w(260); L += [f"key {k} up"]; w(90)
         L += ["tap REC", "tap SEQ"]; w(600)
-        for b in (1, 1, -2): L += [f"spin K2 {b}"]; w(500); L += ["tap OCT+"]; w(300)
+        for b in (1, 1, -2): L += [f"spin K2 {b}"]; w(500); L += ["spin K3 1"]; w(300)
         L += ["tapkey w0", "tap HOME"]; w(400)
         for o in range(4): L += ["tap OCT+"]; w(200)
         L += ["tapkey w9"]; w(300)

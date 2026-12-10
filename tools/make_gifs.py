@@ -48,35 +48,36 @@ GIFS = {
     # turning a voice's sound: its picture follows the knobs
     "edit": BEAT + ["tap PLAY", "tap EDIT", rec(400), knob("K2", 40, 22), rec(300), knob("K1", -24, 16), rec(300),
                     knob("K4", 30, 16), rec(500)],
-    # PRESETS: the kits, then synths from each group, a page turn each time it rests; then ALGORITHM through
-    # RHODES' presets to an empty USER place
-    "presets": BEAT + ["tap PLAY", rec(300)] + sum(([f"turn PRESET {d} 1", rec(560)] for d in (1, 1, 1, 1, 1, 1, 4)), [])
+    # SELECT on HOME: the tracks (DRUM, BASS, CHORDS, LEAD); PRESETS the instrument in each, a page turn each time
+    # it rests; then ALGORITHM through the lead's presets to an empty USER place
+    "presets": BEAT + ["tap PLAY", rec(300)] + sum(([f"turn {e} 1 1", rec(560)] for e in
+                                                    ("PRESET", "PRESET", "SELECT", "PRESET", "SELECT", "PRESET", "SELECT")), [])
                + sum(([ "turn ALGO 1 1", rec(700)] for _ in range(3)), []),
-    # BARS: the beat made two bars long (bar 2 a copy), OCT+ to bar 2, a snare fill there; it plays through both
+    # BARS: the beat made two bars long (bar 2 a copy), BAR (KNOB 3) to bar 2, a snare fill there; it plays through both
     # the synth recorded into the beat: chords on RHODES, then its SEQ playing them back
-    "synthrec": BEAT + ["turn PRESET 10", "wait 900", "tap ARP", "spin K3 1", "tap HOME", "tap REC", "tap PLAY",
+    "synthrec": BEAT + ["inst 10", "wait 900", "tap ARP", "spin K3 1", "tap HOME", "tap REC", "tap PLAY",
                         "wait 150", "key w0 down", "wait 420", "key w0 up", "wait 60", "key w5 down", "wait 420",
                         "key w5 up", "wait 60", "key w3 down", "wait 200", "key w3 up", "wait 40", "key w4 down",
                         "wait 650", "key w4 up", "tap REC", "tap SEQ", rec(3900)],
-    "bars": BEAT + ["tap SEQ", "tap PLAY", rec(900), knob("K2", 1, 6), rec(500), "tap OCT+", rec(400),
+    "bars": BEAT + ["tap SEQ", "tap PLAY", rec(900), knob("K2", 1, 6), rec(500), knob("K3", 1, 4), rec(400),
                     "tapkey b1", "tapkey w13", rec(150), "tapkey w14", rec(150), "tapkey w15", rec(2400)],
     # MUTE: the voices as LED meters, one muted
     "mute": BEAT + ["tap PLAY", "tap SEQ", "tap SEQ", rec(700), "tapkey b1", rec(1000), "tapkey b1", rec(500)],
     # a synth played: KEYS, the scene answers every key
-    "synth": ["wait 300", "turn PRESET 10 1", "wait 400",
+    "synth": ["wait 300", "inst 10", "wait 400",
               "key 5 down", "key 9 down", "key 12 down", rec(800), "key 5 up", "key 9 up", "key 12 up",
               "key 3 down", "key 7 down", "key 10 down", rec(800), "key 3 up", "key 7 up", "key 10 up",
               "key 0 down", "key 4 down", "key 7 down", "key 11 down", rec(1100), "key 0 up", "key 4 up", "key 7 up",
               "key 11 up", rec(500)],
     # ENV: the envelope as a hill, a light riding it, the knobs reshaping it
-    "env": ["wait 300", "turn PRESET 15 1", "wait 400", "tap ENV", rec(300), "key 12 down", rec(900),
+    "env": ["wait 300", "inst 15", "wait 400", "tap ENV", rec(300), "key 12 down", rec(900),
             knob("K1", -30, 14), "key 12 up", rec(1200), "key 14 down", rec(700), "key 14 up", rec(900)],
     # ARP: the held notes as steps, the playing one lit
-    "arp": ["wait 300", "turn PRESET 10 1", "wait 400", "tap ARP", rec(200), knob("K1", 1, 4),
+    "arp": ["wait 300", "inst 10", "wait 400", "tap ARP", rec(200), knob("K1", 1, 4),
             "key 7 down", "key 11 down", "key 14 down", "key 19 down", rec(2200), "key 7 up", "key 11 up",
             "key 14 up", "key 19 up", rec(300)],
     # SEL: the ring of notes turning to the key
-    "scale": ["wait 300", "turn PRESET 5 1", "wait 400", "tap SEL", rec(400), knob("K1", 5, 20), rec(400),
+    "scale": ["wait 300", "inst 5", "wait 400", "tap SEL", rec(400), knob("K1", 5, 20), rec(400),
               knob("K2", 2, 10), rec(600)],
     # FX: the delay slot under a beat, the time and feedback turned
     "fx": BEAT + ["tap PLAY", "tap FX", "turn SELECT 3 1", rec(600), knob("K2", 30, 16), rec(400),

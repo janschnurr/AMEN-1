@@ -1,8 +1,8 @@
 # 1.6: REC in SYNTH records the keys into the beat: each key's note on the step it was played on (quantised as the
 # drums are), its length in steps from how long it was held; the beat plays them back on the synth. The synth's SEQ
-# shows them, a white key there clears a step; OCT- / OCT+ page the bars there
+# shows them, a white key there clears a step; KNOB 3 (BAR) pages the bars there
 wait 300
-turn PRESET 5
+inst 5
 wait 900
 expect mode 1
 tap REC

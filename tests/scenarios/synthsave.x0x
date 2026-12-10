@@ -1,7 +1,7 @@
 # M3: the SYNTH instrument, preset and the sound as turned are saved with the settings (autosave) and
 # come back after a power cycle; settings saved by a firmware before them load as BASS SUB.
 wait 300
-turn PRESET 5
+inst 5
 wait 350
 expect mode 1
 turn PRESET 1
@@ -13,7 +13,7 @@ turn K1 10
 expect knob1 60
 wait 9000
 reboot
-turn PRESET 5
+turn SELECT 1
 wait 350
 expect sinst 1
 expect sflav 1
@@ -38,7 +38,7 @@ nolayers
 wait 21000
 settrunc 34
 reboot
-turn PRESET 5
+turn SELECT 1
 wait 350
 expect sinst 0
 expect sflav 0
