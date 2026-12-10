@@ -9,7 +9,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AMEN-1 · FM-1 firmware</title>
-<meta name="description" content="AMEN-1: free firmware for the M-VAVE FM-1. Drums, bass, chords, lead.">
+<meta name="description" content="AMEN-1: custom firmware for the M-VAVE FM-1. A drum machine and three synth tracks on one step sequencer.">
 <meta name="theme-color" content="#1a0e20">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -84,8 +84,8 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 clamp(14px, 4vw, 40px); }
   background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
   animation: sheen 9s ease-in-out infinite; }
 @keyframes sheen { 50% { background-position: 100% 0; } }
-.four { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 30px; font-size: clamp(24px, 3vw, 38px); font-weight: 800; }
-.four span::before { content: ""; display: inline-block; width: .5em; height: .5em; border-radius: 3px; margin-right: .3em; background: var(--c); vertical-align: .08em; }
+.lede { font-size: clamp(19px, 2vw, 24px); font-weight: 500; line-height: 1.4; color: #e8d6e6; max-width: 34em; margin: 0 0 28px; }
+.desc { font-weight: 500; color: #e2cfe0; max-width: 34em; margin: 0 0 16px; }
 .hero .screen { transform: perspective(1200px) rotateY(-12deg) rotateX(4deg); animation: bob 7s ease-in-out infinite; }
 @keyframes bob { 50% { translate: 0 -12px; } }
 
@@ -93,26 +93,28 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 clamp(14px, 4vw, 40px); }
 .show { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(24px, 5vw, 80px); align-items: center; padding: 14vh 0 4vh; }
 .show.flip .screen { order: 2; }
 .show .screen { max-width: 520px; width: 100%; justify-self: center; }
-.word { font-size: clamp(64px, 11vw, 168px); line-height: .82; font-weight: 800; margin: 0 0 18px; color: var(--c); }
-.list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.word { font-size: clamp(48px, 7vw, 96px); line-height: .9; font-weight: 800; margin: 0 0 16px; color: var(--c); }
+.list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; }
 .list li { border: 1px solid var(--line2); border-radius: 999px; padding: 5px 14px; font-size: 17px; font-weight: 700; }
 
 /* ---- the features: a wall of screens */
 .wall { padding: 14vh 0 4vh; }
-.wall h2 { font-size: clamp(56px, 9vw, 130px); line-height: .85; margin: 0 0 34px; font-weight: 800; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 30px 22px; }
 .tiles figure { margin: 0; }
 .tiles .screen { padding: 8px; border-radius: 20px; box-shadow: 0 18px 50px -24px color-mix(in srgb, var(--c) 60%, transparent); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
 .tiles .screen img { border-radius: 13px; }
 .tiles figure:hover .screen { transform: translateY(-6px) scale(1.02); }
-.tiles figcaption { margin-top: 12px; font-size: 20px; font-weight: 800; letter-spacing: .04em; display: flex; align-items: center; gap: 9px; }
-.tiles figcaption::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.tiles figcaption { margin-top: 12px; font-size: 15px; font-weight: 500; color: var(--gray); line-height: 1.3; }
+.tiles figcaption b { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 800; color: var(--ink); margin-bottom: 2px; }
+.tiles figcaption b::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.info { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 5vw, 70px); padding: 14vh 0 8vh; }
+.info ol, .info ul { margin: 0 0 24px; padding-left: 1.2em; font-weight: 500; color: #e2cfe0; }
+.info li { margin: 0 0 8px; }
+.info li::marker { color: var(--c); font-weight: 800; }
+.info a { color: var(--ink); }
+@media (max-width: 860px) { .info { grid-template-columns: 1fr; } }
 
 /* ---- get it */
-.get { padding: 16vh 0 10vh; display: grid; justify-items: center; text-align: center; gap: 26px; }
-.get h2 { font-size: clamp(60px, 11vw, 160px); line-height: .82; margin: 0; font-weight: 800; }
-.get h2 span { color: var(--hot); }
-.get p { margin: 0; color: var(--gray); font-size: 17px; }
 footer { color: var(--gray); font-size: 13px; font-weight: 500; border-top: 1px solid var(--line); padding: 20px clamp(14px, 4vw, 40px) 8px; max-width: 1200px; margin: 0 auto; }
 footer p { margin: 0 0 5px; }
 
@@ -139,7 +141,7 @@ footer p { margin: 0 0 5px; }
   .tiles .screen { padding: 5px; border-radius: 14px; }
   .tiles .screen img { border-radius: 9px; }
   .tiles figcaption { font-size: 16px; margin-top: 8px; }
-  .four { font-size: 24px; gap: 6px 16px; }
+
 }
 @media (max-width: 860px) {
   .hero, .show { grid-template-columns: 1fr; }
@@ -165,12 +167,13 @@ footer p { margin: 0 0 5px; }
 <main id="top">
 <section class="hero">
   <div>
-    <p class="kicker">M-VAVE FM-1 FIRMWARE · V__VERSION__</p>
+    <p class="kicker">CUSTOM FIRMWARE FOR THE M-VAVE FM-1 · V__VERSION__</p>
     <h1 class="big">AMEN-1</h1>
-    <p class="four"><span style="--c:var(--k1)">Drums</span><span style="--c:var(--k2)">Bass</span><span style="--c:var(--k3)">Chords</span><span style="--c:var(--k4)">Lead</span></p>
+    <p class="lede">Turns the FM-1 into a small groovebox: a drum machine and three synth tracks (bass, chords,
+      lead) on one step sequencer, with a mixer and effects. Free and open source, runs on the FM-1 as it is.</p>
     <div class="cta">
       <a class="key lit" href="install/">INSTALL</a>
-      <a class="key" href="emu/">TRY IT</a>
+      <a class="key" href="emu/">TRY IN BROWSER</a>
       <a class="key" href="manual/">MANUAL</a>
     </div>
   </div>
@@ -180,44 +183,65 @@ footer p { margin: 0 0 5px; }
 <section class="show rv" id="kits" style="--c:var(--k1)">
   <div class="screen"><img src="manual/img/amen-kits.gif" width="240" height="240" loading="lazy" alt="One beat played on each drum machine in turn."></div>
   <div>
-    <h2 class="word">5 kits.</h2>
+    <h2 class="word">Drums</h2>
+    <p class="desc">Five drum machines, each with its own presets and its own screen. A beat moves over when you
+      switch the kit.</p>
     <ul class="list"><li>808</li><li>909</li><li>707</li><li>606</li><li>SP-12</li></ul>
+    <p class="desc">One beat of 1, 2 or 4 bars. Black keys pick the voice, white keys are the steps. Every step has
+      its own velocity and nudge; swing for the whole beat.</p>
   </div>
 </section>
 
 <section class="show flip rv" id="synths" style="--c:var(--k2)">
   <div class="screen"><img src="manual/img/amen-synths.gif" width="240" height="240" loading="lazy" alt="Synth instruments played one after another, each with its own animation."></div>
   <div>
-    <h2 class="word">19 synths.</h2>
-    <ul class="list"><li>Reese</li><li>Acid</li><li>Rhodes</li><li>Organ</li><li>Pads</li><li>Strings</li><li>Bell</li><li>Pluck</li><li>…</li></ul>
+    <h2 class="word">Synths</h2>
+    <p class="desc">19 instruments in four groups. Three tracks play at once over the drums, each with its own
+      instrument and notes; they share eight voices.</p>
+    <ul class="list"><li>Bass: sub, reese, 808, acid, FM</li><li>Keys: rhodes, wurli, organ, house organ, house piano</li>
+      <li>Pads: warm, air, strings, FM pad</li><li>Leads: bell, pluck, soft lead, marimba, nylon</li></ul>
+    <p class="desc">Play them on the 27 keys, record them live or put notes on a step by hand. Up to six notes a
+      step, with scales, chords and an arpeggiator.</p>
   </div>
 </section>
 
 <section class="wall rv" id="features">
-  <h2>Everything<br>moves.</h2>
+  <h2 class="word" style="--c:var(--k3)">More</h2>
   <div class="tiles">
-    <figure style="--c:var(--k1)"><div class="screen"><img src="manual/img/amen-beat.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Sequencer</figcaption></figure>
-    <figure style="--c:var(--k2)"><div class="screen"><img src="manual/img/amen-stepedit.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Step edit</figcaption></figure>
-    <figure style="--c:var(--k3)"><div class="screen"><img src="manual/img/amen-synthrec.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Record live</figcaption></figure>
-    <figure style="--c:var(--k4)"><div class="screen"><img src="manual/img/amen-mute.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Mixer</figcaption></figure>
-    <figure style="--c:var(--k1)"><div class="screen"><img src="manual/img/amen-fx.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Effects</figcaption></figure>
-    <figure style="--c:var(--k2)"><div class="screen"><img src="manual/img/amen-perform.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Perform</figcaption></figure>
-    <figure style="--c:var(--k3)"><div class="screen"><img src="manual/img/amen-arp.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Arpeggiator</figcaption></figure>
-    <figure style="--c:var(--k4)"><div class="screen"><img src="manual/img/amen-scale.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Scales</figcaption></figure>
-    <figure style="--c:var(--k1)"><div class="screen"><img src="manual/img/amen-edit.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Sound design</figcaption></figure>
-    <figure style="--c:var(--k2)"><div class="screen"><img src="manual/img/amen-env.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Envelopes</figcaption></figure>
-    <figure style="--c:var(--k3)"><div class="screen"><img src="manual/img/amen-bars.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>4 bars</figcaption></figure>
-    <figure style="--c:var(--k4)"><div class="screen"><img src="manual/img/amen-save.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption>Save</figcaption></figure>
+    <figure style="--c:var(--k1)"><div class="screen"><img src="manual/img/amen-beat.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption><b>Sequencer</b>16 steps a bar, every voice on one grid</figcaption></figure>
+    <figure style="--c:var(--k2)"><div class="screen"><img src="manual/img/amen-stepedit.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption><b>Step edit</b>chords on a step, without playing in time</figcaption></figure>
+    <figure style="--c:var(--k3)"><div class="screen"><img src="manual/img/amen-synthrec.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption><b>Live recording</b>keeps your timing, or quantize it</figcaption></figure>
+    <figure style="--c:var(--k4)"><div class="screen"><img src="manual/img/amen-mute.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption><b>Mixer</b>level and mute per track and drum voice</figcaption></figure>
+    <figure style="--c:var(--k1)"><div class="screen"><img src="manual/img/amen-fx.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption><b>Effects</b>filter, drive, delay, reverb, sidechain pump</figcaption></figure>
+    <figure style="--c:var(--k2)"><div class="screen"><img src="manual/img/amen-perform.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption><b>Perform</b>repeat, sweeps, echo throw, tape stop</figcaption></figure>
+    <figure style="--c:var(--k3)"><div class="screen"><img src="manual/img/amen-arp.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption><b>Arpeggiator</b>up, down, up/down, random</figcaption></figure>
+    <figure style="--c:var(--k4)"><div class="screen"><img src="manual/img/amen-scale.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption><b>Scales</b>key and scale, keys lit or locked</figcaption></figure>
+    <figure style="--c:var(--k1)"><div class="screen"><img src="manual/img/amen-edit.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption><b>Drum sounds</b>tune, decay, tone per voice</figcaption></figure>
+    <figure style="--c:var(--k2)"><div class="screen"><img src="manual/img/amen-env.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption><b>Synth sounds</b>envelope, LFO, filter</figcaption></figure>
+    <figure style="--c:var(--k3)"><div class="screen"><img src="manual/img/amen-bars.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption><b>Bars</b>1, 2 or 4 bars a beat</figcaption></figure>
+    <figure style="--c:var(--k4)"><div class="screen"><img src="manual/img/amen-save.gif" width="240" height="240" loading="lazy" alt=""></div><figcaption><b>Save</b>one project, saved on the FM-1</figcaption></figure>
   </div>
 </section>
 
-<section class="get rv" id="get">
-  <h2>Get <span>AMEN-1.</span></h2>
-  <div class="cta" style="justify-content:center">
-    <a class="key lit" href="install/">INSTALL V__VERSION__</a>
-    <a class="key" href="emu/">TRY IT</a>
+<section class="info rv" id="get">
+  <div style="--c:var(--k4)">
+    <h2 class="word">Install</h2>
+    <ol>
+      <li>Open the <a href="install/">installer</a> in Chrome or Edge.</li>
+      <li>Connect the FM-1 by USB and press Install. Takes a few minutes.</li>
+      <li>To go back, the same page installs M-VAVE's firmware (V15 or V16).</li>
+    </ol>
+    <div class="cta"><a class="key lit" href="install/">INSTALL V__VERSION__</a><a class="key" href="__REPO__">SOURCE</a></div>
   </div>
-  <p>Chrome or Edge, one USB cable. The stock firmware goes back the same way.</p>
+  <div style="--c:var(--lilac)">
+    <h2 class="word">Status</h2>
+    <ul>
+      <li>Beta. A hobby project, tested on a pink FM-1 with the older flash chip.</li>
+      <li>Written in C, a fork of X0X, which builds on Felucca. Uses both cores of the FM-1.</li>
+      <li>The browser version is the same firmware compiled to WebAssembly.</li>
+      <li>GPL-3.0. No warranty, no support.</li>
+    </ul>
+  </div>
 </section>
 </main>
 
@@ -229,9 +253,9 @@ footer p { margin: 0 0 5px; }
 </footer>
 
 <nav class="knobs" aria-label="Sections">
-  <a href="#kits" style="--c:var(--k1)"><span class="lbl">KITS</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="13.6" cy="26.4"/></svg></a>
+  <a href="#kits" style="--c:var(--k1)"><span class="lbl">DRUMS</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="13.6" cy="26.4"/></svg></a>
   <a href="#synths" style="--c:var(--k2)"><span class="lbl">SYNTHS</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="13.6" cy="26.4"/></svg></a>
-  <a href="#features" style="--c:var(--k3)"><span class="lbl">FEATURES</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="13.6" cy="26.4"/></svg></a>
+  <a href="#features" style="--c:var(--k3)"><span class="lbl">MORE</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="13.6" cy="26.4"/></svg></a>
   <a href="#get" style="--c:var(--k4)"><span class="lbl">INSTALL</span><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><path class="val" d="M10.1 29.9 A14 14 0 1 1 29.9 29.9"/><circle class="dot" r="2.6" cx="13.6" cy="26.4"/></svg></a>
 </nav>
 
