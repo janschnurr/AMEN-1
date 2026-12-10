@@ -156,7 +156,8 @@ are samples, from the open-source ER-99).
 ![A beat on the 808: the machine's panel plays along, then the SEQ grid with the playhead running and steps being added.](img/amen-beat.gif "A beat")
 
 HOME shows the instrument as its machine: every kit (808, 909, 707, 606, SP-12) has its own panel,
-drawn in AMEN-1's style. The knobs show the voices' settings and turn with them, the pads and step
+laid out like the original machine (the 808's coloured keys, the 909's sections, the 707's LCD and
+faders, the 606's selectors, the SP-12's faders over pads) and drawn flat. The selected voice is pink. The knobs show the voices' settings and turn with them, the pads and step
 keys light up as the beat runs and the voices hit. Muted voices go dark. Below are the selected
 voice's name and its 16 steps (of the bar on the keys).
 

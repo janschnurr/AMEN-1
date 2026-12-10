@@ -2,6 +2,16 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.8.1 – 2026-12-11
+
+- **The drum machines look like the originals.** HOME draws each kit's machine with the original's layout:
+  the 808 with its columns of knobs, labels and the red, orange, yellow and white keys; the 909 with its
+  sections, red tempo display and cream keys; the 707 with cartridge, LCD (the beat as a grid) and
+  faders; the 606 with its six pots, the instrument selector pointing at the selected voice and the black
+  key strip; the SP-12 with its panels, eight faders over eight pads and the LCD showing the tempo. No
+  logos. The selected voice is pink, hits light up, the keys run with the playhead.
+- Synth track SEQ: the help line now says what the keys do (they play; step edit when stopped in REC).
+
 ## 1.8.0 – 2026-12-10
 
 - **Fixed: the FM-1 froze on the MIXER while synth tracks played.** The mixer drew a synth track's meter
