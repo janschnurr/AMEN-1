@@ -136,7 +136,7 @@ expect page 4
 tap GLO
 expect page 9
 turn SELECT 3
-expect glosel 3
+expect glosel 6
 wait 50
 shot glo.png
 tap GLO

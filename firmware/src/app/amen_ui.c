@@ -1371,11 +1371,31 @@ static void page_knobs(knob_t k[4])
 }
 
 /* ------------------------------------------------------------ settings --- */
-enum { G_CLEAR, G_DCH, G_SCH, G_CLK, G_NOTES, G_LIGHTS, G_VEL, G_OUT, G_USB, G_CORE, G_PERF, G_TEST, G_WARM, G_SPK, G_RESET, G_ABOUT, NG };
+enum { G_CLEAR, G_DCH, G_SCH, G_CLK, G_NOTES, G_LIGHTS, G_VEL, G_OUT, G_USB, G_CORE, G_PERF, G_TEST, G_WARM, G_SPK, G_RESET, G_ABOUT,
+       G_MIDI, G_SYS, G_BACK, NG };
+/* 1.7: GLO shows only what is needed; MIDI and SYSTEM open a list of their own (BACK on top). KEY LIGHTS and
+ * WARM MASTER are no rows any more: always on */
+static const uint8_t GLO_MAIN[] = {G_CLEAR, G_SPK, G_OUT, G_VEL, G_MIDI, G_SYS, G_RESET};
+static const uint8_t GLO_MIDI[] = {G_BACK, G_DCH, G_SCH, G_CLK, G_NOTES};
+static const uint8_t GLO_SYSL[] = {G_BACK, G_ABOUT, G_TEST, G_PERF, G_CORE, G_USB};
+static uint8_t glo_sub;                                /* 0 the main list, 1 MIDI, 2 SYSTEM */
+static const uint8_t *glo_list(int *n)
+{
+    *n = glo_sub == 1 ? (int)sizeof GLO_MIDI : glo_sub == 2 ? (int)sizeof GLO_SYSL : (int)sizeof GLO_MAIN;
+    return glo_sub == 1 ? GLO_MIDI : glo_sub == 2 ? GLO_SYSL : GLO_MAIN;
+}
+static int glo_row(void)                               /* the place of the row chosen in its list */
+{
+    int n, i;
+    const uint8_t *l = glo_list(&n);
+    for (i = 0; i < n && l[i] != ui.glo_sel; i++)
+        ;
+    return i < n ? i : 0;
+}
 static const char *const GLO_N[NG] = {"CLEAR BEAT", "DRUM MIDI CH", "SYNTH MIDI CH", "CLOCK OUT", "NOTES OUT",
                                       "KEY LIGHTS", "KEY VELOCITY",
                                       "OUTPUT", "USB AUDIO", "2ND CORE", "PERFORMANCE", "PERF TEST",
-                                      "WARM MASTER", "SPEAKER", "FACTORY RESET", "ABOUT"};
+                                      "WARM MASTER", "SPEAKER", "FACTORY RESET", "ABOUT", "MIDI", "SYSTEM", "BACK"};
 static const char *const ONOFF_N[] = {"OFF", "ON"};
 static const char *const LIGHTS_N[] = {"OFF", "ON", "KEYS"};
 static const char *const OUT_N[] = {"NORMAL", "LOUD"};
@@ -1387,7 +1407,10 @@ static int key_vel(void) { return VEL_V[(proj.set.harm[7] ^ 1) % 3]; }   /* stor
 static void arp_send(void);
 static const char *const USBA_N[] = {"BY KNOB", "FULL"};
 static const char *const CORES_N[] = {"ON", "OFF"};
-static int glo_action(int g) { return g == G_CLEAR || g == G_PERF || g == G_TEST || g == G_RESET || g == G_ABOUT; }
+static int glo_action(int g)
+{
+    return g == G_CLEAR || g == G_PERF || g == G_TEST || g == G_RESET || g == G_ABOUT || g == G_MIDI || g == G_SYS || g == G_BACK;
+}
 static int glo_max(int g)
 {
     switch (g) {
@@ -1472,6 +1495,9 @@ static void glo_set(int g, int v)
 static void amen_apply(void)
 {
     int p, k;
+    proj.set.keyled = 1;                               /* 1.7: KEY LIGHTS and WARM MASTER no longer rows: on */
+    proj.set.warm_off = 0;
+    engine_warm(1);
     {
         int in = proj.set.amen & 7u, fl = proj.set.amen >> 3 & 7u;
         ui.inst[M_DRUM] = (uint8_t)(in < NDINST ? in : 0);
@@ -1998,6 +2024,13 @@ static void glo_turn(int e)
     uint32_t now = plat_ms();
     if (!glo_action(g)) {
         glo_set(g, glo_get(g) + (e > 0 ? 1 : -1));
+        return;
+    }
+    if (g == G_MIDI || g == G_SYS || g == G_BACK) {    /* a list opens, or the main one again */
+        int from = glo_sub;
+        glo_sub = (uint8_t)(g == G_MIDI ? 1 : g == G_SYS ? 2 : 0);
+        ui.glo_sel = (uint8_t)(g == G_MIDI ? G_DCH : g == G_SYS ? G_ABOUT : from == 1 ? G_MIDI : G_SYS);
+        ui.glo_top = 0;
         return;
     }
     if (g == G_PERF) {
@@ -2721,8 +2754,10 @@ static void input(void)
     if ((e = enc(EN_SELECT)) != 0) {                   /* SELECT: picks what the page holds */
         int d = e > 0 ? 1 : -1, s;
         if (ui.page == P_GLO) {                        /* the row */
-            s = ui.glo_sel + d;
-            ui.glo_sel = (uint8_t)(s < 0 ? 0 : s >= NG ? NG - 1 : s);
+            int n;
+            const uint8_t *l = glo_list(&n);
+            s = glo_row() + d;
+            ui.glo_sel = l[s < 0 ? 0 : s >= n ? n - 1 : s];
             ui.arm_t = 0;
         } else if (ui.page == P_FX) {                  /* the slot */
             s = ui.fx + d;
@@ -5465,19 +5500,22 @@ static void draw_fx(void)
 
 static void draw_glo(void)
 {
-    int i;
-    if (ui.glo_sel < ui.glo_top)
-        ui.glo_top = ui.glo_sel;
-    if (ui.glo_sel >= ui.glo_top + 6)
-        ui.glo_top = (uint8_t)(ui.glo_sel - 5);
-    for (i = 0; i < 6 && ui.glo_top + i < NG; i++) {
-        int g = ui.glo_top + i, sel = g == ui.glo_sel;
+    int i, n, row = glo_row();
+    const uint8_t *l = glo_list(&n);
+    if (row < ui.glo_top)
+        ui.glo_top = (uint8_t)row;
+    if (row >= ui.glo_top + 6)
+        ui.glo_top = (uint8_t)(row - 5);
+    for (i = 0; i < 6 && ui.glo_top + i < n; i++) {
+        int g = l[ui.glo_top + i], sel = g == ui.glo_sel;
         int32_t y = i * 23;
         char t[20];
         if (sel)
             box(2, y + 1, 230, 21, dim(C_KNOB(0), 3));
         cv_text(10, vc(sel ? &FONT_B : &FONT_S, y + 1, 21), sel ? &FONT_B : &FONT_S, GLO_N[g], sel ? C_INK : C_GRAY);
-        if (glo_action(g) && g != G_ABOUT) {
+        if (g == G_MIDI || g == G_SYS || g == G_BACK) {   /* a list: an arrow */
+            text_r(226, vc(&FONT_B, y + 1, 21), &FONT_B, g == G_BACK ? "<" : ">", sel ? C_KNOB(0) : C_AMB);
+        } else if (glo_action(g) && g != G_ABOUT) {
             int armed = sel && ui.arm_t && plat_ms() - ui.arm_t <= 2500u;
             put_s(t, armed ? "TURN AGAIN" : g == G_PERF ? "OPEN" : "TURN TO RUN");
             if (sel)
@@ -5487,8 +5525,8 @@ static void draw_glo(void)
             text_r(226, vc(&FONT_B, y + 1, 21), &FONT_B, t, sel ? C_KNOB(0) : C_AMB);
         }
     }
-    {   /* where in the list */
-        int32_t h = MAIN_H * 6 / NG, y = (MAIN_H - h) * ui.glo_top / (NG - 6);
+    if (n > 6) {   /* where in the list */
+        int32_t h = MAIN_H * 6 / n, y = (MAIN_H - h) * ui.glo_top / (n - 6);
         cv_rect(237, 0, 2, MAIN_H, C_LINE);
         cv_rect(237, y, 2, h, C_GRAY);
     }
@@ -5799,6 +5837,7 @@ static uint32_t knobs_sig(const knob_t *k)
     MIXIN(kit());
     MIXIN(ui.touched);
     MIXIN(ui.glo_sel);
+    MIXIN(glo_sub);
     MIXIN(perf_testing());
     MIXIN((uintptr_t)footer());
     for (i = 0; i < 4; i++) {

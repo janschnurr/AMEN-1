@@ -43,7 +43,9 @@ expect guard 1
 load 95
 tap PLAY
 tap GLO
-turn SELECT 11
+turn SELECT 5
+turn K1 1
+turn SELECT 1
 turn K1 1
 expect page 10
 wait 1000

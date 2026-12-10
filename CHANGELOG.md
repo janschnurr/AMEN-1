@@ -5,12 +5,20 @@ Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 ## 1.7.0 – 2026-12-10
 
 - **Three synth layers: bass, chords and lead over the drums.** The beat now holds three lines of synth
-  notes: **BASS** (the BASS synths), **CHORDS** (KEYS and PAD) and **LEAD**. The synth you pick says the
-  layer you play and record into. Each layer keeps its own synth, preset and knobs, and the others go
+  notes: **BASS** (the BASS synths), **CHORDS** (KEYS and PAD) and **LEAD**, each a track of its own
+  you play and record into. Each layer keeps its own synth, preset and knobs, and the others go
   on playing, so switching to RHODES no longer turns your recorded bass into a piano.
-- **PRESETS lands where you were:** turning into another layer (or back into the kits) lands on the
-  sound it has now, so nothing changes on the way. From the kits, it goes back to the synth you played
-  last. The top line's tab says the layer: BASS, CHORDS or LEAD.
+- **Tracks on SELECT:** on HOME, SELECT picks the track, **DRUM · BASS · CHORDS · LEAD**, at once and
+  each as you left it. PRESETS then picks the instrument in that track, ALGORITHM its preset, as before.
+  On HOME a drum voice is picked with its pad; on EDIT and SEQ SELECT still picks it.
+- **Velocity and nudge per step:** on SEQ, hold a white key and turn KNOB 1 for the step's velocity and
+  KNOB 2 to nudge it up to 7/16 of a step early or late. Drums and synth notes alike, drawn as tall as
+  they are loud and moved as far as they are nudged. A tap still turns a step on or off.
+- **BAR on KNOB 3** in SEQ pages the bars of a longer beat. **OCT− / OCT+ are only the octave** (synth);
+  on the drums they do nothing.
+- **GLO tidied up:** seven rows (CLEAR BEAT, SPEAKER, OUTPUT, KEY VELOCITY, MIDI, SYSTEM, FACTORY
+  RESET). MIDI and SYSTEM open their own lists. KEY LIGHTS and WARM MASTER are no longer settings:
+  always on.
 - **Three little layer meters** left of the tempo: each rises with its layer's sound; the one you
   play is lilac, a layer with notes gray.
 - **SEQ in SYNTH** shows the other layers' notes as faint outlines behind the layer you are on.

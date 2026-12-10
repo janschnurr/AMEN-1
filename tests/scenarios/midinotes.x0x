@@ -27,6 +27,8 @@ expect noteons 0
 tap GLO
 turn SELECT 4
 turn K1 1
+turn SELECT 3
+turn K1 1
 tap GLO
 tapkey 5
 wait 100

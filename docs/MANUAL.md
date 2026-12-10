@@ -33,7 +33,7 @@ same code in your browser, with sound.
 2. Press **black key 2** (snare), then **white keys 5 and 13**.
 3. Press **black key 4** (closed hat), then **white keys 3, 9 and 15**.
 4. Press **PLAY**. Turn **ALGORITHM** to hear the kit's presets, **PRESETS** for another kit.
-5. Turn **PRESETS** past the kits and the basses to **RHODES** and play the keys over your beat.
+5. Turn **SELECT** two steps to **CHORDS** (RHODES) and play the keys over your beat.
 
 ---
 
@@ -59,9 +59,9 @@ The three encoders at the top left:
 
 | Encoder | Does |
 |---|---|
-| **PRESETS** | the instrument, in one row: the kits **808 · 909 · 707 · 606 · SP-12**, then every synth, group by group: **BASS** (SUB, REESE …), **KEYS** (RHODES, WURLI …), **PAD**, **LEAD**. An instrument is anything with its own moving picture. While you turn, the top line shows the kits or the synth's layer (**BASS**, **CHORDS** for KEYS and PAD, **LEAD**), the instrument and a dot for each in it; the instrument changes when the knob rests. Turning into the kits or into another layer lands on the one it has now, so nothing changes on the way: the beat's kit and the other layers' sounds stay. |
+| **SELECT** (on HOME) | the **track**: **DRUM · BASS · CHORDS · LEAD**, at once. Each track keeps its instrument, preset, knobs and notes; the others play on. (On other pages SELECT picks what the page holds: the drum voice on EDIT and SEQ, the FX slot, the GLO row.) |
+| **PRESETS** | the instrument in the track: DRUM the kits **808 · 909 · 707 · 606 · SP-12**; BASS SUB, REESE, 808 BASS, ACID, FM; CHORDS the KEYS and PADS (RHODES … FM PAD); LEAD BELL … NYLON. While you turn, the top line shows the instrument and a dot for each in the track; it changes when the knob rests. |
 | **ALGORITHM** | the instrument's preset: its factory presets (lists in sections 4 and 5), then **USER 1–4**, your own |
-| **SELECT** | picks what the page holds: the drum voice (without playing it), the FX slot, the GLO row |
 
 There is no mode switch: a kit makes the keys pads and steps (DRUM), a synth makes them a keyboard
 (SYNTH). The beat keeps playing with the last kit whatever you pick. A preset is a finished sound to
@@ -82,7 +82,7 @@ opens, the instrument's name on it at first.
 ![Turning PRESETS through the instruments: a row of dots points while you turn; when the knob rests, the new instrument opens from a line drawn as its sound.](img/amen-presets.gif "PRESETS")
 
 The top line of the screen always shows where you are: a coloured tab (pink DRUM for a kit,
-lilac BASS, CHORDS or LEAD for a synth's layer), the instrument and its preset (a USER one in the tab's colour), the tempo, a mint play sign while it plays and a red
+lilac BASS, CHORDS or LEAD for a synth track), the instrument and its preset (a USER one in the tab's colour), the tempo, a mint play sign while it plays and a red
 dot while it records. A small gray dot means there are unsaved changes. Left of the tempo, three little
 bars are the synth layers **BASS, CHORDS, LEAD**: each rises with its sound, the one you play is lilac, a
 layer with notes gray, an empty one a stub.
@@ -108,7 +108,7 @@ pumpkin.** Every value on the screen is drawn in the colour of the knob that cha
 | **SAVE** | Save now | same |
 | **PLAY** | Start and stop | same |
 | **REC** | Record the pads into the beat | Record the keys into the beat |
-| **OCT− / OCT+** | The bar on the white keys (a beat of 2 or 4 bars) | Keyboard octave (on SEQ: the bar) |
+| **OCT− / OCT+** | Nothing | Keyboard octave |
 | **MASTER** | Volume | Volume |
 
 **Keys.** In DRUM, the 11 black keys are pads (each plays a voice and selects it), and the 16
@@ -184,20 +184,25 @@ the next thing that shapes their colour (ATTACK, TAIL or DRIVE).
 
 
 A project has **one beat of 1, 2 or 4 bars** (16, 32 or 64 steps). Pick a voice with its black key,
-then press white keys to set its steps. Each press turns a step **on or off.** Every hit plays at the
-same level.
+then press white keys to set its steps. Each press turns a step **on or off.**
+
+**Velocity and nudge.** On SEQ, **hold** a white key and turn: **KNOB 1** is that step's **velocity**
+(how loud, 6–100 %), **KNOB 2** its **nudge** (up to 7/16 of a step early or late, for a laid-back or
+pushed feel). The step is drawn as tall as it is loud and moved as far as it is nudged. Let go after
+turning and the step stays; a quick tap still turns it on or off. A step turned on is always full and
+on the grid.
 
 SEQ shows the whole beat as a grid: a row per voice, a column per step. The playhead is the mint
 column; the white keys light the selected voice's steps.
 
 | Knob | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
-| SEQ | SWING (50–75 %) | BARS (1, 2, 4) | | TEMPO |
+| SEQ | SWING (50–75 %) | BARS (1, 2, 4) | BAR (the bar on the keys) | TEMPO |
+| SEQ, a step held | VELOCITY | NUDGE | | |
 
 **Longer beats.** Turn **BARS** on SEQ to make the beat 2 or 4 bars long. A new bar starts as a copy
 of the ones before, so a variation is just a few steps changed: a kick moved in bar 2, a snare fill
-at the end of bar 4. The white keys always show one bar: **OCT− / OCT+** page through them (their
-lights show there are more that way, the top line says BAR 2 / 4). Over the SEQ grid a strip shows
+at the end of bar 4. The white keys always show one bar: **BAR** (KNOB 3 on SEQ) pages through them. Over the SEQ grid a strip shows
 the bars: pink the one on the keys, mint the one playing. Turn BARS back down and the extra bars
 are kept: turn it up again and they come back as they were. Live recording records into every bar.
 
@@ -233,9 +238,9 @@ a knob changes are drawn in that knob's colour, and while you turn a knob its pa
 rest steps back. On RHODES, WURLI and HOUSE PNO each key strikes its own tine, reed or string; on
 BELL each note name rings its own tube.
 
-Turn PRESETS past the kits to a synth. All 27 keys play the instrument, every key its own voice (up to
-eight at once, shared by the three layers). PRESETS picks the instrument (the top line's tab says its
-layer), ALGORITHM its preset: three factory presets each, then USER 1–4.
+Turn SELECT on HOME to a synth track: BASS, CHORDS or LEAD. All 27 keys play its instrument, every key
+its own voice (up to eight at once, shared by the three tracks). PRESETS picks the instrument in the
+track, ALGORITHM its preset: three factory presets each, then USER 1–4.
 
 | Group | Instrument | Factory presets | Engine |
 |---|---|---|---|
@@ -310,10 +315,9 @@ next key you press starts a new set. Not on ACID.
 
 ![The synth's SEQ: the recorded notes as a roll, chords stacked, each as long as it was held; the step playing lit mint.](img/amen-synthrec.gif "Synth notes")
 
-The beat holds three layers of synth notes next to the drums: **BASS** (the BASS synths), **CHORDS**
-(KEYS and PAD) and **LEAD**. The synth you pick says the layer you play and record; each layer keeps its
-own synth, preset and knobs, and the other two play on. Record a bass on REESE, turn PRESETS on to
-RHODES and record chords over it, then a lead on BELL. The three share eight voices: a bass and a lead
+The beat holds three tracks of synth notes next to the drums: **BASS**, **CHORDS** and **LEAD**. You
+play and record the track SELECT is on; each keeps its own synth, preset and knobs, and the others play
+on. Record a bass on REESE, turn SELECT to CHORDS and record RHODES chords over it, then a lead. The three share eight voices: a bass and a lead
 keep one each, a chord gets the rest.
 
 Press **REC**, then **PLAY**, and play the keys: each key's notes (its whole chord with CHORD on) land on the nearest 16th, as the pads do, and
@@ -325,7 +329,8 @@ synth within a layer and its notes play on the new one. They are saved with the
 beat, follow BARS like the drums, and CLEAR BEAT (GLO) clears them too.
 
 **SEQ** in SYNTH shows the layer you are on as a roll, the other layers' notes as faint outlines behind: a column per step of the bar, higher notes higher, the lowest
-and highest named on the left. A **white key** clears its step (of this layer). **OCT− / OCT+** page the bars here.
+and highest named on the left. A **white key** tapped clears its step (of this track); **held**, KNOB 1 and KNOB 2 set the step's
+velocity and nudge, as on the drums. **BAR** (KNOB 3) pages the bars.
 SEQ again goes to the drums' sequencer.
 
 ---
@@ -372,8 +377,8 @@ plays; let go: it stops (even if you have left the page in between).
 REPEAT and TAPE STOP borrow the delay's memory while they play: the delay fades out and starts
 fresh afterwards.
 
-The master limiter is always on. **WARM MASTER** (GLO, on by default) puts a gentle tape-like
-saturation and a soft top-end roll-off on the whole mix; switch it off for a clean master.
+The master limiter is always on, and a gentle tape-like saturation with a soft top-end roll-off
+warms the whole mix.
 
 ---
 
@@ -383,26 +388,20 @@ saturation and a soft top-end roll-off on the whole mix; switch it off for a cle
 
 GLO opens the settings. **SELECT** moves through the rows, **KNOB 1** changes the value. Rows
 that do something (CLEAR BEAT, FACTORY RESET) ask for a second turn within two seconds, so
-nothing happens by accident. GLO again goes back.
+nothing happens by accident. **MIDI** and **SYSTEM** open a list of their own (turn KNOB 1; BACK
+on top goes back). GLO again leaves.
 
 | Row | What it does |
 |---|---|
 | CLEAR BEAT | Every step off (turn twice) |
-| DRUM MIDI CH | The drums' MIDI channel, or OFF |
-| SYNTH MIDI CH | The synth's MIDI channel, or OFF |
-| CLOCK OUT | Send MIDI clock and start/stop |
-| NOTES OUT | Send what plays as MIDI notes: the beat's steps and what you play on the keys |
-| KEY LIGHTS | The key lights: ON, KEYS only, OFF |
-| KEY VELOCITY | How hard every played note sounds: SOFT, MEDIUM, HARD. The FM-1's keys are plain switches and cannot tell how hard they are struck; the FM sounds get brighter with HARD |
-| OUTPUT | NORMAL, or LOUD (6 dB hotter) |
-| USB AUDIO | BY KNOB (follows the MASTER knob), or always FULL |
-| 2ND CORE | The second processor core (from the next power-on) |
-| PERFORMANCE | How hard the FM-1 works (turn knob 1 to open) |
-| PERF TEST | A 15-second load test that puts your project back afterwards |
-| WARM MASTER | Gentle saturation and a soft top on the whole mix: ON (default) or OFF |
 | SPEAKER | OFF (default): silent unless headphones or a cable are in the jack; or ON (the FM-1 cannot switch its speaker off on its own; USB audio always plays) |
+| OUTPUT | NORMAL, or LOUD (6 dB hotter) |
+| KEY VELOCITY | How hard every played note sounds: SOFT, MEDIUM, HARD. The FM-1's keys are plain switches and cannot tell how hard they are struck; the FM sounds get brighter with HARD |
+| MIDI > | DRUM MIDI CH, SYNTH MIDI CH (the channels, or OFF), CLOCK OUT (send MIDI clock and start/stop), NOTES OUT (send what plays as MIDI notes) |
+| SYSTEM > | ABOUT (the version, how full the memory is), PERF TEST (a 15-second load test that puts your project back), PERFORMANCE (how hard the FM-1 works), 2ND CORE (the second processor core, from the next power-on), USB AUDIO (BY KNOB, or always FULL) |
 | FACTORY RESET | The factory sound and an empty beat (turn twice) |
-| ABOUT | The version, and how full the memory is |
+
+The key lights are always on.
 
 ### Saving
 
@@ -428,8 +427,8 @@ on the [backup page](https://janschnurr.github.io/AMEN-1/backup/).
 
 ### Performance
 
-GLO > PERFORMANCE shows the audio load, its peak, dropouts and each engine's share of the
-processor. GLO > PERF TEST plays three patterns of its own for 15 seconds and shows the results,
+GLO > SYSTEM > PERFORMANCE shows the audio load, its peak, dropouts and each engine's share of the
+processor. GLO > SYSTEM > PERF TEST plays three patterns of its own (and holds all eight synth voices) for 15 seconds and shows the results,
 then puts your project back. HOME or PLAY stops it early. When the FM-1 gets close to its limit,
 it lightens the sound by itself instead of dropping out (GUARD lights up in amber). The graphics
 always give way first: the screen draws fewer frames when the audio is busy.
@@ -450,7 +449,7 @@ to install.
   MIDI drum notes, 36 kick, 38 snare, 39 clap, 42 closed hat, 46 open hat …), the synth on its
   channel (default 2). The synth plays the instrument that is chosen, chords included; on ACID,
   overlapping notes glide and velocity 100 or more plays an accent.
-- **Notes out** (GLO > NOTES OUT): the beat's steps and what you play on the keys go out on the
+- **Notes out** (GLO > MIDI > NOTES OUT): the beat's steps and what you play on the keys go out on the
   same channels, so you can record them as MIDI in Ableton.
 
 ---

@@ -45,9 +45,9 @@ An OP-1-like instrument in pocket size: pick DRUM or SYNTH, pick an instrument a
 
 | Encoder | Chooses | Values |
 |---|---|---|
-| **PRESETS** | Instrument, one row | 808 · 909 · 707 · 606 · SP-12, then every synth instrument (SUB … NYLON, grouped BASS · KEYS · PAD · LEAD; the header shows the group). An instrument is anything with its own scene. Changes when the knob rests, so passing the kits leaves the beat's kit alone |
+| **PRESETS** | Instrument in the track (1.7) | DRUM: 808 · 909 · 707 · 606 · SP-12; BASS: SUB … FM; CHORDS: the KEYS and PADS; LEAD: BELL … NYLON. An instrument is anything with its own scene. Changes when the knob rests |
 | **ALGORITHM** | Preset | The instrument's factory presets (the kits' flavors; 3 per synth), then USER 1–4 |
-| **SELECT** | What the page holds | DRUM pages: the voice · FX: the slot · GLO: the row |
+| **SELECT** | What the page holds | HOME: the track (DRUM · BASS · CHORDS · LEAD, 1.7) · EDIT/SEQ: the drum voice · FX: the slot · GLO: the row |
 
 There is no mode switch (decided 2026-12-09): a kit makes the keys pads and steps, a synth makes them a keyboard; DRUM and SYNTH are just the two kinds of instrument.
 
@@ -115,7 +115,7 @@ Knob 4 is TEMPO on every DRUM page, so tempo is always in the same place.
 - **Mute** per voice on the MUTE page (SEQ again): black keys toggle mutes.
 - Clear the beat in GLO (with confirmation).
 - The beat keeps running in SYNTH mode, so you can jam bass over it.
-- **Synth layers (1.7, decided 2026-12-10):** three lines of synth notes in the beat, BASS (BASS group), CHORDS (KEYS, PAD) and LEAD, each with its own synth, preset and knobs. The synth chosen says the layer the keys play and record; the others play on. They share the eight synth voices (bass and lead mono, a chord the rest). PRESETS into another layer lands on its current synth.
+- **Synth layers (1.7, decided 2026-12-10):** three lines of synth notes in the beat, BASS (BASS group), CHORDS (KEYS, PAD) and LEAD, each with its own synth, preset and knobs. The synth chosen says the layer the keys play and record; the others play on. They share the eight synth voices (bass and lead mono, a chord the rest). SELECT on HOME picks the track (decided 2026-12-10), PRESETS the instrument in it. On SEQ a held white key: KNOB 1 the step's velocity, KNOB 2 its nudge (±7/16 step); KNOB 3 is BAR; OCT± only the synth's octave. GLO: 7 rows, MIDI and SYSTEM as sub-lists; KEY LIGHTS and WARM always on; speaker off by default.
 
 ## 7. SYNTH mode
 
