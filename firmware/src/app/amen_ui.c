@@ -3132,6 +3132,12 @@ static int note_held(int n)
 
 /* the clock: seconds since the last frame (capped), a continuous time (wraps once an hour), easing */
 static float sc_dt = 0.016f, sc_t;
+/* how alive a scene is (0..1): it moves with the sound (as loud as it plays, while a key is held) and
+ * shows a knob's effect while the knob turns; with nothing playing it rests (eased, so it slows down
+ * and wakes up rather than stopping dead). sc_ldt is the frame's time at that pace. A scene's calm motion
+ * (an orbit, a rotor, a slow drift) may run on the wall clock; what looks like sound (a vibrating wave,
+ * a string, a cone) runs on sc_lt, so a scene never looks as if it should be heard when it is silent */
+static float sc_live, sc_ldt, sc_lt;   /* sc_lt: a clock that runs only while the scene lives */
 static void sc_clock(void)
 {
     static uint32_t last;
@@ -3283,7 +3289,7 @@ static int show_run(float rel)
             for (i = 0; i < c; i++)
                 held |= h[i] == shown[j].n;
             if (!held)
-                shown[j].a = ease(shown[j].a, shown[j].n == ui.last_note && !c ? 0.35f : 0.0f, rel);
+                shown[j].a = ease(shown[j].a, shown[j].n == (ui.last_note ? ui.last_note : 60) && !c ? 0.35f : 0.0f, rel);
             if (shown[j].a < 0.02f)
                 shown[j].a = 0.0f;
         }
@@ -3301,17 +3307,17 @@ static int show_run(float rel)
         }
         shown[f].a = 1.0f;
     }
-    if (!c && ui.last_note) {                            /* rest: the last note, faint */
-        int f = -1;
+    if (!c) {                                            /* rest: the last note (or middle C), faint */
+        int f = -1, rn = ui.last_note ? ui.last_note : 60;
         for (j = 0; j < NSHOW; j++)
-            if (shown[j].n == ui.last_note && shown[j].a > 0.0f)
+            if (shown[j].n == rn && shown[j].a > 0.0f)
                 f = j;
         if (f < 0) {
             int low = 0;
             for (j = 1; j < NSHOW; j++)
                 if (shown[j].a < shown[low].a)
                     low = j;
-            shown[low].n = ui.last_note;
+            shown[low].n = (uint8_t)rn;
             shown[low].a = 0.02f;
             f = low;
         }
@@ -3349,13 +3355,13 @@ static void sc_reese(const float *v, float lv, float t)
     int k, harm = (int)sc_ceil(hf);
     cy = ease(cy, target, 18.0f / (1.0f + v[3] * 14.0f));
     gy = ease(gy, cy, 5.0f);
-    dph += sc_dt * (0.25f + v[0] * 4.5f);
+    dph += sc_ldt * (0.25f + v[0] * 4.5f);
     ga = sat(fm_maxf(fm_fabsf(gy - cy) / 6.0f, kfoc[3]));
     if (ga > 0.01f)                                      /* GLIDE: the ghost behind */
         for (x = 12; x < 228; x += 3)
-            disc((float)x, gy + 9.0f * fm_sinf((float)x * 0.045f - t * 3.0f), 1.2f * kz(3), sfade(kc(3), ga));
+            disc((float)x, gy + 9.0f * fm_sinf((float)x * 0.045f - sc_lt * 3.0f), 1.2f * kz(3), sfade(kc(3), ga));
     for (x = 12; x < 228; x++) {
-        float th = (float)x * 0.045f - t * 3.0f, y1 = 0.0f, y2 = 0.0f;
+        float th = (float)x * 0.045f - sc_lt * 3.0f, y1 = 0.0f, y2 = 0.0f;
         for (k = 1; k <= harm; k++) {
             float wk = fm_minf(1.0f, hf - (float)(k - 1)) / (float)k;   /* the top partial fades in */
             y1 += fm_sinf(th * (float)k) * wk;
@@ -3414,7 +3420,7 @@ static void sc_keys(const float *v, float lv, float t, int style)
         key_ring[k] = want > key_ring[k] ? want : ease(key_ring[k], want, 12.0f);
         ring = key_ring[k];
         amp = ring * (0.6f + lv) * 3.2f;                 /* how wide it swings */
-        sway = amp * 0.35f * fm_sinf(t * 3.0f + (float)k * 1.7f);   /* slow, so it never strobes */
+        sway = amp * 0.35f * fm_sinf(sc_lt * 3.0f + (float)k * 1.7f);   /* slow, so it never strobes */
         bark = v[1] * ring;
         end = top + len;
         body = mixc(kneutral(C_GRAY), C_INK, ring * 1.4f);
@@ -3537,7 +3543,7 @@ static void sc_strings(const float *v, float lv, float t)
         if (a <= 0.0f)
             continue;
         y0 = 100.0f - note_pos(shown[j].n) * 70.0f;
-        amp = (5.0f + lv * 16.0f) * a * fm_sinf(t * 5.0f + (float)j);
+        amp = (5.0f + lv * 16.0f) * a * fm_sinf(sc_lt * 5.0f + (float)j);
         bend = (2.0f + v[3] * 9.0f) * fm_sinf(t * 1.1f + (float)j) * v[3];
         for (x = 14; x < 226; x++) {
             float u = (float)(x - 14) / 212.0f;
@@ -3595,7 +3601,7 @@ static void sc_bell(const float *v, float lv, float t)
         }
         bell_ring[k] = want > bell_ring[k] ? want : ease(bell_ring[k], want, 10.0f);
         ring = bell_ring[k];
-        sw = v[3] * 0.05f * kz(3) * fm_sinf(t * 2.2f + (float)k * 0.7f) + ring * 0.06f * fm_sinf(t * 6.0f + (float)k);
+        sw = v[3] * 0.05f * kz(3) * fm_sinf(t * 2.2f + (float)k * 0.7f) + ring * 0.06f * fm_sinf(sc_lt * 6.0f + (float)k);
         cx = px + fm_sinf(sw) * 8.0f;
         ex = px + fm_sinf(sw) * (len + 8.0f);
         ey = 34.0f + fm_cosf(sw) * len;
@@ -3640,7 +3646,7 @@ static void sc_sub(const float *v, float lv, float t)
     rise = ui.keys ? ease(rise, 1.0f, 30.0f / (1.0f + atk * 25.0f)) : ease(rise, 0.0f, 18.0f / (1.0f + rel * 25.0f));
     gy = ease(gy, y, 18.0f / (1.0f + gl * 14.0f));
     for (k = 0; k < 4; k++) {                            /* the rings, lingering with RELEASE */
-        float ph = t * 0.6f + (float)k * 0.25f, f = ph - fm_floorf(ph), rr = 20.0f + f * 70.0f;
+        float ph = sc_lt * 0.6f + (float)k * 0.25f, f = ph - fm_floorf(ph), rr = 20.0f + f * 70.0f;
         float a = (1.0f - f) * fm_minf(1.0f, f * 6.0f) * 0.55f * rise;
         if (a > 0.01f)
             ellipse(120.0f, gy, rr, rr * 0.45f, kcp(SP_REL, C_SYNTH), a);
@@ -3684,7 +3690,7 @@ static void sc_808(const float *v, float lv, float t)
     {
         float px = 0.0f, py = 0.0f;
         for (q = 0; q <= 90; q++) {                      /* the surround: DRIVE frays it */
-            float a = (float)q / 90.0f * FM_TWO_PI, fr = drv * 3.0f * fm_sinf(a * 13.0f + t * 3.0f) * (0.3f + lv);
+            float a = (float)q / 90.0f * FM_TWO_PI, fr = drv * 3.0f * fm_sinf(a * 13.0f + sc_lt * 3.0f) * (0.3f + lv);
             float x = cx + fm_cosf(a) * (40.0f + fr), y = cy + fm_sinf(a) * (40.0f + fr);
             if (q)
                 thick(px, py, x, y, 3.0f * kzp(SP_E6), kcp(SP_E6, C_GRAY));
@@ -3729,8 +3735,8 @@ static void sc_acid(const float *v, float lv, float t)
     kglow(cx, cy, r0, 0);
     disc(cx, cy, r0, mixc(C_BG, kc(0), 0.42f));
     for (q = 0; q <= 120; q++) {
-        float a = (float)q / 120.0f * FM_TWO_PI, wob = 2.0f * fm_sinf(a * 3.0f + t * 2.5f) + 1.5f * fm_sinf(a * 5.0f - t * 2.0f);
-        float sp = v[1] * (6.0f + pop * 8.0f) * fm_maxf(0.0f, fm_sinf(a * 9.0f + t * 1.5f));
+        float a = (float)q / 120.0f * FM_TWO_PI, wob = 2.0f * fm_sinf(a * 3.0f + sc_lt * 2.5f) + 1.5f * fm_sinf(a * 5.0f - sc_lt * 2.0f);
+        float sp = v[1] * (6.0f + pop * 8.0f) * fm_maxf(0.0f, fm_sinf(a * 9.0f + sc_lt * 1.5f));
         float rr = r0 + wob, x = cx + fm_cosf(a) * rr, y = cy + fm_sinf(a) * rr;
         if (q)
             thick(px, py, x, y, 2.4f * kz(0), kc(0));
@@ -4059,6 +4065,17 @@ static void syn_scene(int variant)
             sv[j] = ease(sv[j], syn_p01(j), 45.0f);
     lvs = ease(lvs, lv, lv > lvs ? 40.0f : 7.0f);         /* the level: quick up, slow down */
     lv = lvs;
+    {                                                    /* the live clock runs only while it sounds */
+        uint8_t h[24];
+        float live = fm_maxf(sat(lv * 4.0f), kany());
+        if (held_notes(h) > 0)
+            live = 1.0f;
+        sc_live = ease(sc_live, live, live > sc_live ? 14.0f : 3.0f);
+        sc_ldt = sc_dt * sc_live;
+        sc_lt += sc_ldt;
+        if (sc_lt > 3600.0f)
+            sc_lt -= 3600.0f;
+    }
     switch (scene_of()) {
     case SC_REESE: sc_reese(v, lv, t); break;
     case SC_RHODES: sc_keys(v, lv, t, KS_TINE); break;
