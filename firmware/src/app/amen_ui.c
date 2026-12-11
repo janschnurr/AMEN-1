@@ -1188,7 +1188,12 @@ static void draw_perf(int band)
 
 
 /* ================================================================ AMEN-1 === */
-static uint16_t mode_col(void) { return ui.mode == M_SYNTH ? C_SYNTH : C_DRUM; }
+/* 1.8.4 (the user's idea): the four tracks wear the four knobs' colours, the OP-1's way: DRUM pink,
+ * BASS mint, CHORDS lemon, LEAD pumpkin (the tab, the header's meters, the PRESETS row, the synth SEQ) */
+static int layer(void);
+static uint16_t trk_col(int tr) { return C_KNOB(tr); }
+static uint16_t syn_col(void) { return trk_col(1 + layer()); }
+static uint16_t mode_col(void) { return ui.mode == M_SYNTH ? syn_col() : trk_col(0); }
 static int perf_testing(void) { return perf.test >= 0 && perf.phase != 4; }
 
 /* a name in capitals (the engines' own are mixed case) */
@@ -3876,7 +3881,7 @@ static void draw_syn_seq(void)
     if (bars() > 1) {
         int nb = bars(), w = 214 / nb, i, pb = seq.playing ? eng_step[TRK_DRUM + kit()] / 16 : -1;
         for (i = 0; i < nb; i++)
-            box(26 + i * w + 1, 0, w - 3, 3, i == pb ? C_ACT : i == ui.bar ? C_SYNTH : C_LINE);
+            box(26 + i * w + 1, 0, w - 3, 3, i == pb ? C_ACT : i == ui.bar ? syn_col() : C_LINE);
     }
     for (c = 0; c < 16; c++)                           /* the steps' feet */
         cv_rect(27 + c * 13 + (c >> 2) + 4, MAIN_H - 6, 3, 1, (c & 3) ? C_LINE : C_DIM);
@@ -3894,7 +3899,7 @@ static void draw_syn_seq(void)
     }
     if (hi < lo) {
         text_c(132, vc(&FONT_XS, 50, 14), &FONT_XS, sedit ? "PRESS KEYS: THEY ADD UP" : "NO NOTES YET", C_GRAY);
-        text_c(132, vc(&FONT_XS, 68, 14), &FONT_XS, sedit ? "ON THE STEP MARKED" : "TAP A STEP, THEN REC", C_DIM);
+        text_c(132, vc(&FONT_XS, 68, 14), &FONT_XS, sedit ? "ON THE STEP MARKED" : "REC: PLAYING RECORD, STOPPED EDIT", C_DIM);
         return;
     }
     if (hi - lo < 12) {                                /* at least an octave, the notes in its middle */
@@ -3943,7 +3948,7 @@ static void draw_syn_seq(void)
                 x0 = 27 + c0 * 13 + (c0 >> 2);
                 x1 = 27 + (c1 - 1) * 13 + ((c1 - 1) >> 2) + 11;
                 y = bot - (int32_t)((float)(nt - lo + 1) * row + 0.5f) + (int32_t)(row - (float)rh) / 2;
-                col = ph >= 0 && ph >= c0 && ph < c1 ? C_ACT : st - b0 == c0 ? C_SYNTH : dim(C_SYNTH, 10);
+                col = ph >= 0 && ph >= c0 && ph < c1 ? C_ACT : st - b0 == c0 ? syn_col() : dim(syn_col(), 10);
                 {                                      /* 1.7: nudged as far as it is moved, as bright as loud */
                     uint32_t sxv = *sx(layer(), st);
                     int nu = (int)(sxv >> 4 & 15u);
@@ -4027,7 +4032,7 @@ static void syn_info(void)                            /* the info layer: note or
             put_s(t, ui.chord_n);
         else
             put_note(t, ui.last_note);
-        box(4, 4, tw(&FONT_M, t) + 12, 28, ui.note || ui.keys ? C_SYNTH : dim(C_SYNTH, 6));
+        box(4, 4, tw(&FONT_M, t) + 12, 28, ui.note || ui.keys ? syn_col() : dim(syn_col(), 6));
         cv_text(10, vc(&FONT_M, 4, 28), &FONT_M, t, C_ONFILL);
     } else {                                          /* on a patch of ground: a scene's lines stop short of it */
         rbox(2, 3, tw(&FONT_XS, inst_name(M_SYNTH)) + 8, 17, 4, C_BG);
@@ -5265,7 +5270,7 @@ static void draw_synth_edit(void)
         }
         if (!c)
             put_i(put_s(s, "OCT "), ui.oct);
-        text_r(234, vc(&FONT_XS, 14, 12), &FONT_XS, s, c ? C_SYNTH : C_DIM);
+        text_r(234, vc(&FONT_XS, 14, 12), &FONT_XS, s, c ? syn_col() : C_DIM);
     }
     cv_rect(6, (int32_t)cy, 228, 1, C_LINE);
     for (j = 0; j < 3; j++) {                          /* what goes behind the wave */
@@ -6359,7 +6364,7 @@ static void draw_header(void)
     if (inst_pend >= 0) {                              /* PRESETS turning: where it points, in a row of dots */
         /* the group (DRUM, or the synth's BASS KEYS PAD LEAD), the instrument, and a dot for each in the group */
         int pm = inst_pend < NDINST ? M_DRUM : M_SYNTH, i, g = 0, at = inst_pend, n = NDINST;
-        uint16_t pc = pm == M_SYNTH ? C_SYNTH : C_DRUM;
+        uint16_t pc = pm == M_SYNTH ? trk_col(1 + layer_of(inst_pend - NDINST)) : trk_col(0);
         const char *gn = MODE_N[M_DRUM];
         if (pm == M_SYNTH) {                           /* 1.7: the layer, a dot for each of its synths */
             int L = layer_of(inst_pend - NDINST);
@@ -6398,7 +6403,7 @@ static void draw_header(void)
             int any = 0, st;
             for (st = 0; st < bars() * 16 && !any; st++)
                 any = synp_any_of(L, st);
-            cv_rect(lx, 15 - h, 3, h, ui.mode == M_SYNTH && L == layer() ? C_SYNTH : any ? C_GRAY : C_LINE);
+            cv_rect(lx, 15 - h, 3, h, ui.mode == M_SYNTH && L == layer() ? trk_col(1 + L) : any ? dim(trk_col(1 + L), 9) : C_LINE);
         }
     }
     {   /* following an external clock, the measured tempo wanders a little from clock to clock: the
