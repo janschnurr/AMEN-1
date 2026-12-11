@@ -28,6 +28,9 @@ enum { PART_909, PART_808, PART_303A, PART_303B, PART_BRK, NPARTS };
 enum { MX_LEVEL, MX_REV, MX_DLY, MX_PAN,
        MX_FILT, MX_RESO, MX_DRIVE,         /* AMEN-1: the track's own insert (FX > TRACK): DJ filter (64 off), its
                                             * resonance, drive; before its sends */
+       MX_EQLO, MX_EQMID, MX_EQFRQ, MX_EQHI,   /* 1.9: its EQ (64 flat; 0 a band killed), the mid's frequency */
+       MX_BITS, MX_RATE, MX_WOB, MX_NOISE,    /* 1.9: DUSTY (0 off): bits, sample rate, wow, crackle */
+       MX_COMP,                            /* 1.9: COMP (0 off), one knob */
        MX_NPARAMS };
 #define NVOICES_MAX 12                 /* a drum machine: 11 tracks + the kit */
 #define NPARAMS_MAX 16                 /* params per (target, voice) */
@@ -62,6 +65,7 @@ extern volatile uint8_t eng_hit[NKIT][NDRUM]; /* each drum track's last hit, 255
 #define SCOPE_N 256u
 extern int16_t eng_scope[SCOPE_N];     /* the last output samples, for the screen */
 extern volatile uint32_t eng_scope_w;
+extern volatile float eng_trk_gr[5];        /* 1.9: each part's COMP: its gain now (1 none) */
 extern volatile int eng_pscope_part;   /* >= 0: the scope holds that part alone (every 4th sample), for synth EDIT */
 
 void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t *base);

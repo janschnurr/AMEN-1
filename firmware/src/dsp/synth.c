@@ -429,6 +429,9 @@ static uint32_t coef_q16(float sec)                  /* a one-pole step a block 
 }
 
 /* one control block: CTL samples into sy.acc; returns voices rendered */
+const float SYN_LDIV[SYN_NLDIV] = {32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 0.125f};
+volatile float synth_beats, synth_bps = 2.0f;
+static float blk_beats;
 static int block(void)
 {
     const engine_t *e = SYN_ENG[sy.eng];
@@ -438,9 +441,14 @@ static int block(void)
     uint32_t dec_k = coef_q16(ktime(p[SP_DEC])), rel_k = coef_q16(ktime(p[SP_REL]));
     int32_t lfo, glide_st = 1 + (127 - p[SP_GLIDE]) * (127 - p[SP_GLIDE]) / 256;
     int i, nr = 0;
-    {   /* the LFO: a sine, 0.05 .. 20 Hz */
-        float hz = 0.05f * fm_exp2f((float)p[SP_LRATE] * (8.64f / 127.0f));
-        sy.lfo_ph += (uint32_t)(hz * (float)CTL * (4294967296.0f / (float)FS));
+    {   /* the LFO: a sine, 0.05 .. 20 Hz; 1.9: or in time, its phase the beat clock's (a bar's start, its start) */
+        if (p[SP_LDEST] & SYN_LSYNC) {
+            float c = blk_beats / SYN_LDIV[p[SP_LRATE] % SYN_NLDIV];
+            sy.lfo_ph = (uint32_t)((c - fm_floorf(c)) * 4294967295.0f);
+        } else {
+            float hz = 0.05f * fm_exp2f((float)p[SP_LRATE] * (8.64f / 127.0f));
+            sy.lfo_ph += (uint32_t)(hz * (float)CTL * (4294967296.0f / (float)FS));
+        }
         lfo = mulq15(sine_i(sy.lfo_ph), p[SP_LDEPTH] * 258);
     }
     for (i = 0; i < CTL; i++)
@@ -470,7 +478,7 @@ static int block(void)
             m.envq15 = env;
             m.amp1 = mulq15(env, v->vel * 258);
         }
-        if (p[SP_LDEST] == 2)
+        if ((p[SP_LDEST] & 3) == 2)
             m.amp1 = mulq15(m.amp1, 32767 - ((lfo + p[SP_LDEPTH] * 258) >> 1));
         m.amp0 = v->env_out;
         v->env_out = m.amp1;
@@ -480,12 +488,12 @@ static int block(void)
         }
         if (!env && !m.amp0 && v->stage == 2)
             continue;
-        pitch = v->pitch_cur + (p[SP_LDEST] == 0 ? (lfo * 3) >> 13 : 0);
+        pitch = v->pitch_cur + ((p[SP_LDEST] & 3) == 0 ? (lfo * 3) >> 13 : 0);
         m.pitch16 = clamp(pitch, 0, 2047);
         m.inc = pitch_inc((uint32_t)m.pitch16);
         m.fine = 0;
-        m.cutoff = ((env * p[SP_FENV]) >> 7) + (p[SP_LDEST] == 1 ? lfo >> 7 : 0);
-        m.shape = (64 << 8) + (p[SP_LDEST] == 3 ? lfo >> 7 : 0);
+        m.cutoff = ((env * p[SP_FENV]) >> 7) + ((p[SP_LDEST] & 3) == 1 ? lfo >> 7 : 0);
+        m.shape = (64 << 8) + ((p[SP_LDEST] & 3) == 3 ? lfo >> 7 : 0);
         e->render(T, v, sy.acc, CTL, &m);
         nr++;
     }
@@ -509,6 +517,7 @@ int synth_render(float *const *out, int n)
         while (i < n) {
             int k;
             if (!sy.pos) {
+                blk_beats = synth_beats + (float)i * synth_bps * (1.0f / (float)FS);   /* this block's place in the beat */
                 if (block())
                     any = 1;
                 else if (!live)

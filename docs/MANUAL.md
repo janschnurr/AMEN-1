@@ -293,7 +293,10 @@ beats and SLIDE a gliding pitch line.
 
 ENV is
 the envelope (ATTACK, DECAY, SUSTAIN, RELEASE), LFO the wobble (RATE, DEPTH, TARGET: pitch, cutoff,
-volume or shape) and VOICES (POLY or MONO). The FM sounds bring their own envelopes: ENV can only
+volume or shape) and VOICES (POLY or MONO). RATE turned left past its slowest free rate goes **in time**:
+8 BAR, 4 BAR, 2 BAR, 1 BAR, 1/2, 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, starting with the beat when you press
+PLAY. Ideas: AMP at 1/8T or 1/16 is a Rhodes tremolo, CUTOFF at 2 BAR a filter breathing over the
+chords, PITCH at 1/16 with a little DEPTH a worn record's warble. The FM sounds bring their own envelopes: ENV can only
 make them shorter.
 
 Each of these pages draws what its knobs do. **ENV** is a hill in the knobs' colours (the climb is
@@ -369,16 +372,31 @@ SEQ again goes to the MIXER.
 
 ![FX DELAY under a beat: the echoes pulse in time and spread further as FEEDBACK turns up and TIME changes.](img/amen-fx.gif "FX, the DELAY slot")
 
-**Tap FX** for the effects of the track you are on (DRUM, BASS, CHORDS or LEAD): its own FILTER and
-DRIVE, and how much of it goes into the delay and the space. **Hold FX** for the global effects, which
+**Tap FX** for the effects of the track you are on (DRUM, BASS, CHORDS or LEAD): FILTER, EQ, DUSTY,
+COMP and SENDS, each track its own. **Hold FX** for the global effects, which
 work on the whole mix. There, **KNOB 1 (EFFECT)** scrolls through them as a list (FILTER, COLOR, DELAY,
 SPACE, PUMP, PERFORM) and KNOBS 2–4 turn the effect's settings. COLOR, DELAY and SPACE have four
 settings: KNOB 1 stops twice on them, first on the first three, then (shown as COLOR+, DELAY+, SPACE+) on
 the last three. SELECT stays the track.
 
-The track's effects (FX tapped): **KNOB 1** FILTER (the track's own DJ filter: left low-pass, right
-high-pass, middle off), **KNOB 2** DRIVE, **KNOB 3** DELAY and **KNOB 4** SPACE (how much goes in). The
-picture is the track as a tone, the filter's curve over it, the other three small below.
+The track's effects (FX tapped) work like the global ones: **KNOB 1 (EFFECT)** picks one, in the order
+they play, KNOBS 2–4 turn it (EQ and DUSTY have four settings: KNOB 1 stops twice, the second shown as
+EQ+, DUSTY+). The tabs on top show where you are.
+
+| Effect | 1st | 2nd | 3rd | 4th | Picture |
+|---|---|---|---|---|---|
+| FILTER | FILTER (DJ: left low-pass, right high-pass, middle off) | RESO | DRIVE | | the track as a tone, the filter's curve over it, the other three small below |
+| EQ | LOW | MID | FREQ (where the mid sits, 150 Hz–6 kHz) | HIGH | the track's sound as bars, the EQ's curve bending them |
+| DUSTY | BITS (fewer: grittier) | RATE (lower: as an old sampler) | WOBBLE (a worn record's wow) | NOISE (crackle and hiss, only while the track plays) | a record turning, the track's wave in steps, dust |
+| COMP | COMP (one knob: the hit comes through, then it is held down) | LEVEL | | | the track's loudness going by, what goes in and what comes out, how much is taken in dB |
+| SENDS | DELAY | SPACE | | | how much of the track goes into the global delay and space |
+
+EQ is an isolator: the sound split into three bands, LOW, MID and HIGH, at the middle (64) the sound
+as it is, up to +12 dB to the right, all the way left **gone** (KILL): turn LOW off for a sample-style
+thin loop, HIGH off for dark, dusty drums. EQ and DUSTY work on the track's dry sound; its sends hear it
+before them.
+
+![Track FX: the drums' LOW killed on the EQ, then DUSTY, COMP and the SENDS.](img/amen-trackfx.gif "FX, the track's effects")
 
 The global effects, setting by setting (KNOBS 2–4 show three of them at a time):
 

@@ -1060,6 +1060,8 @@ static int expect(const char *what, const char *val)
         got = proj.set.syn_sel;
     else if (!strcmp(what, "sflav"))
         got = ui.flav[M_SYNTH];
+    else if (!strncmp(what, "synp", 4))             /* 1.9: synpI, the track's SYNTH parameter I as set (SP_*) */
+        got = ui.syn[atoi(what + 4) & 31];
     else if (!strcmp(what, "synv"))                 /* the SYNTH part's sounding voices */
         got = synth_voices(-1);
     else if (!strncmp(what, "dx", 2) || !strncmp(what, "sx", 2)) {   /* dxV.S: the drum kit's voice V step S's byte;

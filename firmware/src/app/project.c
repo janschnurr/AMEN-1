@@ -593,6 +593,12 @@ int project_load(void)
     if (sound_ok && proj.set.snd_rev < 8)             /* AMEN-1: before the tracks' inserts: their filters off */
         for (i = 0; i < NPARTS; i++)
             proj.sound.v[T_MIX][i][MX_FILT] = 64;
+    if (sound_ok && proj.set.snd_rev < 9)             /* 1.9: before the tracks' EQ, DUSTY, COMP: flat, off */
+        for (i = 0; i < NPARTS; i++) {
+            int k;
+            for (k = MX_EQLO; k < MX_NPARAMS; k++)
+                proj.sound.v[T_MIX][i][k] = engine_param(T_MIX, i, k)->def;
+        }
     proj.set.snd_rev = PROJ_SND_REV;
     return bad ? -1 : 0;
 }

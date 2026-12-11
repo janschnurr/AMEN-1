@@ -1,0 +1,74 @@
+# 1.9: FX > TRACK's EQ, DUSTY and COMP. KNOB 1 walks FILTER, EQ, EQ+, DUSTY, DUSTY+, COMP, SENDS. EQ with
+# LOW, MID and HIGH all killed silences the drums; flat again, they are back. DUSTY and COMP played
+# full keep the beat alive (no silence, no blow-up), and every setting is the track's own (saved).
+wait 300
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+tapkey b1
+tapkey w2
+tapkey w10
+tap PLAY
+wait 500
+tap FX
+expect fx 0
+# EQ: KNOB 1 one stop on; LOW, MID, HIGH (K2, K3, then EQ+ for HIGH) down to 0
+turn K1 1
+turn K2 -64 100
+turn K3 -64 100
+expect sound5.0.7 0
+expect sound5.0.8 0
+expect sound5.1.7 0
+turn K1 1
+turn K4 -64 100
+expect sound5.0.10 0
+wait 600
+peakreset
+wait 800
+expect peak_db_max -36
+shot tfx_eq.png
+# flat again
+turn K4 64 100
+turn K1 -1
+turn K2 64 100
+turn K3 64 100
+expect sound5.0.7 64
+wait 600
+peakreset
+wait 800
+expect peak_db_min -20
+# DUSTY: all four full
+turn K1 2
+turn K2 127 100
+turn K3 127 100
+turn K4 127 100
+turn K1 1
+turn K4 127 100
+expect sound5.0.11 127
+expect sound5.0.14 127
+wait 600
+peakreset
+wait 800
+expect peak_db_min -30
+expect peak_db_max -1
+shot tfx_dusty.png
+turn K4 -127 100
+turn K1 -1
+turn K2 -127 100
+turn K3 -127 100
+turn K4 -127 100
+expect sound5.0.11 0
+# COMP: full
+turn K1 2
+turn K2 127 100
+expect sound5.0.15 127
+wait 600
+peakreset
+wait 800
+expect peak_db_min -24
+expect peak_db_max -1
+shot tfx_comp.png
+turn K2 -127 100
+expect sound5.0.15 0
+expect sound5.4.15 0

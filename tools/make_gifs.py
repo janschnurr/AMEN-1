@@ -84,6 +84,9 @@ GIFS = {
     "fx": BEAT + ["tap PLAY", "press FX", "wait 500", "release FX", "turn K1 3 1", rec(600), knob("K3", 30, 16), rec(400),
                   knob("K2", -3, 10), rec(900)],
     # PERFORM: a white key held repeats the beat
+    "trackfx": BEAT + ["tap PLAY", "tap FX", rec(500), "turn K1 1 1", "turn K2 -64 40", rec(900), "turn K2 64 40",
+                       "turn K1 2 1", "turn K2 45 40", "turn K3 30 40", rec(1000), "turn K2 -45 1", "turn K3 -30 1",
+                       "turn K1 2 1", "turn K2 90 40", rec(1000), "turn K2 -90 1", "turn K1 1 1", "turn K2 50 40", "turn K3 80 40", rec(900)],
     "perform": BEAT + ["tap PLAY", "press FX", "wait 500", "release FX", "turn K1 8 1", rec(700), "key w1 down", rec(900), "key w1 up",
                        rec(300), "key w8 down", rec(800), "key w8 up", rec(200), "key w11 down", rec(800), "key w11 up",
                        rec(200), "key w13 down", rec(800), "key w13 up", rec(400)],

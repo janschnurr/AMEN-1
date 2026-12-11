@@ -97,7 +97,10 @@ static void guard_apply(void)
 /* mixer: per part Level, Rev send, Dly send (a drum machine's add to its voices' own sends) */
 static const x0x_param_t MIX_P[MX_NPARAMS] = {{"LEVEL", 127, 100, 0}, {"REV", 127, 0, 0}, {"DLY", 127, 0, 0},
                                                {"PAN", 127, 64, 0},
-                                               {"FILTER", 127, 64, 0}, {"RESO", 127, 0, 0}, {"DRIVE", 127, 0, 0}};
+                                               {"FILTER", 127, 64, 0}, {"RESO", 127, 0, 0}, {"DRIVE", 127, 0, 0},
+                                               {"LOW", 127, 64, 0}, {"MID", 127, 64, 0}, {"FREQ", 127, 64, 0}, {"HIGH", 127, 64, 0},
+                                               {"BITS", 127, 0, 0}, {"RATE", 127, 0, 0}, {"WOBBLE", 127, 0, 0}, {"NOISE", 127, 0, 0},
+                                               {"COMP", 127, 0, 0}};
 static const char *const PART_NAMES[NPARTS] = {"909", "808", "303 A", "303 B", "BREAK"};
 static float mix_level[NPARTS], mix_rev[NPARTS], mix_dly[NPARTS];
 /* AMEN-1: each part's insert (FX > TRACK): drive, then a DJ filter (left of the middle a low-pass
@@ -107,9 +110,154 @@ typedef struct {
     float ic1[4], ic2[4];       /* the filter, a state per channel (L, R, rev, dly) */
     float pos, drv;             /* the knobs, gliding */
     uint8_t fp, rp, dp;         /* the pots (apply_param) */
+    /* 1.9: EQ, DUSTY and COMP (on the dry sides: the sends hear it through COMP's gain only) */
+    uint8_t eq[4], du[4], cp;   /* the pots: LOW MID FREQ HIGH; BITS RATE WOBBLE NOISE; COMP */
+    float eqg[4];               /* the EQ's gains and frequency, gliding */
+    float eqs[2][4];            /* per dry side: the low split's two one-poles, the high split's two */
+    float dug[4];               /* DUSTY's knobs, gliding */
+    float hold[2], hph;         /* RATE: the sample held, the phase to the next */
+    float wph, nenv, hiss[2];   /* WOBBLE's phase; NOISE: the track's own loudness, the hiss's tone */
+    uint32_t rng, wpos;
+    float cenv, cg;             /* COMP: the level, the gain */
 } trk_t;
 static trk_t trk[NPARTS] POOL;
-static void trk_process(int p, float *const *ch, int nch, uint32_t n)
+static int16_t trk_wob[NPARTS][2][256] POOL;       /* WOBBLE: the last 256 samples of each dry side */
+volatile float eng_trk_gr[NPARTS] = {1, 1, 1, 1, 1};
+
+static float eq_gain(float v)                         /* 0 the band gone, 64 flat, 127 +12 dB */
+{
+    return v < 64.0f ? (v / 64.0f) * (v / 64.0f) : 1.0f + (v - 64.0f) / 63.0f * 2.98f;
+}
+/* 1.9: the track's EQ, DUSTY and COMP. EQ: an isolator, the sound split in three (under FREQ / 5,
+ * over FREQ x 5, the mid between; FREQ 150 Hz..6 kHz), each band its gain (0 kills it, all three flat
+ * is the sound untouched). DUSTY: fewer bits, a lower rate (the sample held), a wow and flutter (the
+ * sound read late, by a moving amount, from its own last 256 samples), crackle and hiss that follow the
+ * track's own loudness. COMP: a compressor that lets the hit through (10 ms) and then holds it down */
+static void trk_more(int p, float *const *ch, int nch, uint32_t n)
+{
+    trk_t *t = &trk[p];
+    float a = fm_minf((float)n / 1100.0f, 1.0f);
+    int c, nd = nch < 2 ? nch : 2, k, eq_on, du_on;
+    uint32_t i;
+    for (k = 0; k < 4; k++) {
+        t->eqg[k] += ((float)t->eq[k] - t->eqg[k]) * a;
+        t->dug[k] += ((float)t->du[k] * (1.0f / 127.0f) - t->dug[k]) * a;
+        if (fm_fabsf((float)t->eq[k] - t->eqg[k]) < 0.02f)
+            t->eqg[k] = (float)t->eq[k];
+        if (t->du[k] == 0 && t->dug[k] < 0.001f)
+            t->dug[k] = 0.0f;
+    }
+    eq_on = t->eqg[0] != 64.0f || t->eqg[1] != 64.0f || t->eqg[3] != 64.0f;
+    if (eq_on) {                                      /* an isolator: low + mid + high is the sound exactly */
+        float gl = eq_gain(t->eqg[0]), gm = eq_gain(t->eqg[1]), gh = eq_gain(t->eqg[3]);
+        float fc = 150.0f * fm_exp2f(t->eqg[2] / 127.0f * 5.32f);
+        float al = 1.0f - fm_expf(-FM_TWO_PI * fc * 0.2f / 44100.0f), ah = 1.0f - fm_expf(-FM_TWO_PI * fm_minf(fc * 5.0f, 16000.0f) / 44100.0f);
+        for (c = 0; c < nd; c++) {
+            float *x = ch[c], l1 = t->eqs[c][0], l2 = t->eqs[c][1], h1 = t->eqs[c][2], h2 = t->eqs[c][3];
+            for (i = 0; i < n; i++) {
+                float v = x[i];
+                l1 += (v - l1) * al;                  /* two one-poles each: 12 dB an octave */
+                l2 += (l1 - l2) * al;
+                h1 += (v - h1) * ah;
+                h2 += (h1 - h2) * ah;
+                x[i] = gl * l2 + gm * (h2 - l2) + gh * (v - h2);
+            }
+            t->eqs[c][0] = fm_flush(l1);
+            t->eqs[c][1] = fm_flush(l2);
+            t->eqs[c][2] = fm_flush(h1);
+            t->eqs[c][3] = fm_flush(h2);
+        }
+    } else {
+        for (c = 0; c < 2; c++)
+            for (k = 0; k < 4; k++)
+                t->eqs[c][k] = 0.0f;
+    }
+    if (t->cp || t->cg < 0.999f) {                   /* COMP: on the dry sides' loudness, the gain on all */
+        float amt = (float)t->cp / 127.0f, thr = fm_exp2f(-1.0f - amt * 4.5f), ex = 0.75f * amt;
+        float att = 1.0f - fm_expf(-1.0f / (0.010f * 44100.0f)), rel = 1.0f - fm_expf(-1.0f / (0.14f * 44100.0f));
+        float mk = 1.0f + amt * 1.4f, g0 = t->cg, g1;
+        for (i = 0; i < n; i++) {
+            float l = fm_fabsf(ch[0][i]);
+            if (nd > 1)
+                l = fm_maxf(l, fm_fabsf(ch[1][i]));
+            t->cenv += (l - t->cenv) * (l > t->cenv ? att : rel);
+        }
+        t->cenv = fm_flush(t->cenv);
+        g1 = t->cenv > thr ? fm_exp2f(-ex * fm_log2f(t->cenv / thr)) : 1.0f;
+        eng_trk_gr[p] = g1;
+        g1 *= t->cp ? mk : 1.0f;
+        if (!t->cp)
+            g1 = 1.0f;
+        t->cg = g1;
+        for (c = 0; c < nch; c++)
+            for (i = 0; i < n; i++)
+                ch[c][i] *= g0 + (g1 - g0) * (float)i / (float)n;
+        if (!t->cp && fm_fabsf(g1 - 1.0f) < 0.001f)
+            t->cg = 1.0f;
+    } else {
+        eng_trk_gr[p] = 1.0f;
+        t->cenv = 0.0f;
+        t->cg = 1.0f;
+    }
+    du_on = t->dug[0] > 0.0f || t->dug[1] > 0.0f || t->dug[2] > 0.0f || t->dug[3] > 0.0f;
+    if (!du_on)
+        return;
+    {
+        float q = fm_exp2f(12.0f - 8.0f * t->dug[0]), iq = 1.0f / q;
+        float step = 1.0f / (1.0f + t->dug[1] * t->dug[1] * 9.0f);
+        float wd = t->dug[2] * 90.0f, nz = t->dug[3] * t->dug[3];
+        float winc = FM_TWO_PI * 0.55f / 44100.0f;
+        uint32_t wp = t->wpos;
+        for (i = 0; i < n; i++) {
+            float l = fm_fabsf(ch[0][i]), w = 0.0f, crack = 0.0f;
+            t->nenv += (l > t->nenv ? 0.01f : 0.00003f) * (l - t->nenv);
+            if (wd > 0.0f) {                          /* wow (0.55 Hz) and a little flutter (7 Hz) */
+                t->wph += winc;
+                if (t->wph > FM_TWO_PI)
+                    t->wph -= FM_TWO_PI;
+                w = wd * (0.5f + 0.42f * fm_sinf(t->wph) + 0.08f * fm_sinf(t->wph * 12.7f));
+            }
+            if (nz > 0.0f) {
+                t->rng = t->rng * 1664525u + 1013904223u;
+                if ((t->rng >> 20) < (uint32_t)(nz * 6.0f))   /* a crackle now and then */
+                    crack = ((float)(int32_t)t->rng * (1.0f / 2147483648.0f)) * 0.5f * nz;
+            }
+            t->hph += step;
+            for (c = 0; c < nd; c++) {
+                float v = ch[c][i];
+                if (wd > 0.0f) {
+                    int16_t *b = trk_wob[p][c];
+                    float r = (float)wp - w - 1.0f, fr;
+                    int ri;
+                    b[wp & 255u] = (int16_t)(fm_clampf(v, -3.9f, 3.9f) * 8192.0f);
+                    ri = (int)fm_floorf(r);
+                    fr = r - (float)ri;
+                    v = ((float)b[(uint32_t)ri & 255u] * (1.0f - fr) + (float)b[(uint32_t)(ri + 1) & 255u] * fr) * (1.0f / 8192.0f);
+                }
+                if (t->dug[1] > 0.0f) {               /* RATE: hold */
+                    if (t->hph >= 1.0f)
+                        t->hold[c] = v;
+                    v = t->hold[c];
+                }
+                if (t->dug[0] > 0.0f)                 /* BITS */
+                    v = fm_floorf(v * q + 0.5f) * iq;
+                if (nz > 0.0f) {                      /* NOISE: hiss and crackle, only while the track sounds */
+                    float e = fm_minf(t->nenv * 6.0f, 1.0f);
+                    t->rng = t->rng * 1664525u + 1013904223u;
+                    t->hiss[c] += (((float)(int32_t)t->rng * (1.0f / 2147483648.0f)) - t->hiss[c]) * 0.35f;
+                    v += (t->hiss[c] * 0.02f * nz + crack) * e;
+                }
+                ch[c][i] = v;
+            }
+            if (t->hph >= 1.0f)
+                t->hph -= 1.0f;
+            wp++;
+        }
+        t->wpos = wp;
+        t->nenv = fm_flush(t->nenv);
+    }
+}
+static void trk_filt(int p, float *const *ch, int nch, uint32_t n)
 {
     trk_t *t = &trk[p];
     float a = fm_minf((float)n / 1100.0f, 1.0f), g, k, a1, a2, a3, fc, dg, comp;
@@ -149,6 +297,11 @@ static void trk_process(int p, float *const *ch, int nch, uint32_t n)
         t->ic1[c] = fm_flush(i1);
         t->ic2[c] = fm_flush(i2);
     }
+}
+static void trk_process(int p, float *const *ch, int nch, uint32_t n)
+{
+    trk_filt(p, ch, nch, n);
+    trk_more(p, ch, nch, n);
 }
 /* pan: a balance law. Centre is full level on both sides (a centred mix is the mono one exactly);
  * turning toward a side fades the other out along a quarter cosine, the near side stays at 1 */
@@ -266,6 +419,12 @@ static void apply_param(int t, int v, int i, int val)    /* ISR */
             trk[v].rp = (uint8_t)val;
         else if (i == MX_DRIVE)
             trk[v].dp = (uint8_t)val;
+        else if (i >= MX_EQLO && i <= MX_EQHI)
+            trk[v].eq[i - MX_EQLO] = (uint8_t)val;
+        else if (i >= MX_BITS && i <= MX_NOISE)
+            trk[v].du[i - MX_BITS] = (uint8_t)val;
+        else if (i == MX_COMP)
+            trk[v].cp = (uint8_t)val;
         break;
     case T_MST: master_set(&mst, i, val); break;
     default: break;
@@ -1031,8 +1190,8 @@ static const uint8_t DRUM_POT[NKIT][NDRUM][3] = {
      {0, 2, 1}, {0, 1, 2}}};
 static const uint8_t DRUM_CC0[3] = {102, 20, 70};       /* voice 1's Level, Tune, Decay; voice k: + k */
 static const uint8_t KIT_ACCENT[NKIT] = {0, 1};         /* the kit's Accent pot */
-static const uint8_t MIX_CC[MX_NPARAMS] = {7, 91, 93, 10, 85, 86, 87};   /* a part's level, sends, pan;
-                                                                      * AMEN-1: its filter, reso, drive (CCs GM leaves free) */
+static const uint8_t MIX_CC[MX_NPARAMS] = {7, 91, 93, 10, 85, 86, 87, 255, 255, 255, 255, 255, 255, 255, 255, 255};   /* a part's level, sends, pan;
+                                                                      * AMEN-1: its filter, reso, drive (CCs GM leaves free); 1.9's EQ, DUSTY, COMP: none (255) */
 #define MIX_LEVEL_CC 102                                /* MIX MIDI CH: the parts' levels, 102-106 */
 static const struct { uint8_t cc, t, v, i; } MIXCH_MAP[] = {   /* MIX MIDI CH; the aliases last */
     {16, T_FX, 0, FX_DRIVE},       {17, T_MST, 0, MST_COMP1},    {18, T_MST, 0, MST_PUMP},
@@ -1116,7 +1275,7 @@ int engine_cc_of(int t, int v, int i, int *role)
     switch (t) {
     case T_MIX:
         *role = v;
-        return v >= 0 && v < NPARTS && i >= 0 && i < MX_NPARAMS ? MIX_CC[i] : -1;
+        return v >= 0 && v < NPARTS && i >= 0 && i < MX_NPARAMS && MIX_CC[i] != 255 ? MIX_CC[i] : -1;
     case T_303:
         *role = PART_303A + (v & 1);
         return i >= 0 && i < BASS303_NPARAMS ? BASS_CC[i] : -1;
@@ -1487,6 +1646,17 @@ static void core2_job(uint32_t arg)
     /* AMEN-1: the SYNTH part plays here, in the retired break player's place (and its mix slot) */
     {
         float *const o[SYN_NPART] = {syn_bass, kbuf, syn_lead};
+        static float beats;                           /* 1.9: the beat clock for a synced LFO: from the play's start */
+        static uint8_t was_playing;
+        float bps = seq_tempo_steady(&seq) / 60.0f;
+        if (seq.playing && !was_playing)
+            beats = 0.0f;
+        was_playing = seq.playing;
+        synth_beats = beats;
+        synth_bps = bps;
+        beats += (float)n * bps * (1.0f / 44100.0f);
+        if (beats >= 96.0f)                           /* (24 bars: every length's cycles fit it) */
+            beats -= 96.0f;
         syn_mask = synth_render(o, (int)n);
         brk_silent_now = !(syn_mask & 2);
     }
@@ -1900,8 +2070,13 @@ void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t
     fxbus_init(&fx, dly_buf, DLY_LEN);
     perf_init(&perf);
     for (int p = 0; p < NPARTS; p++) {                /* the inserts: filters off until a sound says */
+        int k;
         trk[p].fp = 64;
         trk[p].pos = 64.0f;
+        for (k = 0; k < 4; k++)
+            trk[p].eq[k] = 64, trk[p].eqg[k] = 64.0f;
+        trk[p].cg = 1.0f;
+        trk[p].rng = 0x9E3779B9u * (uint32_t)(p + 1);
     }
     master_init(&mst);
     seq_init(&seq, patterns);

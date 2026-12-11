@@ -1,0 +1,18 @@
+# 1.9: the LFO in time. RATE turned all the way left goes past the free rates into the lengths in
+# time (1/32 .. 8 BAR); the flag rides on TARGET's byte (SP_LDEST + 4), TARGET still turns its four
+# without losing it; turned right again it is free.
+wait 300
+inst 6
+wait 400
+tap LFO
+expect page 5
+turn K1 -127 200
+expect synp16 0
+expect synp18 5
+shot lfo_sync.png
+turn K1 5 100
+expect synp16 5
+turn K3 1 50
+expect synp18 6
+turn K1 30 200
+expect synp18 2

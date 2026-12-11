@@ -2,6 +2,18 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.9.0 – 2026-12-11
+
+- **Each track has more effects now:** tap FX, then KNOB 1 picks FILTER, EQ, DUSTY, COMP or SENDS
+  (the effects of old: FILTER with its RESO now on a knob, DELAY and SPACE are SENDS).
+  - **EQ:** LOW, MID (with its FREQ) and HIGH. All the way left a band is gone (as a DJ isolator),
+    right up to +12 dB.
+  - **DUSTY:** BITS, RATE, WOBBLE and NOISE, a track sounding as if sampled from an old record.
+  - **COMP:** one knob, the hits come through and the rest is held down: punch for the drums.
+  - Each has its own picture.
+- **The LFO can run in time:** RATE turned left past its slowest goes to 8 BAR … 1/32, with the beat.
+- Old projects open as they were: the new effects start flat and off.
+
 ## 1.8.4 – 2026-12-11
 
 - **Fixed: PERFORM's REPEAT and TAPE STOP stopped working when the keys were hit fast.** A key pressed

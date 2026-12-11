@@ -23,13 +23,19 @@ enum {
     SP_MONO,                                  /* 0 POLY, 1 MONO (legato: a held key glides) */
     SP_GLIDE,                                 /* 0..127: the glide's time */
     SP_FENV,                                  /* -64..63: the envelope on the cutoff */
-    SP_LRATE, SP_LDEPTH, SP_LDEST,            /* LFO: rate 0..127 (0.05 .. 20 Hz), depth, dest 0 pitch 1 cutoff 2 amp 3 shape */
+    SP_LRATE, SP_LDEPTH, SP_LDEST,            /* LFO: rate 0..127 (0.05 .. 20 Hz), depth, dest 0 pitch 1 cutoff 2 amp 3 shape;
+                                               * 1.9: dest + SYN_LSYNC = in time, the rate then SYN_LDIV's index */
     SP_LEVEL,                                 /* 0..127, 100 = unity */
     SP_NUM
 };
 
 /* SYN_NPART parts (AMEN-1 1.7: the beat's BASS, CHORDS and LEAD layers), each its own engine, sound
  * and voices; together they share NVOICE (8) voices, so three parts cost what one did */
+#define SYN_LSYNC 4                    /* 1.9: SP_LDEST's flag: the LFO in time with the beat */
+#define SYN_NLDIV 11                   /* its lengths: 8, 4, 2, 1 bars, 1/2, 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 */
+extern const float SYN_LDIV[SYN_NLDIV];   /* (beats a cycle) */
+extern volatile float synth_beats, synth_bps;   /* the beat clock (set by the engine before each render, then run on
+                                                 * by the blocks) and beats a second: a synced LFO reads it */
 #define SYN_NPART 3
 void synth_init(void);
 void synth_engine(int part, int e);           /* switches at once (the part's voices end) */

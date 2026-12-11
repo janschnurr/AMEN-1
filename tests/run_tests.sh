@@ -119,11 +119,11 @@ for s in tests/scenarios/*.x0x; do
     run "scenario-$n" build/host/x0x_host "$s" "build/scenarios/$n"
 done
 # layout: two tours through every screen; no text may touch another, be cut off, drawn over or sit on a busy
-# ground (the FX row's names ride under its sliding highlight on purpose)
+# ground (the FX rows' names, global and the track's, ride under their sliding highlight on purpose)
 mkdir -p build/qa
 for t in tour1 tour2; do
     run "layout-$t" sh -c "python3 tests/qa/$t.py build/qa/$t.x0x && X0X_QA=1 build/host/x0x_host build/qa/$t.x0x build/qa > build/qa/$t.out && \
-        ! grep '^QA' build/qa/$t.out | grep -v \"busy ground: '\\(TRK\\|FILT\\|COLR\\|DLY\\|SPC\\|PUMP\\|PERF\\)'\""
+        ! grep '^QA' build/qa/$t.out | grep -v \"busy ground: '\\(TRK\\|FILT\\|COLR\\|DLY\\|SPC\\|PUMP\\|PERF\\|FILTER\\|EQ\\|DUSTY\\|COMP\\|SENDS\\)'\""
 done
 [ $FAIL -eq 0 ] && echo "all tests passed" || echo "TESTS FAILED"
 exit $FAIL
