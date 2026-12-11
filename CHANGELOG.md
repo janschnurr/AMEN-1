@@ -2,6 +2,21 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.8.4 – 2026-12-11
+
+- **Fixed: PERFORM's REPEAT and TAPE STOP stopped working when the keys were hit fast.** A key pressed
+  while the delay's memory was still being cleared from the last one was lost, and the effect waited for
+  it forever (the filters and ECHO went on, they need no memory). Now it is lent again at once.
+- **PUMP no longer ducks the kick itself.** It used to press down the whole mix, the kick too: turned up,
+  the kick nearly vanished. Now the kick ducks the synth tracks (bass, chords, lead) and their sends; the
+  drums stay as they are.
+- **Eight more PERFORM effects, on white keys 9–16:** GATE (the mix cut in 16ths), CRUSH (bits and rate),
+  SPACE (everything into the reverb, it rings out), DRUMS (only the drums), DROP (no drums), REVERSE (the
+  last beat backwards), VINYL (an old record, crackling) and RISE (noise building over a bar). Each has
+  its own picture.
+- **The four tracks wear the four knobs' colours:** DRUM pink, BASS mint, CHORDS lemon, LEAD pumpkin, in
+  the top line, its little meters, the PRESETS row and the synth SEQ, as on the MIXER.
+
 ## 1.8.3 – 2026-12-11
 
 - **Synth EDIT is a detail view** of its own, no longer the play page again. The track's own waveform

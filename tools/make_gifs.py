@@ -85,7 +85,8 @@ GIFS = {
                   knob("K2", -3, 10), rec(900)],
     # PERFORM: a white key held repeats the beat
     "perform": BEAT + ["tap PLAY", "press FX", "wait 500", "release FX", "turn K1 8 1", rec(700), "key w1 down", rec(900), "key w1 up",
-                       rec(300), "key w6 down", rec(900), "key w6 up", rec(400)],
+                       rec(300), "key w8 down", rec(800), "key w8 up", rec(200), "key w11 down", rec(800), "key w11 up",
+                       rec(200), "key w13 down", rec(800), "key w13 up", rec(400)],
     # the site: a tour through the five drum machines, the beat playing on each
     "kits": BEAT + ["tap PLAY", rec(1300)] + sum(([f"inst {k}", rec(1300)] for k in (1, 2, 3, 4)), []),
     # the site: a tour through the synths, each played (bass, keys, pad, lead)

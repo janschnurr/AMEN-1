@@ -7,6 +7,13 @@
 #define PF_SC 8192.0f                  /* the line's scale: x4 headroom over full scale */
 
 static const float PF_DIV[4] = {1.0f, 0.5f, 0.25f, 0.125f};   /* REPEAT: of a beat */
+#define PF_ISREP(x) ((x) >= PF_REP4 && (x) <= PF_REP32)
+static float pf_div(int fx) { return fx == PF_REV ? 1.0f : PF_DIV[fx - PF_REP4]; }   /* REVERSE: a beat */
+static float pf_rand(amen_perf_t *p)                  /* -1..1 */
+{
+    p->rng = p->rng * 1664525u + 1013904223u;
+    return (float)(int32_t)p->rng * (1.0f / 2147483648.0f);
+}
 
 void perf_init(amen_perf_t *p)
 {
@@ -14,6 +21,7 @@ void perf_init(amen_perf_t *p)
     for (uint32_t i = 0; i < sizeof *p; i++)
         b[i] = 0;
     p->buf_fx = -1;
+    p->rng = 22222u;
 }
 
 void perf_key(amen_perf_t *p, int fx, int on)
@@ -37,7 +45,7 @@ static int pf_rep_held(const amen_perf_t *p)          /* the shortest REPEAT hel
 }
 static void pf_rep_start(amen_perf_t *p, int fx, float bpm, int32_t frames)
 {
-    int32_t L = (int32_t)(60.0f / bpm * PF_DIV[fx - PF_REP4] * PF_SR);
+    int32_t L = (int32_t)(60.0f / bpm * pf_div(fx) * PF_SR);
     if (L > frames - PF_X)
         L = frames - PF_X;
     if (L < PF_X * 2)
@@ -89,6 +97,84 @@ static void pf_filter(amen_perf_t *p, float *l, float *r, int n, float bpm)
     }
 }
 
+/* 1.8.4: GATE, CRUSH, VINYL, RISE: on the mix, each faded in and out (~5 ms) so a key never clicks */
+static void pf_more(amen_perf_t *p, float *l, float *r, int n, float bpm)
+{
+    const float fade = 1.0f / 220.0f;
+    int i, c;
+    float step = 60.0f / bpm * 0.25f * PF_SR, bar = 240.0f / bpm, dt = (float)n / PF_SR;
+    if (p->held[PF_GATE] && !p->gate_was)
+        p->gph = 0.0f;                                /* from the press: open, then shut, a 16th each */
+    p->gate_was = p->held[PF_GATE];
+    if (p->gate_amt > 0.0f || p->held[PF_GATE])
+        for (i = 0; i < n; i++) {
+            float pos, tgt, g;
+            p->gate_amt = fm_clampf(p->gate_amt + (p->held[PF_GATE] ? fade : -fade), 0.0f, 1.0f);
+            pos = p->gph / step;
+            pos -= fm_floorf(pos);
+            tgt = pos < 0.5f ? 1.0f : 0.0f;
+            p->gg += (tgt - p->gg) * 0.03f;
+            p->gph += 1.0f;
+            if (p->gph > step * 64.0f)
+                p->gph -= step * 64.0f;
+            g = 1.0f - p->gate_amt * (1.0f - p->gg);
+            l[i] *= g;
+            r[i] *= g;
+        }
+    if (p->cr_amt > 0.0f || p->held[PF_CRUSH])
+        for (i = 0; i < n; i++) {
+            p->cr_amt = fm_clampf(p->cr_amt + (p->held[PF_CRUSH] ? fade : -fade), 0.0f, 1.0f);
+            if (p->cr_n-- <= 0) {                     /* 1/6 the rate, 16 steps a side */
+                p->cr_n = 5;
+                p->cr_h[0] = fm_floorf(l[i] * 8.0f + 0.5f) * 0.125f;
+                p->cr_h[1] = fm_floorf(r[i] * 8.0f + 0.5f) * 0.125f;
+            }
+            l[i] += (p->cr_h[0] - l[i]) * p->cr_amt;
+            r[i] += (p->cr_h[1] - r[i]) * p->cr_amt;
+        }
+    if (p->vin_amt > 0.0f || p->held[PF_VINYL])
+        for (i = 0; i < n; i++) {
+            float pop;
+            p->vin_amt = fm_clampf(p->vin_amt + (p->held[PF_VINYL] ? fade : -fade), 0.0f, 1.0f);
+            if ((p->rng >> 7) % 2600u == 0u)          /* a crackle now and then */
+                p->vin_pop = pf_rand(p) * 0.25f;
+            p->vin_pop *= 0.62f;
+            pop = p->vin_pop + pf_rand(p) * 0.004f;
+            for (c = 0; c < 2; c++) {
+                float *x = c ? r : l, y;
+                p->vin_hp[c] += (x[i] - p->vin_hp[c]) * 0.035f;   /* the lows out (~250 Hz) */
+                y = x[i] - p->vin_hp[c];
+                p->vin_lp[c] += (y - p->vin_lp[c]) * 0.38f;       /* the highs out (~3.5 kHz) */
+                x[i] += (p->vin_lp[c] * 1.05f + pop - x[i]) * p->vin_amt;
+            }
+        }
+    if (p->held[PF_RISE])
+        p->rise_t += dt;
+    if (p->held[PF_RISE] || p->rise_lv > 1e-4f) {
+        float q = fm_minf(p->rise_t / bar, 1.0f), lvt = p->held[PF_RISE] ? 0.02f + 0.3f * q * q : 0.0f,
+              cf = 0.03f + 0.55f * q * q;
+        for (i = 0; i < n; i++) {                     /* noise, brighter and louder over a bar */
+            float s;
+            p->rise_lv += (lvt - p->rise_lv) * (p->held[PF_RISE] ? 0.002f : 0.0005f);
+            p->rise_lp += (pf_rand(p) - p->rise_lp) * cf;
+            p->rise_hp += (p->rise_lp - p->rise_hp) * 0.02f;
+            s = (p->rise_lp - p->rise_hp) * p->rise_lv;
+            l[i] += s;
+            r[i] += s;
+        }
+        p->rise_lp = fm_flush(p->rise_lp);
+        p->rise_hp = fm_flush(p->rise_hp);
+    }
+    if (!p->held[PF_RISE] && p->rise_lv < 1e-4f) {
+        p->rise_t = 0.0f;
+        p->rise_lv = 0.0f;
+    }
+    for (c = 0; c < 2; c++) {
+        p->vin_hp[c] = fm_flush(p->vin_hp[c]);
+        p->vin_lp[c] = fm_flush(p->vin_lp[c]);
+    }
+}
+
 void perf_process(amen_perf_t *p, fxbus_t *f, float *l, float *r, int n, float bpm)
 {
     int32_t frames = f->dlen / 2, i;
@@ -96,11 +182,12 @@ void perf_process(amen_perf_t *p, fxbus_t *f, float *l, float *r, int n, float b
     if (bpm < 40.0f)
         bpm = 40.0f;
     f->throw_on = p->held[PF_ECHO] && f->lend == 0;   /* ECHO: fxbus does it (its delay) */
+    f->sthrow_on = p->held[PF_SPACE];                 /* SPACE: fxbus too (its reverb) */
 
     if (p->phase == 0) {                              /* a REPEAT or TAPE STOP pressed: ask for the line */
         int rep = pf_rep_held(p);
-        if (rep >= 0 || p->held[PF_STOP]) {
-            p->buf_fx = (int8_t)(rep >= 0 ? rep : PF_STOP);
+        if (rep >= 0 || p->held[PF_STOP] || p->held[PF_REV]) {
+            p->buf_fx = (int8_t)(rep >= 0 ? rep : p->held[PF_REV] ? PF_REV : PF_STOP);
             p->phase = 1;
             fxbus_lend(f, 1);
         }
@@ -123,8 +210,8 @@ void perf_process(amen_perf_t *p, fxbus_t *f, float *l, float *r, int n, float b
     }
     if (p->phase == 2) {                              /* let go, or another length: fade back to the live mix */
         int rep = pf_rep_held(p);
-        if (p->buf_fx == PF_STOP ? !p->held[PF_STOP] : rep != p->buf_fx) {
-            if (p->buf_fx != PF_STOP && rep >= 0 && p->rp >= 0 && PF_DIV[rep - PF_REP4] < PF_DIV[p->buf_fx - PF_REP4]) {
+        if (p->buf_fx == PF_STOP ? !p->held[PF_STOP] : p->buf_fx == PF_REV ? !p->held[PF_REV] : rep != p->buf_fx) {
+            if (PF_ISREP(p->buf_fx) && rep >= 0 && p->rp >= 0 && PF_DIV[rep - PF_REP4] < PF_DIV[p->buf_fx - PF_REP4]) {
                 int32_t L = (int32_t)(60.0f / bpm * PF_DIV[rep - PF_REP4] * PF_SR);   /* shorter: the same catch, */
                 if (L < PF_X * 2)                                                   /* looped tighter */
                     L = PF_X * 2;
@@ -133,7 +220,7 @@ void perf_process(amen_perf_t *p, fxbus_t *f, float *l, float *r, int n, float b
                 p->xf = PF_X;
                 p->L = L;
                 p->buf_fx = (int8_t)rep;
-            } else if (p->buf_fx != PF_STOP && p->rp < 0 && rep >= 0)
+            } else if (PF_ISREP(p->buf_fx) && p->rp < 0 && rep >= 0)
                 pf_rep_start(p, rep, bpm, frames);    /* still catching: start over at the new length */
             else {
                 p->phase = 3;
@@ -200,8 +287,16 @@ void perf_process(amen_perf_t *p, fxbus_t *f, float *l, float *r, int n, float b
                 p->prp = p->L;
                 p->xf = PF_X;
             }
-            ol = (float)buf[2 * p->rp] * (1.0f / PF_SC);
-            orr = (float)buf[2 * p->rp + 1] * (1.0f / PF_SC);
+            if (p->buf_fx == PF_REV) {                /* REVERSE: read backwards, the seam dipped */
+                int32_t q = p->L - 1 - p->rp, e = p->rp < p->L - 1 - p->rp ? p->rp : p->L - 1 - p->rp;
+                float w = e < PF_X ? (float)e / (float)PF_X : 1.0f;
+                ol = (float)buf[2 * q] * (1.0f / PF_SC) * w;
+                orr = (float)buf[2 * q + 1] * (1.0f / PF_SC) * w;
+                p->xf = 0;
+            } else {
+                ol = (float)buf[2 * p->rp] * (1.0f / PF_SC);
+                orr = (float)buf[2 * p->rp + 1] * (1.0f / PF_SC);
+            }
             if (p->xf > 0) {
                 float a = (float)p->xf / (float)PF_X;
                 ol += ((float)buf[2 * p->prp] * (1.0f / PF_SC) - ol) * a;
@@ -238,4 +333,5 @@ void perf_process(amen_perf_t *p, fxbus_t *f, float *l, float *r, int n, float b
         }
     }
     pf_filter(p, l, r, n, bpm);
+    pf_more(p, l, r, n, bpm);
 }

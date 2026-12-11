@@ -5,13 +5,17 @@
  *   FILTER DOWN / UP:   a low-pass closing, or a high-pass opening, over a bar; back at once on release.
  *   ECHO:               the whole mix into the delay, its feedback raised; it rings out on release.
  *   TAPE STOP:          the mix slows to a stop over a beat, as a tape machine switched off.
- * REPEAT and TAPE STOP borrow the delay's line (fxbus_lend): there is no RAM for a line of their own.
+ * 1.8.4, keys 9-16: GATE (the mix cut in 16ths), CRUSH (bits and rate), SPACE (a throw into the reverb),
+ * DRUMS (the synth tracks out), DROP (the drums out), REVERSE (the last beat backwards, looped), VINYL (a
+ * record: thin, warm, crackling), RISE (noise swelling over a bar).
+ * REPEAT, REVERSE and TAPE STOP borrow the delay's line (fxbus_lend): there is no RAM for a line of their own.
  * The delay fades out first and is cleared, a little a block, when it is handed back. */
 #ifndef AMEN_PERF_H
 #define AMEN_PERF_H
 #include <stdint.h>
 
-enum { PF_REP4, PF_REP8, PF_REP16, PF_REP32, PF_FDOWN, PF_FUP, PF_ECHO, PF_STOP, PF_N };
+enum { PF_REP4, PF_REP8, PF_REP16, PF_REP32, PF_FDOWN, PF_FUP, PF_ECHO, PF_STOP,
+       PF_GATE, PF_CRUSH, PF_SPACE, PF_DRUMS, PF_DROP, PF_REV, PF_VINYL, PF_RISE, PF_N };
 
 typedef struct {
     uint8_t held[PF_N];          /* the keys, as the UI sends them */
@@ -29,6 +33,14 @@ typedef struct {
     float lp1[2], lp2[2];        /* the state-variable filter */
     float echo;                  /* the throw's send, gliding */
     float vis;                   /* for the picture: the effect's progress 0..1 */
+    /* 1.8.4 */
+    uint32_t rng;                /* noise for VINYL and RISE */
+    float gate_amt, gph, gg;     /* GATE: how much, the frames into it, the gain (smoothed) */
+    uint8_t gate_was;
+    float cr_amt, cr_h[2];       /* CRUSH: how much, the held sample */
+    int32_t cr_n;
+    float vin_amt, vin_hp[2], vin_lp[2], vin_pop;   /* VINYL */
+    float rise_t, rise_lv, rise_lp, rise_hp;       /* RISE: time held, level, the noise's filters */
 } amen_perf_t;
 
 void perf_init(amen_perf_t *p);

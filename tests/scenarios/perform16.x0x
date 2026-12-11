@@ -1,0 +1,89 @@
+# 1.8.4: PERFORM's keys 9-16 (GATE CRUSH SPACE DRUMS DROP REVERSE VINYL RISE): each plays, the mix stays
+# alive (no silence, no blow-up), DROP takes the drums out (a drums-only beat goes quiet), and every key
+# let go gives the live mix back.
+wait 300
+tapkey b0
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+tapkey b3
+tapkey w2
+tapkey w6
+tapkey w10
+tapkey w14
+press FX
+wait 500
+release FX
+turn K1 9
+expect page 8
+tap PLAY
+wait 600
+key w12 down
+wait 300
+peakreset
+wait 500
+expect peak_db_max -50
+key w12 up
+wait 300
+key w8 down
+wait 400
+peakreset
+wait 500
+expect peak_db_min -40
+expect peak_db_max 0
+key w8 up
+wait 300
+key w9 down
+wait 400
+peakreset
+wait 500
+expect peak_db_min -40
+expect peak_db_max 0
+key w9 up
+wait 300
+key w10 down
+wait 400
+peakreset
+wait 500
+expect peak_db_min -40
+expect peak_db_max 0
+key w10 up
+wait 300
+key w11 down
+wait 400
+peakreset
+wait 500
+expect peak_db_min -40
+expect peak_db_max 0
+key w11 up
+wait 300
+key w13 down
+wait 400
+peakreset
+wait 500
+expect peak_db_min -40
+expect peak_db_max 0
+key w13 up
+wait 300
+key w14 down
+wait 400
+peakreset
+wait 500
+expect peak_db_min -40
+expect peak_db_max 0
+key w14 up
+wait 300
+key w15 down
+wait 400
+peakreset
+wait 500
+expect peak_db_min -40
+expect peak_db_max 0
+key w15 up
+wait 300
+wait 2500
+peakreset
+wait 600
+expect peak_db_min -30
+shot perf16.png

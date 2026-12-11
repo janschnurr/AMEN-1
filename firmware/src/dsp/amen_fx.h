@@ -34,7 +34,7 @@ typedef struct {
     float tp_lp_l, tp_lp_r, tp_a;    /* the top-end loss: one pole, its coefficient from the drive */
     /* HALL */
     float pre[256];                  /* the pre-delayed send, a block of it (fxbus_process_st) */
-    float tmp[3][256];               /* the delay's last block while it is lent (2), ECHO's send (1) */
+    float tmp[4][256];               /* the delay's last block while it is lent (2), ECHO's send (1), SPACE's (3) */
     int16_t pd[AFX_PD_N];
     int32_t pd_w;
     /* SPRING */

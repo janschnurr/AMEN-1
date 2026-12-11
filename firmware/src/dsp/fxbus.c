@@ -184,6 +184,8 @@ void fxbus_init(fxbus_t *f, int16_t *dly_buf, int dly_len)
     f->lend = f->lend_clr = 0;
     f->throw_on = 0;
     f->throw_send = f->throw_g = 0.0f;
+    f->sthrow_on = 0;
+    f->sthrow_send = f->sthrow_g = 0.0f;
     afx_init(&f->afx);
     f->warm = 0;                          /* AMEN-1: off here (the port as 9W9's); the engine sets it from GLO */
 
@@ -874,6 +876,27 @@ static const float *fx_throw(fxbus_t *f, const float *dly, const float *dry_l, c
     return t;
 }
 
+/* 1.8.4: PERFORM's SPACE: the dry mix into the reverb while held, its level held up; it rings out */
+static const float *fx_sthrow(fxbus_t *f, const float *rev, const float *dry_l, const float *dry_r, int n)
+{
+    float *t = f->afx.tmp[3], s = f->sthrow_send, g = f->sthrow_g;
+    const float st = f->sthrow_on ? 1.0f : 0.0f;
+    if (!f->sthrow_on && s < 1e-4f && g < 1e-3f) {
+        f->sthrow_send = f->sthrow_g = 0.0f;
+        return rev;
+    }
+    if (n > 256)
+        n = 256;
+    for (int i = 0; i < n; ++i) {
+        s += (st - s) * 0.003f;
+        g += (st - g) * (f->sthrow_on ? 0.003f : 0.00002f);
+        t[i] = rev[i] + s * 0.6f * (dry_l[i] + dry_r[i]);
+    }
+    f->sthrow_send = fm_flush(s);
+    f->sthrow_g = g;
+    return t;
+}
+
 /* ===================================================================== */
 /* Master: distortion, glue (master_glue), volume                         */
 /* ===================================================================== */
@@ -961,13 +984,18 @@ void fxbus_process_st(fxbus_t *f, const float *dry_l, const float *dry_r, const 
     {   /* AMEN-1: SPACE's type. The type not chosen gets silence, so its tail rings out (and then idles) */
         static const float zero[256];
         float *const pre = f->afx.pre;                    /* (in the pool, off the interrupt's stack) */
-        const float *room_in = f->rv_type == FX_RV_SPRING ? zero : rev;
+        const float rl0 = f->rv_level;
+        const float *rin = fx_sthrow(f, rev, dry_l, dry_r, n);   /* 1.8.4: PERFORM's SPACE */
+        const float *room_in = f->rv_type == FX_RV_SPRING ? zero : rin;
+        if (f->sthrow_g > 0.0f)
+            f->rv_level = fm_maxf(rl0, 0.9f * f->sthrow_g);
         if (f->rv_type == FX_RV_HALL) {
-            afx_predelay(&f->afx, rev, pre, n);
+            afx_predelay(&f->afx, rin, pre, n);
             room_in = pre;
         }
         fx_room(f, room_in, out_l, out_r, n);
-        afx_spring(&f->afx, f->rv_type == FX_RV_SPRING ? rev : zero, out_l, out_r, n);
+        afx_spring(&f->afx, f->rv_type == FX_RV_SPRING ? rin : zero, out_l, out_r, n);
+        f->rv_level = rl0;
     }
     {   /* AMEN-1: PERFORM's ECHO throw (nothing while it is off) */
         const float *dl_in = fx_throw(f, dly, dry_l, dry_r, n);

@@ -81,8 +81,8 @@ opens, the instrument's name on it at first.
 
 ![Turning PRESETS through the instruments: a row of dots points while you turn; when the knob rests, the new instrument opens from a line drawn as its sound.](img/amen-presets.gif "PRESETS")
 
-The top line of the screen always shows where you are: a coloured tab (pink DRUM for a kit,
-lilac BASS, CHORDS or LEAD for a synth track), the instrument and its preset (a USER one in the tab's colour), the tempo, a mint play sign while it plays and a red
+The top line of the screen always shows where you are: a coloured tab (each track wears a knob's colour:
+DRUM pink, BASS mint, CHORDS lemon, LEAD pumpkin, as on the MIXER), the instrument and its preset (a USER one in the tab's colour), the tempo, a mint play sign while it plays and a red
 dot while it records. A small gray dot means there are unsaved changes. Left of the tempo, three little
 bars are the synth layers **BASS, CHORDS, LEAD**: each rises with its sound, the one you play is lilac, a
 layer with notes gray, an empty one a stub.
@@ -388,7 +388,7 @@ The global effects, setting by setting (KNOBS 2–4 show three of them at a time
 | COLOR | DRIVE | TYPE: OFF, DIODE, SOFT, SAT, FUZZ, PDIST, FOLD, CRUSH, TAPE | WOBBLE (wow and flutter, as a worn tape) | COMP | your sound's wave through the character; tape reels for TAPE and WOBBLE |
 | DELAY | TIME | FEEDBACK | TONE | PING (the echoes left and right) | the echoes, spaced by the time, pulsing in its rhythm |
 | SPACE | TYPE: ROOM, HALL, SPRING | SIZE | TONE | MIX | a room, a hall's arches or a spring, with your hits rippling through |
-| PUMP | AMOUNT | RELEASE | | | the mix ducking on the kick, over time |
+| PUMP | AMOUNT | RELEASE | | | the synth tracks (and their sends) ducking on the kick, over time; the drums stay as they are |
 | PERFORM | | | | | the white keys 1–8 play effects on the whole mix (below) |
 
 ### Track effects
@@ -400,9 +400,9 @@ memory for one of each. Each track's volume is on the MIXER (SEQ twice).
 
 ### PERFORM
 
-![FX PERFORM: white keys held, REPEAT 1/8 and then ECHO THROW light up while the beat stutters.](img/amen-perform.gif "FX, the PERFORM slot")
+![FX PERFORM: REPEAT 1/8, then GATE, DRUMS and REVERSE held over the beat.](img/amen-perform.gif "FX, the PERFORM slot")
 
-On the PERFORM slot (hold FX, then KNOB 1 to PERFORM) the white keys 1–8 are effects for the whole
+On the PERFORM slot (hold FX, then KNOB 1 to PERFORM) the white keys 1–16 are effects for the whole
 mix, over every track. They work on what plays: with the beat stopped they say PLAY FIRST. **Hold** a key: the effect
 plays; let go: it stops (even if you have left the page in between).
 
@@ -413,8 +413,16 @@ plays; let go: it stops (even if you have left the page in between).
 | 6 | HIGH FILTER | A high-pass opens over one bar, the bass fades away |
 | 7 | ECHO THROW | Everything into the delay with more feedback; let go and the echoes ring out |
 | 8 | TAPE STOP | The mix slows to a stop over one beat, like a tape machine switched off |
+| 9 | GATE | The mix cut in 16ths: open, shut, open, from the moment you press |
+| 10 | CRUSH | Fewer bits, a lower rate: the mix gone gritty and digital |
+| 11 | SPACE | Everything into the reverb; let go and the space rings out |
+| 12 | DRUMS | Only the drums: the synth tracks out while held |
+| 13 | DROP | No drums: the drums out while held, the synths go on |
+| 14 | REVERSE | The last beat caught and played backwards, over and over |
+| 15 | VINYL | An old record: thin, warm, crackling |
+| 16 | RISE | Noise swelling up over one bar, brighter and louder: a build before the drop |
 
-REPEAT and TAPE STOP borrow the delay's memory while they play: the delay fades out and starts
+REPEAT, REVERSE and TAPE STOP borrow the delay's memory while they play: the delay fades out and starts
 fresh afterwards.
 
 The master limiter is always on, and a gentle tape-like saturation with a soft top-end roll-off

@@ -137,6 +137,8 @@ struct fxbus {
                                        * 3 handed back (cleared from lend_clr, a little a block) */
     uint8_t throw_on;                 /* AMEN-1: PERFORM's ECHO held */
     float throw_send, throw_g;        /* its send (quick), and the feedback and level it holds (slow) */
+    uint8_t sthrow_on;                /* 1.8.4: PERFORM's SPACE held: the mix into the reverb */
+    float sthrow_send, sthrow_g;
 };
 typedef struct fxbus fxbus_t;
 

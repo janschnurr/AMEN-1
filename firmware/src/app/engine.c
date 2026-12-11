@@ -33,7 +33,8 @@ static drum808_t d808 POOL;
 static bass303_t b303[NBASS] POOL;
 static breaks_t brk POOL;
 static fxbus_t fx POOL;
-static amen_perf_t perf POOL;               /* AMEN-1: FX > PERFORM, after fx (dsp/amen_perf.h) */
+static amen_perf_t perf POOL;
+static float perf_gd = 1.0f, perf_gs = 1.0f;      /* 1.8.4: PERFORM's DROP and DRUMS, the gains now (render_sub) */               /* AMEN-1: FX > PERFORM, after fx (dsp/amen_perf.h) */
 static master_t mst;
 #define DLY_LEN 88200
 static int16_t dly_buf[DLY_LEN] POOL;
@@ -459,8 +460,34 @@ float engine_syn_peak(int layer) { return synth_peak_take(layer); }
 void engine_perf(int fx, int on) { cq_put(C_PERF, (uint32_t)fx, (uint32_t)(on != 0), 0); }
 float engine_perf_vis(int *which)
 {
+    float bar = 240.0f / fm_maxf(seq_tempo_steady(&seq), 40.0f);
     *which = perf.buf_fx >= 0 ? perf.buf_fx : perf.fmode ? (perf.fmode == 1 ? PF_FDOWN : PF_FUP) : fx.throw_g > 0.01f ? PF_ECHO : -1;
-    return perf.buf_fx >= 0 ? perf.vis : perf.fmode ? perf.fpos : fx.throw_g;
+    if (*which >= 0)
+        return perf.buf_fx >= 0 ? perf.vis : perf.fmode ? perf.fpos : fx.throw_g;
+    /* 1.8.4: the newer ones: a key held first, then one still fading out */
+    {
+        static const int8_t K[7] = {PF_RISE, PF_SPACE, PF_VINYL, PF_CRUSH, PF_GATE, PF_DROP, PF_DRUMS};
+        float v[7];
+        int j;
+        v[0] = perf.rise_lv > 0.01f ? fm_minf(perf.rise_t / bar, 1.0f) : 0.0f;
+        v[1] = fx.sthrow_g;
+        v[2] = perf.vin_amt;
+        v[3] = perf.cr_amt;
+        v[4] = perf.gate_amt;
+        v[5] = 1.0f - perf_gd;
+        v[6] = 1.0f - perf_gs;
+        for (j = 0; j < 7; j++)
+            if (perf.held[K[j]]) {
+                *which = K[j];
+                return K[j] == PF_RISE ? fm_minf(perf.rise_t / bar, 1.0f) : fm_maxf(v[j], 0.02f);
+            }
+        for (j = 0; j < 7; j++)
+            if (v[j] > 0.01f) {
+                *which = K[j];
+                return v[j];
+            }
+    }
+    return 0.0f;
 }
 void engine_syn_midi(int poly) { syn_poly = (uint8_t)(poly != 0); }
 void engine_syn_on(int note, int vel) { cq_put(C_SYN, SYQ(SY_ON), (uint32_t)note & 127u, (uint32_t)vel & 127u); }
@@ -1479,6 +1506,20 @@ __attribute__((noinline)) static void kit_sends(int b, const float *m, uint32_t 
  * 808 and the break; then those are mixed in, in the order one core always used (909, 808, 303 A,
  * 303 B, break): the same sums either way */
 static float pump_g[256] POOL;
+/* 1.8.4: PERFORM's DRUMS (the synth tracks out) and DROP (the drums out): a gain each, ramped (~10 ms) */
+static float ramp_to(float *g, float tgt, uint32_t n, float *g0)
+{
+    float st = (float)n / 441.0f;
+    *g0 = *g;
+    *g = tgt > *g ? fm_minf(*g + st, tgt) : fm_maxf(*g - st, tgt);
+    return *g;
+}
+static void gain_ramp(float *x, uint32_t n, float a, float b)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        x[i] *= a + (b - a) * (float)(i + 1) / (float)n;
+}
 static void render_sub(float *out_l, float *out_r, uint32_t n)
 {
     float *bb[NBASS] = {out_l, out_r};
@@ -1544,7 +1585,26 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
             t0[i] = (t0[i] + tr[i]) * 0.5f;
         kit_sends(PART_808, t0, n);
     }
+    {   /* 1.8.4: PERFORM's DROP: the drums so far in the mix (dry and sends) */
+        float g0, g1 = ramp_to(&perf_gd, perf.held[PF_DROP] ? 0.0f : 1.0f, n, &g0);
+        if (g0 < 1.0f || g1 < 1.0f) {
+            gain_ramp(dry_l, n, g0, g1);
+            gain_ramp(dry_r, n, g0, g1);
+            gain_ramp(rev, n, g0, g1);
+            gain_ramp(dly, n, g0, g1);
+        }
+    }
     pump_on = master_pump_curve(&mst, pump_g, (int)n);   /* 1.8.4: PUMP ducks the synth tracks, not the kick */
+    {   /* ... and PERFORM's DRUMS takes the synth tracks out: folded into the same gain */
+        float g0, g1 = ramp_to(&perf_gs, perf.held[PF_DRUMS] ? 0.0f : 1.0f, n, &g0);
+        if (g0 < 1.0f || g1 < 1.0f) {
+            if (!pump_on)
+                for (i = 0; i < n; i++)
+                    pump_g[i] = 1.0f;
+            pump_on = 1;
+            gain_ramp(pump_g, n, g0, g1);
+        }
+    }
     for (b = 0; b < NBASS; b++) {
         int p = PART_303A + b, sp = b ? 4 : 1;
         if (!idle[b])

@@ -48,7 +48,7 @@ static const uint8_t FXSTOP_OFF[] = {0, 0, 1, 0, 1, 0, 1, 0, 0};
 #define NFXSTOP ((int)sizeof FXSTOP_SLOT)
 static uint8_t fx_off;                                 /* the stop's window into its slot's knobs: 0 or 1 */
 static int fx_stop(void);
-static uint8_t perf_keys;                             /* FX > PERFORM: the pads held (bit: PF_*) */
+static uint16_t perf_keys;                            /* FX > PERFORM: the pads held (bit: PF_*) */
 
 /* instruments and their flavors (SPEC.md 6, 7): the drums' in amen_kits.h; the synth's come in M3 */
 #include "amen_kits.h"
@@ -2847,16 +2847,16 @@ static void key_event(int k, int down)
     if (perf_testing())
         return;
     if (w >= 0 && w < PF_N && !down && (perf_keys >> w & 1u)) {   /* PERFORM: let go (on any page) */
-        perf_keys &= (uint8_t)~(1u << w);
+        perf_keys &= (uint16_t)~(1u << w);
         engine_perf(w, 0);
         return;
     }
-    if (w >= 0 && w < PF_N && down && ui.page == P_FX && ui.fx == FX_PERFORM) {   /* the white keys 1..8 */
+    if (w >= 0 && w < PF_N && down && ui.page == P_FX && ui.fx == FX_PERFORM) {   /* the white keys 1..16 */
         if (!seq.playing) {                            /* 1.7: they work on what plays: nothing yet */
             warn("PERFORM: PRESS PLAY FIRST", 0);
             return;
         }
-        perf_keys |= (uint8_t)(1u << w);
+        perf_keys |= (uint16_t)(1u << w);
         engine_perf(w, 1);
         return;
     }
@@ -6120,21 +6120,23 @@ static void fx_pump(float t)
  * effect plays it: REPEAT tiles it (as many times as the repeat is short), the playhead on the tile
  * playing; FILTER DOWN smooths it, FILTER UP strips its lows; ECHO trails ghosts of it; TAPE STOP
  * stretches it and slows two reels to a halt. Below, the eight pads, lit while held. */
-static const char *const PF_NAME[PF_N] = {"1/4", "1/8", "1/16", "1/32", "LOW", "HIGH", "ECHO", "STOP"};
-static const char *const PF_KEY[PF_N] = {"1", "2", "3", "4", "5", "6", "7", "8"};
-static const char *const PF_SUB[PF_N] = {"REPEAT", "REPEAT", "REPEAT", "REPEAT", "FILTER", "FILTER", "THROW", "TAPE"};
+static const char *const PF_NAME[PF_N] = {"REP 1/4", "REP 1/8", "REP 1/16", "REP 1/32", "LOW", "HIGH", "ECHO", "STOP",
+                                         "GATE", "CRUSH", "SPACE", "DRUMS", "DROP", "REVERSE", "VINYL", "RISE"};
 static float pf_lit[PF_N];
+#define PWY 37.0f                                       /* PERFORM: the wave's line */
 static void fx_perform(float t)
 {
     int which = -1, i, j;
     float pr = engine_perf_vis(&which), px = 0.0f, py = 0.0f;
     static float act, reel, rate = 1.0f, a = 0.0f, b = 0.0f;
     static int last = -1;
+    static float gofs;
     if (which >= 0)
         last = which;
     act = ease(act, which >= 0 ? 1.0f : 0.0f, 14.0f);
     rate = ease(rate, last == PF_STOP && which == PF_STOP ? 1.0f - pr : 1.0f, 30.0f);
     a = b = 0.0f;
+    gofs += last == PF_GATE ? sc_dt * (float)(seq.bpm / 15.0) : 0.0f;   /* GATE: the 16ths going by */
     {                                                 /* the wave */
         int tiles = last >= PF_REP4 && last <= PF_REP32 ? 1 << (last - PF_REP4 + 1) : 1;
         float k = last == PF_FDOWN ? fm_clampf(1.0f - pr * act * 0.97f, 0.03f, 1.0f) : 1.0f;
@@ -6147,8 +6149,20 @@ static void fx_perform(float t)
             }
             if (last == PF_STOP)                      /* TAPE STOP: stretched, slower and slower */
                 u = 228.0f - (228.0f - u) * (0.15f + 0.85f * rate);
+            if (last == PF_REV && act > 0.01f)        /* REVERSE: the wave the other way round */
+                u = u + (227.0f - 2.0f * u) * act;
+            if (last == PF_CRUSH && act > 0.01f)      /* CRUSH: held in steps */
+                u = fm_floorf(u / 6.0f) * 6.0f;
             si = clampi((int)u, 0, 227);
             s = fx_wave(si, 228) * 1.5f;
+            if (last == PF_CRUSH && act > 0.01f)
+                s = s + (fm_floorf(s * 4.0f + 0.5f) * 0.25f - s) * act;
+            if (last == PF_GATE && act > 0.01f && ((int)((float)i / 14.25f + gofs) & 1))   /* GATE: every other 16th shut */
+                s *= 1.0f - act;
+            if ((last == PF_DROP || last == PF_DRUMS) && act > 0.01f)
+                s *= 1.0f - 0.45f * act;              /* (the part that is left: smaller) */
+            if (last == PF_VINYL && act > 0.01f)      /* VINYL: the highs gone, smoothed */
+                s = s + (b * 2.5f - s) * act * 0.7f;
             a += (s - a) * k;                         /* FILTER DOWN */
             b += (s - b) * 0.08f;
             if (last == PF_FDOWN)
@@ -6157,14 +6171,21 @@ static void fx_perform(float t)
                 s = s + ((s - b) * (1.0f + pr * 2.0f) - s) * act * pr;
             if (last == PF_STOP)
                 s *= 0.2f + 0.8f * fm_minf(rate * 4.0f, 1.0f);
-            y = 42.0f - fm_clampf(s, -1.2f, 1.2f) * 15.0f;
+            y = PWY - fm_clampf(s, -1.2f, 1.2f) * 11.0f;
             if (i) {
                 uint16_t c = mixc(kneutral(C_GRAY), mode_col(), act);
+                if (last >= PF_GATE && last != PF_VINYL && last != PF_RISE)
+                    c = mixc(c, C_LINE, act * 0.7f);   /* (behind the effect's own picture) */
                 if (tiles > 1 && act > 0.01f) {       /* the tile playing, lit */
                     int tile = (int)((float)i * (float)tiles / 228.0f), now = (int)(pr * (float)tiles) % tiles;
                     (void)now;
                     c = tile == (int)(pr * (float)tiles) ? mixc(c, C_INK, act * 0.6f) : c;
                 }
+                if (last == PF_DRUMS && act > 0.01f)
+                    c = mixc(c, trk_col(0), act);   /* only the drums: in the drums' colour */
+                if (last == PF_SPACE && act > 0.01f)  /* SPACE: the wave blooming into a cloud */
+                    for (j = 1; j <= 3; j++)
+                        wcol(6 + i, py, y, 1.0f + (float)j * 2.5f * pr, mode_col(), act * (0.22f - 0.05f * (float)j));
                 wcol(6 + i, py, y, 1.6f, c, 1.0f);
                 if (last == PF_ECHO && act > 0.01f)   /* ECHO: ghosts trailing right */
                     for (j = 1; j <= 3; j++)
@@ -6177,30 +6198,86 @@ static void fx_perform(float t)
         (void)px;
         if (tiles > 1 && act > 0.01f)                 /* REPEAT: the seams */
             for (j = 1; j < tiles; j++)
-                aline(6.0f + (float)j * 228.0f / (float)tiles, 24.0f, 6.0f + (float)j * 228.0f / (float)tiles, 60.0f, C_LINE, act);
+                aline(6.0f + (float)j * 228.0f / (float)tiles, PWY - 13.0f, 6.0f + (float)j * 228.0f / (float)tiles, PWY + 13.0f, C_LINE, act);
         if ((last == PF_FDOWN || last == PF_FUP) && act > 0.01f) {   /* the cutoff, travelling */
             float x = last == PF_FDOWN ? 228.0f - pr * 210.0f : 12.0f + pr * 200.0f;
-            aline(x, 24.0f, x, 60.0f, mode_col(), act);
-            disc(x, 24.0f, 3.0f, mode_col());
+            aline(x, PWY - 13.0f, x, PWY + 13.0f, mode_col(), act);
+            disc(x, PWY - 13.0f, 2.5f, mode_col());
         }
+        if (last == PF_RISE && act > 0.01f)           /* RISE: noise, taller and denser as it builds */
+            for (j = 0; j < 20 + (int)(pr * 80.0f); j++) {
+                uint32_t h = (uint32_t)j * 2654435761u ^ (plat_ms() / 40u) * 40503u;
+                float x = 6.0f + (float)(h % 228u), hh = 2.0f + pr * 12.0f * (float)((h >> 9) & 15u) / 15.0f;
+                aline(x, PWY - hh, x, PWY + hh, mode_col(), act * 0.6f);
+            }
+        if (last == PF_VINYL && act > 0.01f) {        /* VINYL: a record turning, crackle on the line */
+            reel += sc_dt * 3.5f;
+            circle(20.0f, PWY, 10.0f, sfade(mode_col(), act));
+            circle(20.0f, PWY, 4.0f, sfade(mode_col(), act));
+            aline(20.0f, PWY, 20.0f + fm_cosf(reel) * 9.0f, PWY + fm_sinf(reel) * 9.0f, sfade(mode_col(), act), 1.0f);
+            for (j = 0; j < 6; j++) {
+                uint32_t h = (uint32_t)j * 2246822519u ^ (plat_ms() / 70u) * 3266489917u;
+                disc(36.0f + (float)(h % 196u), PWY - 10.0f + (float)((h >> 11) % 20u), 0.9f, sfade(C_INK, act));
+            }
+        }
+        if ((last == PF_DRUMS || last == PF_DROP) && act > 0.01f) {   /* the four tracks: who is left */
+            static const char *const TN[4] = {"DRUM", "BASS", "CHORDS", "LEAD"};
+            for (j = 0; j < 4; j++) {
+                int on = last == PF_DRUMS ? j == 0 : j != 0;
+                float x = 18.0f + (float)j * 54.0f;
+                uint16_t c = on ? trk_col(j) : C_LINE;
+                fbox(x, PWY - 8.0f, 46.0f, 16.0f, 4.0f, sfade(c, act * (on ? 1.0f : 0.6f)), 1.0f);
+                text_c((int32_t)(x + 23.0f), vc(&FONT_XS, (int32_t)PWY - 8, 16), &FONT_XS, TN[j], on ? C_ONFILL : C_DIM);
+                if (!on)
+                    aline(x + 4.0f, PWY + 5.0f, x + 42.0f, PWY - 5.0f, sfade(C_INK, act), 1.0f);
+            }
+        }
+        if (last == PF_GATE && act > 0.01f)           /* GATE: the 16ths, open and shut, going by */
+            for (j = 0; j < 16; j++) {
+                int open = !(((int)((float)j + gofs)) & 1);
+                fbox(8.0f + (float)j * 14.25f, PWY - 7.0f, 11.0f, 14.0f, 2.5f, open ? sfade(mode_col(), act) : sfade(C_LINE, act), 1.0f);
+            }
+        if (last == PF_CRUSH && act > 0.01f) {        /* CRUSH: a curve gone to steps */
+            float ox = 0.0f, oy = 0.0f;
+            for (j = 0; j <= 228; j += 12) {
+                float y = PWY - fm_floorf(fm_sinf((float)j / 228.0f * FM_TWO_PI * 2.0f) * 2.5f + 0.5f) * 4.5f;
+                if (j) {
+                    aline(ox, oy, 6.0f + (float)j, oy, mode_col(), act);
+                    aline(6.0f + (float)j, oy, 6.0f + (float)j, y, mode_col(), act);
+                }
+                ox = 6.0f + (float)j;
+                oy = y;
+            }
+        }
+        if (last == PF_SPACE && act > 0.01f)          /* SPACE: rings spreading out */
+            for (j = 0; j < 4; j++) {
+                float r = fm_fmodf_pos(sc_t * 18.0f + (float)j * 14.0f, 56.0f);
+                ellipse(120.0f, PWY, r * 2.0f, r * 0.28f, mode_col(), act * (1.0f - r / 56.0f));
+            }
+        if (last == PF_REV && act > 0.01f)            /* REVERSE: arrows running back */
+            for (j = 0; j < 6; j++) {
+                float x = 234.0f - fm_fmodf_pos(sc_t * 60.0f + (float)j * 40.0f, 240.0f);
+                aline(x, PWY, x + 7.0f, PWY - 7.0f, mode_col(), act);
+                aline(x, PWY, x + 7.0f, PWY + 7.0f, mode_col(), act);
+            }
         if (last == PF_STOP && act > 0.01f) {         /* the reels, slowing */
             reel += sc_dt * 6.0f * rate;
-            fx_reel(22.0f, 42.0f, 9.0f, reel, sfade(mode_col(), act));
-            fx_reel(218.0f, 42.0f, 9.0f, reel, sfade(mode_col(), act));
+            fx_reel(20.0f, PWY, 8.0f, reel, sfade(mode_col(), act));
+            fx_reel(220.0f, PWY, 8.0f, reel, sfade(mode_col(), act));
         }
     }
-    for (i = 0; i < PF_N; i++) {                      /* the pads: as the white keys 1..8 */
+    for (i = 0; i < PF_N; i++) {                      /* the pads: as the white keys 1..16 */
         int r = i / 4, c = i % 4;
-        float x = 6.0f + (float)c * 57.5f, y = 66.0f + (float)r * 36.0f, on;
+        float x = 6.0f + (float)c * 57.5f, y = 56.0f + (float)r * 20.5f, on;
         pf_lit[i] = ease(pf_lit[i], (perf_keys >> i & 1u) ? 1.0f : 0.0f, 24.0f);
         on = pf_lit[i];
-        fbox(x, y - on * 1.5f, 54.0f, 32.0f, 5.0f, mixc(C_LINE, mode_col(), on), 1.0f);   /* (pressed: lifts a little) */
-        text_c((int32_t)(x + 27.0f), vc(&FONT_T, (int32_t)(y - on * 1.5f) + 2, 16), &FONT_T, PF_NAME[i], mixc(C_INK, C_ONFILL, on));
-        text_c((int32_t)(x + 27.0f), (int32_t)(y - on * 1.5f) + 19, &FONT_XS, PF_SUB[i], mixc(C_GRAY, C_ONFILL, on));
-        text_c((int32_t)(x + 6.0f), (int32_t)(y - on * 1.5f) + 3, &FONT_XS, PF_KEY[i], mixc(C_DIM, C_ONFILL, on));
+        fbox(x, y - on * 1.5f, 54.0f, 18.0f, 4.0f, mixc(C_LINE, mode_col(), on), 1.0f);   /* (pressed: lifts a little) */
+        text_c((int32_t)(x + 27.0f), vc(&FONT_T, (int32_t)(y - on * 1.5f), 18), &FONT_T, PF_NAME[i], mixc(C_INK, C_ONFILL, on));
     }
     (void)t;
 }
+
+#undef PWY
 
 /* TRACK: each track's own insert (engine.c trk_process), the track of the mode you are in on the
  * knobs, the other one below, smaller. A track is drawn as a tone: its harmonics as the filter leaves
@@ -6696,7 +6773,7 @@ static void draw_knobs(void)
     cv_text(4, vc(&FONT_T, 70, 10), &FONT_T, footer(), C_DIM);
     if (ui.page == P_FX && ui.fx == FX_PERFORM) {     /* no knobs but KNOB 1: how it plays, in their place */
         text_c(150, vc(&FONT_B, 18, 22), &FONT_B, "HOLD A WHITE KEY", C_INK);
-        text_c(150, vc(&FONT_XS, 42, 12), &FONT_XS, seq.playing ? "KEYS 1-8 . LET GO TO STOP" : "PLAY FIRST: IT WORKS ON THE MIX", seq.playing ? C_GRAY : C_WARN);
+        text_c(150, vc(&FONT_XS, 42, 12), &FONT_XS, seq.playing ? "KEYS 1-16 . LET GO TO STOP" : "PLAY FIRST: IT WORKS ON THE MIX", seq.playing ? C_GRAY : C_WARN);
     }
     for (i = 0; i < 4; i++) {
         const knob_t *kn = &k[i];
@@ -6802,7 +6879,7 @@ static void leds(void)
             }
         }
     }
-    if (proj.set.keyled && ui.page == P_FX && ui.fx == FX_PERFORM) {   /* PERFORM: the eight pads dim, held bright */
+    if (proj.set.keyled && ui.page == P_FX && ui.fx == FX_PERFORM) {   /* PERFORM: the sixteen pads dim, held bright */
         for (i = 0; i < 16; i++) {
             k &= ~(1u << WHITE_KEY[i]);
             d &= ~(1u << WHITE_KEY[i]);
