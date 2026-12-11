@@ -5165,6 +5165,286 @@ static void draw_synth_play(void)
     mini_keys(112, 24);
 }
 
+/* synth EDIT, the detail view (the user, 2026-12-11: EDIT goes in close, as the drums' does; the sound's
+ * own waveform, and each setting shown by what it does, made for it, never one look for all). The
+ * track's own output runs across the stage, one sample a pixel from a rising zero crossing so it
+ * stands still; each of the three knobs draws its own picture over it, in its colour:
+ *   WAVE the ideal shape behind the real one; DETUNE the wave doubled, drifting apart and back;
+ *   MIX the second oscillator (an octave up) fading in; NOISE grit scattered round the line;
+ *   CUTOFF the filter's curve, the highs past it in shadow; DRIVE the clip lines closing in;
+ *   ATTACK DECAY SUSTAIN RELEASE the note's envelope as a hull round the wave, the knob's part lit;
+ *   RATE DEPTH the LFO's sine, the wave riding on it; VIBRATO the wave swaying sideways;
+ *   SUB BODY TOP (the organ) the three partials, an octave down, the note, two octaves up;
+ *   ACCENT spikes on the beats; SLIDE the pitch gliding up, as long as the slide */
+#define PSC(i) ((float)eng_scope[(w0 + (uint32_t)(i)) & (SCOPE_N - 1u)] * (1.0f / 16384.0f))
+static float sv01(int i)
+{
+    const sparam_t *p = sparam(sflav()->eng, i);
+    return p->hi > p->lo ? (float)(ui.syn[i] - p->lo) / (float)(p->hi - p->lo) : 0.0f;
+}
+static float wshape(int w, float ph)                   /* SN_WAVE's shapes, one cycle, -1..1 */
+{
+    ph -= fm_floorf(ph);
+    switch (w) {
+    case 0: return 1.0f - 2.0f * ph;
+    case 1: return ph < 0.5f ? 1.0f : -1.0f;
+    case 2: return ph < 0.5f ? 4.0f * ph - 1.0f : 3.0f - 4.0f * ph;
+    case 3: return fm_sinf(ph * FM_TWO_PI);
+    case 4: return ph < 0.28f ? 1.0f : -1.0f;
+    case 5: return 1.0f - 2.0f * (ph * 2.6f - fm_floorf(ph * 2.6f));
+    default: return 0.6f * (ph < 0.5f ? 1.0f : -1.0f) + 0.4f * fm_sinf(ph * FM_TWO_PI * 0.5f);
+    }
+}
+#define same_s same_ci
+#define WSN(i) (pk > 0.03f ? fm_clampf(PSC(z + (i)) * gain, -1.0f, 1.0f) : have ? (float)snap[(i)] / 127.0f : 0.0f)
+static void draw_synth_edit(void)
+{
+    static float gain = 4.0f, lv, t_l, t_v, t_d;
+    static int8_t snap[228];                           /* the last wave heard, held when the note has gone */
+    static uint8_t have;
+    static int was = -1;
+    knob_t k[4];
+    const char *nm[3] = {0, 0, 0};
+    float val[3] = {0, 0, 0};
+    const float X0 = 6.0f, cy = 84.0f, A = 34.0f;
+    const int n = 228;
+    uint32_t w0 = eng_scope_w - SCOPE_N, seed = plat_ms() / 90u;
+    float pk = 0.0f, px = 0.0f, py = 0.0f, lfo_d = 0.0f, lfo_r = 0.0f, vib = 0.0f, period = 40.0f;
+    int i, j, z = 0, z2 = 0, eng = sflav()->eng, acid = syn_acid();
+    sc_clock();
+    focus_run();
+    eng_pscope_part = track_part(TR_BASS + layer());
+    if (was != (int)ui.inst[M_SYNTH])                  /* another instrument: its own wave, not the last one's */
+        have = 0;
+    was = ui.inst[M_SYNTH];
+    page_knobs(k);
+    for (j = 0; j < 3; j++) {
+        int m;
+        if (!k[j].kind || (m = kmax(&k[j])) <= 0)
+            continue;
+        nm[j] = k[j].label ? k[j].label : k[j].kind == K_SYN ? sparam(eng, k[j].i)->label : 0;
+        val[j] = (float)kget(&k[j]) / (float)m;
+    }
+    for (i = 1; i < (int)SCOPE_N - n; i++)             /* a rising zero crossing, and the next: the cycle */
+        if (PSC(i - 1) < 0.0f && PSC(i) >= 0.0f) {
+            if (!z)
+                z = i;
+            else if (i - z > 6) {
+                z2 = i;
+                break;
+            }
+        }
+    if (z2)
+        period = (float)(z2 - z);
+    for (i = 0; i < n; i++)
+        pk = fm_maxf(pk, fm_fabsf(PSC(z + i)));
+    if (pk > 0.004f)
+        gain = ease(gain, fm_clampf(0.9f / pk, 1.0f, 60.0f), 4.0f);
+    lv = ease(lv, sat(pk * 10.0f), pk * 10.0f > lv ? 30.0f : 4.0f);
+    if (!acid) {                                      /* the LFO and vibrato as set, whichever knobs show */
+        lfo_d = sv01(SP_LDEPTH);
+        lfo_r = sv01(SP_LRATE);
+        if (eng == SYN_FM)
+            vib = sv01(SP_E4);
+    }
+    t_l += sc_dt * (0.3f + lfo_r * 3.0f);
+    t_v += sc_dt * 5.0f;
+    t_d += sc_dt * 1.3f;
+    {                                                 /* the name, the layer and preset, the notes */
+        char s[32], *e = s;
+        uint8_t h[24];
+        int c = held_notes(h);
+        cv_text(6, vc(&FONT_B, 2, 22), &FONT_B, inst_name(M_SYNTH), C_INK);
+        put_s(put_s(put_s(s, LAYER_N[layer()]), "  "), flav_name(M_SYNTH));
+        text_r(234, vc(&FONT_XS, 2, 12), &FONT_XS, s, C_GRAY);
+        *e = 0;
+        for (i = 0; i < c && i < 4; i++) {
+            if (i)
+                e = put_s(e, " ");
+            e = put_note(e, h[i]);
+        }
+        if (!c)
+            put_i(put_s(s, "OCT "), ui.oct);
+        text_r(234, vc(&FONT_XS, 14, 12), &FONT_XS, s, c ? C_SYNTH : C_DIM);
+    }
+    cv_rect(6, (int32_t)cy, 228, 1, C_LINE);
+    for (j = 0; j < 3; j++) {                          /* what goes behind the wave */
+        float x = val[j], vis = kvis(j, x);
+        uint16_t c = kc(j);
+        if (!nm[j])
+            continue;
+        if (same_s(nm[j], "WAVE") && !acid) {
+            int wv = ui.syn[SP_E0];
+            for (i = 1; i < n; i++)
+                aline(X0 + (float)(i - 1), cy - wshape(wv, (float)(i - 1) / period) * A * 0.8f, X0 + (float)i,
+                      cy - wshape(wv, (float)i / period) * A * 0.8f, c, 0.45f);
+            text_r(234, vc(&FONT_XS, 122, 12), &FONT_XS, SN_WAVE[wv < 7 ? wv : 0], c);
+        } else if (same_s(nm[j], "CUTOFF")) {         /* the filter's curve: open, then falling */
+            float xc = X0 + 20.0f + x * 200.0f, yt = cy - A - 8.0f;
+            if (xc < 230.0f)
+                cv_rect((int32_t)xc, (int32_t)(cy - A - 4.0f), 234 - (int32_t)xc, (int32_t)(2.0f * A + 8.0f), sfade(c, 0.09f));
+            aline(X0, yt, xc, yt, c, 1.0f);
+            for (i = 0; i < 24; i++) {
+                float a0 = (float)i / 24.0f, a1 = (float)(i + 1) / 24.0f;
+                aline(xc + a0 * 40.0f, yt + a0 * a0 * 60.0f, xc + a1 * 40.0f, yt + a1 * a1 * 60.0f, c, 1.0f);
+            }
+        } else if (same_s(nm[j], "DRIVE")) {          /* the clip lines closing in, the cut-off beyond them */
+            float lim = A * (1.0f - x * 0.6f) + 2.0f;
+            for (i = 6; i < 234; i += 6) {
+                cv_rect(i, (int32_t)(cy - lim), 3, 1, c);
+                cv_rect(i, (int32_t)(cy + lim), 3, 1, c);
+            }
+            if (x > 0.05f) {
+                box(6, (int32_t)(cy - A - 6.0f), 228, (int32_t)(A + 6.0f - lim), sfade(c, 0.12f * vis));
+                box(6, (int32_t)(cy + lim + 1.0f), 228, (int32_t)(A + 6.0f - lim), sfade(c, 0.12f * vis));
+            }
+        } else if (same_s(nm[j], "ATTACK") || same_s(nm[j], "DECAY") || same_s(nm[j], "SUSTAIN") ||
+                   same_s(nm[j], "RELEASE")) {
+            static const char *const P[4] = {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"};
+            float a, d, s, r, wa, wd, ws, wr, tot, xs[5], ys[5];
+            int q, lit[4] = {0, 0, 0, 0}, jj;
+            if (j && nm[j - 1] && (same_s(nm[j - 1], "ATTACK") || same_s(nm[j - 1], "DECAY") ||
+                                    same_s(nm[j - 1], "SUSTAIN") || same_s(nm[j - 1], "RELEASE")))
+                continue;                             /* drawn once, for all its knobs */
+            for (jj = 0; jj < 3; jj++)
+                for (q = 0; q < 4; q++)
+                    if (nm[jj] && same_s(nm[jj], P[q]))
+                        lit[q] = jj + 1;
+            a = sv01(SP_ATK);
+            d = sv01(SP_DEC);
+            s = sv01(SP_SUS);
+            r = sv01(SP_REL);
+            wa = 4.0f + a * 50.0f;
+            wd = 4.0f + d * 50.0f;
+            ws = 50.0f;
+            wr = 4.0f + r * 60.0f;
+            tot = 224.0f / (wa + wd + ws + wr);
+            xs[0] = X0;
+            xs[1] = xs[0] + wa * tot;
+            xs[2] = xs[1] + wd * tot;
+            xs[3] = xs[2] + ws * tot;
+            xs[4] = xs[3] + wr * tot;
+            ys[0] = 0.0f;
+            ys[1] = 1.0f;
+            ys[2] = ys[3] = s;
+            ys[4] = 0.0f;
+            for (q = 0; q < 4; q++) {
+                uint16_t cc = lit[q] ? kc(lit[q] - 1) : C_DIM;
+                float h0 = (A + 6.0f) * ys[q], h1 = (A + 6.0f) * ys[q + 1];
+                aline(xs[q], cy - h0, xs[q + 1], cy - h1, cc, 1.0f);
+                aline(xs[q], cy + h0, xs[q + 1], cy + h1, cc, 1.0f);
+                if (lit[q])
+                    aline(xs[q], cy - h0 - 1.0f, xs[q + 1], cy - h1 - 1.0f, cc, 0.6f);
+            }
+        } else if (same_s(nm[j], "SUB") || same_s(nm[j], "BODY") || same_s(nm[j], "TOP")) {
+            float mul = same_s(nm[j], "SUB") ? 0.5f : same_s(nm[j], "BODY") ? 1.0f : 4.0f;
+            float amp = x * A * (mul > 2.0f ? 0.35f : 0.8f);
+            for (i = 1; i < n; i++)
+                aline(X0 + (float)(i - 1), cy - fm_sinf((float)(i - 1) / period * mul * FM_TWO_PI) * amp, X0 + (float)i,
+                      cy - fm_sinf((float)i / period * mul * FM_TWO_PI) * amp, c, 0.5f);
+        } else if (same_s(nm[j], "RATE") || same_s(nm[j], "DEPTH")) {
+            float cyc = 1.0f + lfo_r * 5.0f, am = 3.0f + lfo_d * 22.0f;
+            if (j && nm[j - 1] && (same_s(nm[j - 1], "RATE") || same_s(nm[j - 1], "DEPTH")))
+                continue;
+            for (i = 0; i < n; i += 3)
+                disc(X0 + (float)i, cy - fm_sinf((float)i / (float)n * cyc * FM_TWO_PI - t_l * FM_TWO_PI) * am, 0.9f, c);
+        } else if (same_s(nm[j], "ACCENT")) {
+            for (i = 0; i < 4; i++) {                 /* a spike on each beat, as tall as the accent */
+                float xx = X0 + 28.0f + (float)i * 57.0f, base = cy - A * 0.4f, hh = 6.0f + x * 30.0f;
+                fill_tri(xx - 4.0f, base, xx + 4.0f, base, xx, base - hh, c, 16u);
+            }
+        } else if (same_s(nm[j], "SLIDE")) {
+            float wsl = 10.0f + x * 190.0f, xa = 117.0f - wsl * 0.5f;
+            for (i = 0; i < 40; i++) {
+                float a0 = (float)i / 40.0f, a1 = (float)(i + 1) / 40.0f;
+                float s0 = a0 * a0 * (3.0f - 2.0f * a0), s1 = a1 * a1 * (3.0f - 2.0f * a1);
+                aline(xa + a0 * wsl, cy + 26.0f - s0 * 52.0f, xa + a1 * wsl, cy + 26.0f - s1 * 52.0f, c, 1.0f);
+            }
+            aline(X0, cy + 26.0f, xa, cy + 26.0f, c, 1.0f);
+            aline(xa + wsl, cy - 26.0f, 234.0f, cy - 26.0f, c, 1.0f);
+        }
+    }
+    for (j = 0; j < 3; j++) {                          /* doubles of the wave */
+        float x = val[j];
+        if (!nm[j])
+            continue;
+        if (same_s(nm[j], "DETUNE") && x > 0.01f) {   /* two copies drifting apart and back */
+            float off = x * 13.0f * (0.45f + 0.55f * fm_sinf(t_d * FM_TWO_PI)), dy = x * 5.0f * fm_sinf(t_d * 4.1f);
+            int sgn;
+            for (sgn = -1; sgn <= 1; sgn += 2)
+                for (i = 1; i < n - 8; i++) {
+                    float s0 = WSN(i - 1);
+                    float s1 = WSN(i);
+                    aline(X0 + (float)(i - 1) + off * (float)sgn, cy - s0 * A + dy * (float)sgn, X0 + (float)i + off * (float)sgn,
+                          cy - s1 * A + dy * (float)sgn, kc(j), 0.55f);
+                }
+        } else if (same_s(nm[j], "MIX") && x > 0.01f) {   /* the second oscillator, an octave up */
+            int wv = acid ? 0 : ui.syn[SP_E0];
+            for (i = 1; i < n; i++)
+                aline(X0 + (float)(i - 1), cy - wshape(wv, (float)(i - 1) * 2.0f / period) * A * 0.5f * x, X0 + (float)i,
+                      cy - wshape(wv, (float)i * 2.0f / period) * A * 0.5f * x, kc(j), 0.6f);
+        }
+    }
+    for (i = 0; i < n; i++) {                          /* the wave itself: riding the LFO, swaying with vibrato */
+        float sx = (float)i, s, x1, y1;
+        int si;
+        if (vib > 0.01f)
+            sx += vib * 6.0f * fm_sinf(t_v + (float)i * 0.05f);
+        si = (int)sx;
+        si = si < 0 ? 0 : si > n - 1 ? n - 1 : si;
+        s = fm_clampf(PSC(z + si) * gain, -1.0f, 1.0f);
+        if (pk > 0.03f)                                /* sounding: the wave, and keep it */
+            snap[i] = (int8_t)(s * 127.0f);
+        else if (have)                                 /* quiet: the held wave, fading to a line only if never heard */
+            s = (float)snap[i] / 127.0f;
+        else
+            s *= sat(lv * 4.0f);
+        x1 = X0 + (float)i;
+        y1 = cy - s * A;
+        if (lfo_d > 0.01f)
+            for (j = 0; j < 3; j++)
+                if (nm[j] && (same_s(nm[j], "RATE") || same_s(nm[j], "DEPTH"))) {
+                    y1 -= fm_sinf((float)i / (float)n * (1.0f + lfo_r * 5.0f) * FM_TWO_PI - t_l * FM_TWO_PI) *
+                          (3.0f + lfo_d * 22.0f) * 0.5f;
+                    break;
+                }
+        if (i) {
+            float al = pk > 0.03f || !have ? 1.0f : 0.55f;
+            aline(px, py, x1, y1, mixc(C_SYNTH, C_INK, lv * 0.5f), al);
+            aline(px, py + 0.7f, x1, y1 + 0.7f, C_SYNTH, 0.6f * al);
+        }
+        px = x1;
+        py = y1;
+    }
+    for (j = 0; j < 3; j++) {                          /* over the wave */
+        float x = val[j];
+        if (!nm[j])
+            continue;
+        if (same_s(nm[j], "NOISE") && x > 0.01f) {    /* grit round the line */
+            int cnt = 4 + (int)(x * 90.0f);
+            for (i = 0; i < cnt; i++) {
+                uint32_t hsh = ((uint32_t)i * 2654435761u) ^ (seed * 40503u + (uint32_t)i * 977u);
+                int xi = (int)(hsh % (uint32_t)n);
+                float s = WSN(xi);
+                float dy = ((float)((hsh >> 12) & 255u) / 127.5f - 1.0f) * (4.0f + x * 18.0f);
+                disc(X0 + (float)xi, cy - s * A + dy, 0.8f, kc(j));
+            }
+        } else if (same_s(nm[j], "VIBRATO") && x > 0.01f) {   /* the sway, as wide as it goes */
+            float sw = (2.0f + x * 26.0f) * fm_fabsf(fm_sinf(t_v * 0.5f)), yy = cy + A + 3.0f;
+            aline(117.0f - sw, yy, 117.0f + sw, yy, kc(j), 1.0f);
+            aline(117.0f - sw, yy, 117.0f - sw + 3.0f, yy - 2.0f, kc(j), 1.0f);
+            aline(117.0f + sw, yy, 117.0f + sw - 3.0f, yy - 2.0f, kc(j), 1.0f);
+        }
+    }
+    if (pk > 0.03f)
+        have = 1;
+    if (lv < 0.05f && !have)
+        text_c(120, vc(&FONT_XS, cy + A + 6.0f, 12), &FONT_XS, "PLAY A KEY", C_DIM);
+}
+#undef PSC
+#undef same_s
+#undef WSN
+
 /* ENV, LFO, ARP on ACID: X0X's 303 has its own; the page says so */
 static void draw_soon(void)
 {
@@ -6255,9 +6535,10 @@ static void draw_main(void)
         draw_perf(1);
     }
     cv_band(0, MAIN_H);
+    eng_pscope_part = -1;                              /* synth EDIT asks for its track's samples */
     switch (ui.page) {
     case P_HOME: ui.mode == M_DRUM ? draw_drum_home() : draw_synth_play(); break;
-    case P_EDIT: ui.mode == M_DRUM ? draw_drum_edit() : draw_synth_play(); break;
+    case P_EDIT: ui.mode == M_DRUM ? draw_drum_edit() : draw_synth_edit(); break;
     case P_SEQ: syn_seq() ? draw_syn_seq() : draw_drum_seq(); break;
     case P_MUTE: draw_mixer(); break;
     case P_ENV:

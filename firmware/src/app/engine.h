@@ -62,6 +62,7 @@ extern volatile uint8_t eng_hit[NKIT][NDRUM]; /* each drum track's last hit, 255
 #define SCOPE_N 256u
 extern int16_t eng_scope[SCOPE_N];     /* the last output samples, for the screen */
 extern volatile uint32_t eng_scope_w;
+extern volatile int eng_pscope_part;   /* >= 0: the scope holds that part alone (every 4th sample), for synth EDIT */
 
 void engine_init(pattern_t *patterns, song_t *song, lane_t *lanes, const sound_t *base);
 void engine_render(int32_t *out_lr, uint32_t n);   /* ISR: n stereo frames, 24-bit in int32 */

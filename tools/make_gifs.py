@@ -97,6 +97,14 @@ GIFS = {
     "stepedit": ["wait 300", "inst 10", "wait 400", "tap SEQ", "tap REC", rec(300), "tapkey w0", rec(200),
                  "tapkey w2", rec(200), "tapkey w4", rec(400), knob("K2", 7, 8), rec(300), knob("K1", 8, 10), rec(200),
                  "tapkey w3", rec(200), "tapkey w5", rec(200), "tapkey w7", rec(900)],
+    # synth EDIT, the detail view: the real wave, each knob's own picture (REESE drive, RHODES detune,
+    # WARM noise, ACID slide)
+    "synthedit": ["wait 300", "inst 6", "wait 300", "tap EDIT", "key 5 down", rec(500), knob("K1", 70, 14), rec(300),
+                  knob("K3", 60, 12), rec(400), "key 5 up",
+                  "inst 10", "wait 300", "tap EDIT", "key 5 down", "key 9 down", rec(400), knob("K1", 60, 14), rec(600),
+                  "key 5 up", "key 9 up",
+                  "inst 15", "wait 300", "tap EDIT", "key 5 down", rec(400), knob("K3", 60, 12), rec(500), "key 5 up",
+                  "inst 8", "wait 300", "tap EDIT", "key 5 down", rec(300), knob("K3", 80, 12), rec(500), "key 5 up", rec(300)],
     # SAVE winds a tape
     "save": BEAT + ["wait 300", "tap SAVE", rec(1100)],
     # the screen at rest

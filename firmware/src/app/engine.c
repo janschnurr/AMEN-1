@@ -26,6 +26,7 @@ volatile uint16_t eng_peak[NPARTS];
 volatile uint8_t eng_hit[NKIT][NDRUM];
 int16_t eng_scope[SCOPE_N];
 volatile uint32_t eng_scope_w;
+volatile int eng_pscope_part = -1;
 
 static drum909_t d909 POOL;
 static drum808_t d808 POOL;
@@ -1341,6 +1342,15 @@ __attribute__((noinline)) static void meter(int p, const float *x, float g, uint
             pk = a;
     }
     part_peak[p] = pk;
+    if (p == eng_pscope_part) {                         /* the part on the screen: every fourth sample (a bass's cycle fits) */
+        uint32_t w = eng_scope_w;                       /* (in the master's scope, which then waits) */
+        for (i = 0; i < n; i += 4u) {
+            float v = x[i] * g;
+            v = v > 1.9f ? 1.9f : v < -1.9f ? -1.9f : v;
+            eng_scope[w++ & (SCOPE_N - 1u)] = (int16_t)(v * 16383.5f);
+        }
+        eng_scope_w = w;
+    }
 }
 
 /* dry into L and R by the part's pan; the sends stay mono (the reverb and delay make the width) */
@@ -1637,7 +1647,7 @@ void engine_render(int32_t *out_lr, uint32_t n)
         r = r > out_lim ? out_lim : r < -out_lim ? -out_lim : r;
         out_lr[2u * i] = (int32_t)(l * out_scale);
         out_lr[2u * i + 1u] = (int32_t)(r * out_scale);
-        if (i & 1u)
+        if ((i & 1u) && eng_pscope_part < 0)
             eng_scope[eng_scope_w++ & (SCOPE_N - 1u)] = (int16_t)((out_l[i] + out_r[i]) * 16383.5f);
     }
     for (p = 0; p < NPARTS; p++) {                      /* meters: peak hold, ~300 ms decay at the UI */
