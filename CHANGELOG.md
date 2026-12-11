@@ -2,6 +2,15 @@
 
 Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 
+## 1.8.3 – 2026-12-11
+
+- **Synth EDIT is a detail view** of its own, no longer the play page again. The track's own waveform
+  runs across the screen (the drums left out; a short sound's last wave stays, paler). Each knob draws
+  what it does over it: DETUNE doubles the wave and the copies drift apart, DRIVE brings in clip lines,
+  CUTOFF the filter curve, NOISE grit, WAVE the ideal shape, MIX the second oscillator, the envelope
+  knobs a hull, RATE and DEPTH the LFO's sine, VIBRATO a sway, the organ's SUB, BODY and TOP its partials,
+  ACID's ACCENT spikes and SLIDE a gliding line. Name, track, preset and the notes held on top.
+
 ## 1.8.2 – 2026-12-11
 
 - **The header names the instrument alone** after switching: "606", not "606 CLASSIC". The preset's name

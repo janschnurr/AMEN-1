@@ -280,7 +280,18 @@ playing while you jam.
 
 **Knobs.** On the play page the four knobs are the instrument's macros: the four things that change it
 most (for example DETUNE, CUTOFF, RESO and GLIDE on REESE; BRIGHT, FEEDBK, RELEASE and VIBRATO on the
-FM keys). EDIT has three more of the instrument's own. ENV is
+FM keys). EDIT has three more of the instrument's own, and goes in close: the track's own waveform
+across the screen (the drums left out; a short sound's last wave stays, paler), and each knob draws
+what it does over it, in its colour. DETUNE doubles the wave and lets the copies drift apart, DRIVE
+brings clip lines in from top and bottom, CUTOFF draws the filter's curve with the highs in shadow,
+NOISE scatters grit round the line, WAVE shows the ideal shape behind the real one, MIX the second
+oscillator, the envelope knobs a hull round the wave, RATE and DEPTH the LFO's sine the wave rides on,
+VIBRATO a sideways sway, the organ's SUB, BODY and TOP its three partials, ACID's ACCENT spikes on the
+beats and SLIDE a gliding pitch line.
+
+![Synth EDIT: REESE's drive and depth, RHODES detuned, WARM's noise, ACID's slide.](img/amen-synthedit.gif "Synth EDIT")
+
+ENV is
 the envelope (ATTACK, DECAY, SUSTAIN, RELEASE), LFO the wobble (RATE, DEPTH, TARGET: pitch, cutoff,
 volume or shape) and VOICES (POLY or MONO). The FM sounds bring their own envelopes: ENV can only
 make them shorter.
