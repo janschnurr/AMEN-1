@@ -167,8 +167,8 @@ voice's name and its 16 steps (of the bar on the keys).
 |---|---|---|---|---|
 | Home | LEVEL | PAN | TUNE | DECAY (or TAIL) |
 
-TEMPO is on SEQ (KNOB 4), or tap HOME in time. How much of the drums goes to the delay and the space:
-FX (tapped), DELAY and SPACE.
+TEMPO is on SEQ (KNOB 4), or tap HOME in time. How much of the drums goes to the delay and the reverb:
+FX (tapped), SENDS: DELAY and REVERB.
 
 ### Edit
 
@@ -375,8 +375,8 @@ SEQ again goes to the MIXER.
 **Tap FX** for the effects of the track you are on (DRUM, BASS, CHORDS or LEAD): FILTER, EQ, DUSTY,
 COMP and SENDS, each track its own. **Hold FX** for the global effects, which
 work on the whole mix. There, **KNOB 1 (EFFECT)** scrolls through them as a list (FILTER, COLOR, DELAY,
-SPACE, PUMP, PERFORM) and KNOBS 2–4 turn the effect's settings. COLOR, DELAY and SPACE have four
-settings: KNOB 1 stops twice on them, first on the first three, then (shown as COLOR+, DELAY+, SPACE+) on
+REVERB, PUMP, PERFORM) and KNOBS 2–4 turn the effect's settings. COLOR, DELAY and REVERB have four
+settings: KNOB 1 stops twice on them, first on the first three, then (shown as COLOR+, DELAY+, VERB+) on
 the last three. SELECT stays the track.
 
 The track's effects (FX tapped) work like the global ones: **KNOB 1 (EFFECT)** picks one, in the order
@@ -389,7 +389,7 @@ EQ+, DUSTY+). The tabs on top show where you are.
 | EQ | LOW | MID | FREQ (where the mid sits, 150 Hz–6 kHz) | HIGH | the track's sound as bars, the EQ's curve bending them |
 | DUSTY | BITS (fewer: grittier) | RATE (lower: as an old sampler) | WOBBLE (a worn record's wow) | NOISE (crackle and hiss, only while the track plays) | a record turning, the track's wave in steps, dust |
 | COMP | COMP (one knob: the hit comes through, then it is held down) | LEVEL | | | the track's loudness going by, what goes in and what comes out, how much is taken in dB |
-| SENDS | DELAY | SPACE | | | how much of the track goes into the global delay and space |
+| SENDS | DELAY | REVERB | | | how much of the track goes into the delay and the reverb |
 
 EQ is an isolator: the sound split into three bands, LOW, MID and HIGH, at the middle (64) the sound
 as it is, up to +12 dB to the right, all the way left **gone** (KILL): turn LOW off for a sample-style
@@ -405,15 +405,15 @@ The global effects, setting by setting (KNOBS 2–4 show three of them at a time
 | FILTER | FILTER (TYPE DJ: left low-pass, right high-pass, middle off) or CUTOFF (LP, BP, HP) | RESO | TYPE: DJ, LP, BP, HP | | the filter's curve over the spectrum, and your sound through it |
 | COLOR | DRIVE | TYPE: OFF, DIODE, SOFT, SAT, FUZZ, PDIST, FOLD, CRUSH, TAPE | WOBBLE (wow and flutter, as a worn tape) | COMP | your sound's wave through the character; tape reels for TAPE and WOBBLE |
 | DELAY | TIME | FEEDBACK | TONE | PING (the echoes left and right) | the echoes, spaced by the time, pulsing in its rhythm |
-| SPACE | TYPE: ROOM, HALL, SPRING | SIZE | TONE | MIX | a room, a hall's arches or a spring, with your hits rippling through |
+| REVERB | TYPE: ROOM, HALL, SPRING | SIZE | TONE | MIX | a room, a hall's arches or a spring, with your hits rippling through |
 | PUMP | AMOUNT | RELEASE | | | the synth tracks (and their sends) ducking on the kick, over time; the drums stay as they are |
 | PERFORM | | | | | the white keys 1–8 play effects on the whole mix (below) |
 
 ### Track effects
 
-Each of the four tracks has its own drive and DJ filter, before its sends, so the delay and the space
-hear it as it sounds. Filter only the drums while the bass stays open, or drown the lead in space and
-keep the bass dry. The delay and the space themselves (their time, size, type) are shared: there is
+Each of the four tracks has its own drive and DJ filter, before its sends, so the delay and the reverb
+hear it as it sounds. Filter only the drums while the bass stays open, or drown the lead in reverb and
+keep the bass dry. The delay and the reverb themselves (their time, size, type) are shared: there is
 memory for one of each. Each track's volume is on the MIXER (SEQ twice).
 
 ### PERFORM
@@ -433,7 +433,7 @@ plays; let go: it stops (even if you have left the page in between).
 | 8 | TAPE STOP | The mix slows to a stop over one beat, like a tape machine switched off |
 | 9 | GATE | The mix cut in 16ths: open, shut, open, from the moment you press |
 | 10 | CRUSH | Fewer bits, a lower rate: the mix gone gritty and digital |
-| 11 | SPACE | Everything into the reverb; let go and the space rings out |
+| 11 | REVERB | Everything into the reverb; let go and it rings out |
 | 12 | DRUMS | Only the drums: the synth tracks out while held |
 | 13 | DROP | No drums: the drums out while held, the synths go on |
 | 14 | REVERSE | The last beat caught and played backwards, over and over |

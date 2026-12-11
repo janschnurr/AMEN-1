@@ -37,7 +37,7 @@ enum { P_HOME, P_EDIT, P_SEQ, P_MUTE, P_ENV, P_LFO, P_ARP, P_SCALE, P_FX, P_GLO,
 static const char *const PAGE_N[NPAGES] = {"HOME", "EDIT", "SEQ", "MUTE", "ENVELOPE", "LFO", "ARP", "KEY + SCALE",
                                            "FX", "SETTINGS", "PERFORMANCE"};
 enum { FX_TRACK, FX_FILTER, FX_COLOR, FX_DELAY, FX_SPACE, FX_PUMP, FX_PERFORM, NFXSLOTS };
-static const char *const FXSLOT_N[NFXSLOTS] = {"TRACK", "FILTER", "COLOR", "DELAY", "SPACE", "PUMP", "PERFORM"};
+static const char *const FXSLOT_N[NFXSLOTS] = {"TRACK", "FILTER", "COLOR", "DELAY", "REVERB", "PUMP", "PERFORM"};
 /* 1.7: FX tapped: TRACK, the track played's own; held (FX_HOLD_MS): the global slots, the one used last */
 #define FX_HOLD_MS 400u
 static uint8_t fx_glob = FX_FILTER;
@@ -1389,7 +1389,7 @@ static void page_knobs(knob_t k[4])
                                                 {MX_DLY, MX_REV, 255, 255}};
             static const char *const TN[NTFX][4] = {{"FILTER", "RESO", "DRIVE", 0}, {"LOW", "MID", "FREQ", "HIGH"},
                                                     {"BITS", "RATE", "WOBBLE", "NOISE"}, {"COMP", "LEVEL", 0, 0},
-                                                    {"DELAY", "SPACE", 0, 0}};
+                                                    {"DELAY", "REVERB", 0, 0}};
             for (i = 0; i < 4; i++)
                 g[i] = TI[tfx][i] == 255 ? KN(K_NONE, 0, 0, 0, 0, 0) : KN(K_PARAM, T_MIX, p, TI[tfx][i], 0, TN[tfx][i]);
             k[0] = KN(K_TFXPOS, 0, 0, 0, 0, "EFFECT");
@@ -2487,7 +2487,7 @@ static void kvalue(const knob_t *k, int v, char *num, char *unit)
         put_s(unit, TFXSTOP_OFF[v] ? "+" : "");
         return;
     case K_FXPOS: {
-        static const char *const SH[NFXSLOTS] = {"TRK", "FILT", "COLOR", "DELAY", "SPACE", "PUMP", "PERF"};
+        static const char *const SH[NFXSLOTS] = {"TRK", "FILT", "COLOR", "DELAY", "VERB", "PUMP", "PERF"};
         put_s(num, SH[FXSTOP_SLOT[v]]);
         put_s(unit, FXSTOP_OFF[v] ? "+" : "");
         return;
@@ -6201,7 +6201,7 @@ static void fx_pump(float t)
  * playing; FILTER DOWN smooths it, FILTER UP strips its lows; ECHO trails ghosts of it; TAPE STOP
  * stretches it and slows two reels to a halt. Below, the eight pads, lit while held. */
 static const char *const PF_NAME[PF_N] = {"REP 1/4", "REP 1/8", "REP 1/16", "REP 1/32", "LOW", "HIGH", "ECHO", "STOP",
-                                         "GATE", "CRUSH", "SPACE", "DRUMS", "DROP", "REVERSE", "VINYL", "RISE"};
+                                         "GATE", "CRUSH", "REVERB", "DRUMS", "DROP", "REVERSE", "VINYL", "RISE"};
 static float pf_lit[PF_N];
 #define PWY 37.0f                                       /* PERFORM: the wave's line */
 static void fx_perform(float t)
@@ -6631,7 +6631,7 @@ static void fx_tcomp(void)
 }
 
 /* SENDS: the track on the left, how much of it goes into the shared DELAY (echoes, fading, going off to
- * the right) and the shared SPACE (a cloud swelling); the line to each as thick as its knob */
+ * the right) and the shared REVERB (a cloud swelling); the line to each as thick as its knob */
 static void fx_tsends(float t)
 {
     static float gd, gr;
@@ -6663,8 +6663,7 @@ static void fx_tsends(float t)
         float r = (4.0f + 7.0f * rv * (0.6f + 0.4f * fm_sinf((float)i * 2.3f + t * 1.1f))) * (0.7f + 0.3f * pkg);
         disc(x, y, r, sfade(tkc(MX_REV, C_GRAY), 0.12f + 0.45f * rv));
     }
-    text_r(232, 108, &FONT_XS, "SPACE", tkc(MX_REV, C_DIM));
-    text_c(34, 108, &FONT_XS, "INTO THE GLOBAL ONES", C_DIM);
+    text_r(232, 108, &FONT_XS, "REVERB", tkc(MX_REV, C_DIM));
 }
 
 static void draw_fx(void)
@@ -6691,7 +6690,7 @@ static void draw_fx(void)
         tabx = ease(tabx, (float)((ui.fx - FX_FILTER) * 40), 18.0f);
         fbox(tabx + 1.0f, 2.0f, 38.0f, 15.0f, 4.0f, mode_col(), 1.0f);   /* the tab, sliding */
         for (i = FX_FILTER; i < NFXSLOTS; i++) {
-            static const char *const S[NFXSLOTS] = {"TRK", "FILTER", "COLOR", "DELAY", "SPACE", "PUMP", "PERFORM"};
+            static const char *const S[NFXSLOTS] = {"TRK", "FILTER", "COLOR", "DELAY", "REVERB", "PUMP", "PERFORM"};
             float near = sat(1.0f - fm_fabsf(tabx - (float)((i - FX_FILTER) * 40)) / 40.0f);
             text_c((i - FX_FILTER) * 40 + 20, vc(&FONT_T, 2, 15), &FONT_T, S[i], mixc(C_GRAY, C_ONFILL, near));
         }

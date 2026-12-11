@@ -5,13 +5,14 @@ Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
 ## 1.9.0 – 2026-12-11
 
 - **Each track has more effects now:** tap FX, then KNOB 1 picks FILTER, EQ, DUSTY, COMP or SENDS
-  (the effects of old: FILTER with its RESO now on a knob, DELAY and SPACE are SENDS).
+  (the effects of old: FILTER with its RESO now on a knob, DELAY and REVERB are SENDS).
   - **EQ:** LOW, MID (with its FREQ) and HIGH. All the way left a band is gone (as a DJ isolator),
     right up to +12 dB.
   - **DUSTY:** BITS, RATE, WOBBLE and NOISE, a track sounding as if sampled from an old record.
   - **COMP:** one knob, the hits come through and the rest is held down: punch for the drums.
   - Each has its own picture.
 - **The LFO can run in time:** RATE turned left past its slowest goes to 8 BAR … 1/32, with the beat.
+- SPACE is called **REVERB** now, everywhere (the global effect, the send, PERFORM key 11).
 - Old projects open as they were: the new effects start flat and off.
 
 ## 1.8.4 – 2026-12-11
@@ -23,7 +24,7 @@ Versions are `0.MILESTONE.PATCH` (0.2.3 = milestone M2). 1.0.0 follows M5.
   the kick nearly vanished. Now the kick ducks the synth tracks (bass, chords, lead) and their sends; the
   drums stay as they are.
 - **Eight more PERFORM effects, on white keys 9–16:** GATE (the mix cut in 16ths), CRUSH (bits and rate),
-  SPACE (everything into the reverb, it rings out), DRUMS (only the drums), DROP (no drums), REVERSE (the
+  REVERB (everything into the reverb, it rings out), DRUMS (only the drums), DROP (no drums), REVERSE (the
   last beat backwards), VINYL (an old record, crackling) and RISE (noise building over a bar). Each has
   its own picture.
 - **The four tracks wear the four knobs' colours:** DRUM pink, BASS mint, CHORDS lemon, LEAD pumpkin, in
