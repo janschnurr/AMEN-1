@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual · AMEN-1</title>
+<meta name="description" content="The manual for AMEN-1, drum and synth firmware for the M-VAVE FM-1.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+/* AMEN-1 palette (SPEC.md 7.1): aubergine, magenta, lavender, mint, peach; the four knobs' colours */
+:root {
+  --ground: #f7f0f9; --sheet: #ffffff; --ink: #2a1430; --muted: #75597f; --rule: #e6d8ec;
+  --accent: #c4157a; --code-bg: #f0e4f4; --swatch-ring: rgba(0,0,0,.18); --bezel: #1a0e20;
+  --pink: #ff4fa8; --lav: #b99cff; --mint: #58e8be; --peach: #ffaa78;
+  --k1: #ff96c8; --k2: #58e8be; --k3: #fae45a; --k4: #ff8c28;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #160b1b; --sheet: #22132a; --ink: #faecf6; --muted: #a88cb2; --rule: #3a2444;
+    --accent: #ff6ab8; --code-bg: #2c1a35; --swatch-ring: rgba(255,255,255,.22); --bezel: #0c060f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #160b1b; --sheet: #22132a; --ink: #faecf6; --muted: #a88cb2; --rule: #3a2444;
+  --accent: #ff6ab8; --code-bg: #2c1a35; --swatch-ring: rgba(255,255,255,.22); --bezel: #0c060f;
+  color-scheme: dark;
+}
+body {
+  background: var(--ground); color: var(--ink); margin: 0;
+  font: 400 17px/1.6 "Barlow", "Helvetica Neue", Arial, sans-serif;
+  padding-inline: 16px; padding-block: 32px 64px;
+}
+main { max-width: 46rem; margin: 0 auto; }
+h1, h2, h3 { font-family: "Barlow Semi Condensed", "Barlow", "Arial Narrow", sans-serif; text-wrap: balance; line-height: 1.15; }
+h1 { font-size: 2.3rem; font-weight: 700; margin: 0 0 .3rem; letter-spacing: -.01em; }
+h1 { font-size: 3rem; letter-spacing: .02em; }
+h1::after { content: ""; display: block; width: 66px; height: 10px; margin-top: .5rem;
+  background: linear-gradient(90deg, var(--k1) 0 25%, var(--k2) 25% 50%, var(--k3) 50% 75%, var(--k4) 75%); border-radius: 2px; }
+h2 { font-size: 1.7rem; font-weight: 700; margin: 3.4rem 0 .9rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); scroll-margin-top: 16px; }
+h3 { scroll-margin-top: 16px; }
+h2 .num { color: var(--accent); margin-right: .35em; font-variant-numeric: tabular-nums; }
+h3 { font-size: 1.2rem; font-weight: 600; margin: 2rem 0 .5rem; }
+p, li { max-width: 65ch; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.3rem; margin: 0 0 1rem; }
+li { margin: .2rem 0; }
+strong { font-weight: 600; }
+a { color: var(--accent); text-underline-offset: 2px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+code, pre { font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; font-size: .86em; }
+code { background: var(--code-bg); padding: .08em .35em; border-radius: 4px; }
+pre { background: var(--code-bg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; line-height: 1.45; margin: 0 0 1.2rem; }
+pre code { background: none; padding: 0; font-size: inherit; }
+hr { display: none; }
+.table { overflow-x: auto; margin: 0 0 1.3rem; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .7rem .45rem 0; border-bottom: 1px solid var(--rule); }
+th { font-family: "Barlow Semi Condensed", "Barlow", sans-serif; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: .82rem; color: var(--muted); }
+td:first-child { white-space: nowrap; }
+.lede { color: var(--muted); margin-bottom: 1.6rem; }
+.status { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 16px; }
+.status p { margin: 0; }
+a.home { color: inherit; text-decoration: none; }
+main > a.home { display: inline-block; font: 700 1rem "Barlow Semi Condensed", "Barlow", sans-serif; letter-spacing: .03em; color: var(--muted); margin: 0 0 .4rem; }
+a.home:hover { color: var(--accent); }
+pre:focus-visible, .table:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.skip { position: absolute; left: 16px; top: -100px; background: var(--sheet); color: var(--accent); padding: 8px 14px;
+        border: 2px solid var(--accent); border-radius: 8px; font-weight: 600; z-index: 10; }
+.skip:focus { top: 12px; }
+.callout { border-left: 3px solid var(--accent); background: var(--sheet); border-radius: 0 8px 8px 0; padding: 10px 16px; margin: 0 0 1.2rem; max-width: 65ch; }
+.callout p { margin: 0; }
+details { border: 1px solid var(--rule); border-radius: 8px; padding: 0 16px; margin: 0 0 1.2rem; }
+details > summary { cursor: pointer; padding: 10px 0; font-weight: 600; color: var(--muted); }
+details[open] > summary { margin-bottom: .4rem; }
+details > :last-child { margin-bottom: 1rem; }
+.swatch { display: inline-block; width: .7em; height: .7em; border-radius: 3px; margin-right: .4em; vertical-align: .02em; box-shadow: 0 0 0 1px var(--swatch-ring); }
+nav.contents ol { columns: 2 14rem; column-gap: 2rem; padding-left: 1.3rem; }
+.figs { display: flex; flex-wrap: wrap; gap: 20px; margin: .4rem 0 1.6rem; }
+figure { margin: 0; flex: 0 1 auto; }
+figure img { display: block; max-width: 100%; height: auto; border-radius: 10px; }
+figure.shot img { width: 320px; background: var(--bezel); padding: 12px; border-radius: 22px;
+  box-shadow: 0 0 0 1px var(--rule), 0 12px 32px -14px rgba(90, 20, 80, .45); }
+figure.wide { flex-basis: 100%; }
+figure.wide img { width: 100%; }
+figcaption { color: var(--muted); font-size: .88rem; margin-top: .55rem; max-width: 344px; }
+main > .figs:first-of-type { justify-content: center; }
+main > .figs:first-of-type figure.shot img { width: 360px; }
+@media (max-width: 420px) { figure.shot img { width: calc(100vw - 56px); } }
+figure.wide figcaption { max-width: none; }
+nav.contents li { break-inside: avoid; }
+nav.contents a { text-decoration: none; }
+nav.contents a.on { font-weight: 600; }
+@media (min-width: 1180px) {
+  nav.contents { position: fixed; top: 32px; left: max(16px, calc(50% - 23rem - 16rem)); width: 13rem; }
+  nav.contents h2 { border: 0; margin: 0 0 .6rem; padding: 0; font-size: 1rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  nav.contents ol { columns: 1; padding: 0; list-style: none; border-left: 2px solid var(--rule); }
+  nav.contents li { margin: 0; }
+  nav.contents a { display: block; padding: .18rem .8rem; color: var(--muted); margin-left: -2px; border-left: 2px solid transparent; }
+  nav.contents a.on { color: var(--accent); border-left-color: var(--accent); }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#your-first-beat-in-a-minute">Skip to content</a>
+<main id="content">
+<h1><a class="home" href="../">AMEN-1</a></h1>
+<div class="figs"><figure class="shot"><img src="img/amen-boot.gif" alt="The start screen: a drum break runs into a sampler&#x27;s display, is chopped into four slices, and each slice strikes a pad that spells AMEN." loading="lazy"><figcaption>AMEN-1 starting</figcaption></figure></div>
+<p>AMEN-1 turns your M-VAVE FM-1 into a pocket box for drum &amp; bass, hip-hop and house. Pick a kit (<strong>808, 909, 707, 606, SP-12</strong>) and program a beat, then pick a synth (<strong>BASS, KEYS, PAD, LEAD</strong>) and play over it. Every button does what its label says, and the four knobs keep their colours everywhere.</p>
+<p>To try it first, open the <a href="https://janschnurr.github.io/AMEN-1/emu/">AMEN-1 simulator</a>. It runs the same code in your browser, with sound.</p>
+<hr>
+<nav class="contents" aria-label="Contents"><h2 id="contents">Contents</h2>
+<ol><li><a href="#s1">Install and go back</a></li><li><a href="#s2">The idea: instruments and presets</a></li><li><a href="#s3">Controls</a></li><li><a href="#s4">Drums</a></li><li><a href="#s5">Synths</a></li><li><a href="#s6">Effects</a></li><li><a href="#s7">Settings and saving</a></li><li><a href="#s8">MIDI and USB audio</a></li><li><a href="#s9">Troubleshooting</a></li><li><a href="#s10">Credits</a></li></ol>
+</nav>
+<hr>
+<h2 id="your-first-beat-in-a-minute">Your first beat in a minute</h2>
+<ol><li>Press <strong>black key 1</strong> (kick), then <strong>white keys 1, 7 and 11</strong>.</li><li>Press <strong>black key 2</strong> (snare), then <strong>white keys 5 and 13</strong>.</li><li>Press <strong>black key 4</strong> (closed hat), then <strong>white keys 3, 9 and 15</strong>.</li><li>Press <strong>PLAY</strong>. Turn <strong>ALGORITHM</strong> to hear the kit's presets, <strong>PRESETS</strong> for another kit.</li><li>Turn <strong>SELECT</strong> two steps to <strong>CHORDS</strong> (RHODES) and play the keys over your beat.</li></ol>
+<hr>
+<h2 id="s1"><span class="num">1</span>Install and go back</h2>
+<p>Open the <a href="https://janschnurr.github.io/AMEN-1/install/">web installer</a> in Chrome or Edge, connect your FM-1 with a USB data cable and press Install. Don't unplug it while it's writing. When it finishes, the FM-1 restarts into AMEN-1. To update, do the same; an update keeps your beat and sound.</p>
+<p>To go back to M-VAVE's firmware, use "Back to the stock firmware" at the bottom of the same page, or M-VAVE's own updater, M-UPGRADE. A step-by-step guide for the first install, the backup and the way back is in <a href="https://github.com/janschnurr/AMEN-1/blob/main/docs/FIRST-FLASH.md">FIRST-FLASH.md</a>.</p>
+<div class="callout"><p>Installing other firmware is at your own risk. If your FM-1 ever won't start, see <a href="#9-troubleshooting">Troubleshooting</a>.</p></div>
+<hr>
+<h2 id="s2"><span class="num">2</span>The idea: instruments and presets</h2>
+<p>The three encoders at the top left:</p>
+<div class="table"><table><thead><tr><th>Encoder</th><th>Does</th></tr></thead><tbody><tr><td><strong>SELECT</strong></td><td>the <strong>track</strong>: <strong>DRUM · BASS · CHORDS · LEAD</strong>, at once, on every page (the page stays; ENV, LFO and ARP go to HOME on the drums). Each track keeps its instrument, preset, knobs and notes; the others play on. The drum voice is picked with its black key.</td></tr><tr><td><strong>PRESETS</strong></td><td>the instrument in the track: DRUM the kits <strong>808 · 909 · 707 · 606 · SP-12</strong>; BASS SUB, REESE, 808 BASS, ACID, FM; CHORDS the KEYS and PADS (RHODES … FM PAD); LEAD BELL … NYLON. It changes at once, each click; the top line shows the instrument and a dot for each in the track.</td></tr><tr><td><strong>ALGORITHM</strong></td><td>the instrument's preset: its factory presets (lists in sections 4 and 5), then <strong>USER 1–4</strong>, your own</td></tr></tbody></table></div>
+<p>There is no mode switch: a kit makes the keys pads and steps (DRUM), a synth makes them a keyboard (SYNTH). The beat keeps playing with the last kit whatever you pick. A preset is a finished sound to start from. Turn through the presets until one fits, then shape it with the four knobs.</p>
+<p><strong>Your own presets (USER 1–4).</strong> After its factory presets, every instrument has four places of your own. Turn ALGORITHM onto one: an empty place shows dimmed (USER 1: EMPTY) and leaves the sound as it is. Turn the knobs until you like it and press <strong>SAVE</strong>: the sound goes into that place (the cassette is labelled with it, say 808 USER 1) and the project is saved too. Next time you turn onto USER 1, the sound comes back. Factory presets never change; your places stay through a new project and FACTORY RESET. For a kit a place holds every voice's sound (but not the pans and sends), for a synth every knob of every page. Like every save, it waits until the beat is stopped.</p>
+<p>The new instrument opens from a line, and the line is its sound: a kit's hits, a bass's slow swell, keys struck and dying away, a pad's soft waves, a lead's saw. It flattens as the page opens, the instrument's name on it at first.</p>
+<div class="figs"><figure class="shot"><img src="img/amen-presets.gif" alt="Turning PRESETS through the instruments: a row of dots points while you turn; when the knob rests, the new instrument opens from a line drawn as its sound." loading="lazy"><figcaption>PRESETS</figcaption></figure></div>
+<p>The top line of the screen always shows where you are: a coloured tab (each track wears a knob's colour: DRUM pink, BASS mint, CHORDS lemon, LEAD pumpkin, as on the MIXER), the instrument and its preset (a USER one in the tab's colour), the tempo, a mint play sign while it plays and a red dot while it records. A small gray dot means there are unsaved changes. Left of the tempo, three little bars are the synth layers <strong>BASS, CHORDS, LEAD</strong>: each rises with its sound, the one you play is lilac, a layer with notes gray, an empty one a stub.</p>
+<p>The four knobs always have the same colours: <strong>KNOB 1 pink, KNOB 2 mint, KNOB 3 lemon, KNOB 4 pumpkin.</strong> Every value on the screen is drawn in the colour of the knob that changes it.</p>
+<hr>
+<h2 id="s3"><span class="num">3</span>Controls</h2>
+<div class="table"><table><thead><tr><th>Control</th><th>DRUM</th><th>SYNTH</th></tr></thead><tbody><tr><td><strong>HOME</strong></td><td>Back to the home page. Tapped there in time: <strong>tap tempo</strong></td><td>Back to the play page (tap tempo too)</td></tr><tr><td><strong>EDIT</strong></td><td>The sound of the selected voice</td><td>More sound of the instrument</td></tr><tr><td><strong>SEQ</strong></td><td>The track's steps; <strong>again: the MIXER</strong>; again: the steps</td><td>same, for the synth track's notes</td></tr><tr><td><strong>ENV</strong></td><td>Nothing (it says so)</td><td>Envelope (ACID: the 303's ENV MOD, DECAY, ACCENT, SLIDE)</td></tr><tr><td><strong>LFO</strong></td><td>Nothing (it says so)</td><td>LFO (not on ACID)</td></tr><tr><td><strong>ARP</strong></td><td>Nothing (it says so)</td><td>Arpeggiator and chords (not on ACID)</td></tr><tr><td><strong>SEL</strong></td><td>Key and scale (for every track)</td><td>same</td></tr><tr><td><strong>FX</strong></td><td><strong>Tapped:</strong> this track's effects. <strong>Held:</strong> the global effects (KNOB 1 scrolls through them)</td><td>same</td></tr><tr><td><strong>GLO</strong></td><td>Settings; again: back</td><td>same</td></tr><tr><td><strong>SAVE</strong></td><td>Save now</td><td>same</td></tr><tr><td><strong>PLAY</strong></td><td>Start and stop</td><td>same</td></tr><tr><td><strong>REC</strong></td><td>Record the pads into the beat</td><td>Playing: record the keys into the beat. Stopped: <strong>step edit</strong> (notes on a chosen step)</td></tr><tr><td><strong>OCT− / OCT+</strong></td><td>Nothing</td><td>Keyboard octave</td></tr><tr><td><strong>MASTER</strong></td><td>Volume</td><td>Volume</td></tr></tbody></table></div>
+<p><strong>Keys.</strong> In DRUM, the 11 black keys are pads (each plays a voice and selects it), and the 16 white keys are the steps of the selected voice. In SYNTH, all 27 keys are a keyboard.</p>
+<p>For three seconds after a page opens, the last line of the knob strip says what the keys and buttons do there.</p>
+<hr>
+<h2 id="s4"><span class="num">4</span>Drums</h2>
+<h3 id="the-voices">The voices</h3>
+<p>Each black key is one voice, grouped the way your hand finds them:</p>
+<div class="table"><table><thead><tr><th>Black key</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th></tr></thead><tbody><tr><td>Voice</td><td>Kick</td><td>Snare</td><td>Clap</td><td>Closed hat</td><td>Open hat</td><td>Low tom</td><td>Mid tom</td><td>High tom</td><td>Rim</td><td>Cymbal (808, 606) / Crash (909, 707, SP-12)</td><td>Cowbell (808, 606) / Ride (909, 707, SP-12)</td></tr></tbody></table></div>
+<h3 id="instruments-and-presets">Instruments and presets</h3>
+<p>Turn <strong>PRESETS</strong> for the instrument and <strong>ALGORITHM</strong> for its preset. A preset is a finished kit sound to start from; the knobs shape it from there. After the factory presets come USER 1–4. The header names the instrument ("606"); the preset's name joins it once you turn ALGORITHM or a preset other than the first is loaded.</p>
+<div class="table"><table><thead><tr><th>Instrument</th><th>Factory presets</th><th>Character</th></tr></thead><tbody><tr><td><strong>808</strong></td><td>CLASSIC · BOOM BAP · DNB · HOUSE · LOFI</td><td>the long boom, hand claps, cowbell</td></tr><tr><td><strong>909</strong></td><td>CLASSIC · HOUSE · DNB · GARAGE</td><td>punch, a snappy snare, bright sampled hats</td></tr><tr><td><strong>707</strong></td><td>CLASSIC · HOUSE</td><td>clean and short, a little thin, no drive</td></tr><tr><td><strong>606</strong></td><td>CLASSIC · LOFI</td><td>a small kick, a sharp snare, bright hats</td></tr><tr><td><strong>SP-12</strong></td><td>BOOM BAP · DUSTY · LOFI</td><td>12-bit grit on every voice, a fat snare</td></tr></tbody></table></div>
+<p>All five are synthesized: the 808 and 606 on the 808 engine, the 909, 707 and SP-12 on the 909 engine. The SP-12's grit is each voice's drive set to <strong>SP12</strong>: a 12-bit converter at 26 kHz with a soft clip, the sound of the late-80s samplers (its LOFI preset uses the coarser CRUSH). A new preset sets every sound knob of the kit, but keeps your pans and sends. Your own tweaks are saved with the project, until you choose another preset; to keep them for good, save them to a USER place.</p>
+<p>The kits are modelled on the machines, not sampled from them (only the 909's hats and cymbals are samples, from the open-source ER-99).</p>
+<h3 id="home">Home</h3>
+<div class="figs"><figure class="shot"><img src="img/amen-beat.gif" alt="A beat on the 808: the machine&#x27;s panel plays along, then the SEQ grid with the playhead running and steps being added." loading="lazy"><figcaption>A beat</figcaption></figure></div>
+<p>HOME shows the instrument as its machine: every kit (808, 909, 707, 606, SP-12) has its own panel, laid out like the original machine (the 808's coloured keys, the 909's sections, the 707's LCD and faders, the 606's selectors, the SP-12's faders over pads) and drawn flat. The selected voice is pink. The knobs show the voices' settings and turn with them, the pads and step keys light up as the beat runs and the voices hit. Muted voices go dark. Below are the selected voice's name and its 16 steps (of the bar on the keys).</p>
+<div class="table"><table><thead><tr><th>Knob</th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead><tbody><tr><td>Home</td><td>LEVEL</td><td>PAN</td><td>TUNE</td><td>DECAY (or TAIL)</td></tr></tbody></table></div>
+<p>TEMPO is on SEQ (KNOB 4), or tap HOME in time. How much of the drums goes to the delay and the reverb: FX (tapped), SENDS: DELAY and REVERB.</p>
+<h3 id="edit">Edit</h3>
+<div class="figs"><figure class="shot"><img src="img/amen-edit.gif" alt="EDIT on the kick: turning DECAY, TUNE and DRIVE, the rings grow, tighten and glow with the knobs." loading="lazy"><figcaption>Shaping a voice</figcaption></figure></div>
+<p>EDIT shows the selected voice large. Its rings reach further the longer it decays, sit closer together the higher it is tuned, and its colour brightens with the tone. Press another black key to edit another voice.</p>
+<div class="table"><table><thead><tr><th>Knob</th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead><tbody><tr><td>Edit</td><td>TUNE</td><td>DECAY</td><td>TONE</td><td>CHARACTER</td></tr></tbody></table></div>
+<p>The names under the knobs are the voice's own: CHARACTER is SNAPPY on a snare, SOUND on the 808's toms (tom or conga), DRIVE where a voice has nothing else. On voices without a TONE, knob 3 is the next thing that shapes their colour (ATTACK, TAIL or DRIVE).</p>
+<h3 id="the-beat">The beat</h3>
+<p>A project has <strong>one beat of 1, 2 or 4 bars</strong> (16, 32 or 64 steps). Pick a voice with its black key, then press white keys to set its steps. Each press turns a step <strong>on or off.</strong></p>
+<p><strong>Velocity and nudge.</strong> On SEQ, <strong>hold</strong> a white key and turn: <strong>KNOB 1</strong> is that step's <strong>velocity</strong> (how loud, 6–100 %), <strong>KNOB 2</strong> its <strong>nudge</strong> (up to 7/16 of a step early or late, for a laid-back or pushed feel). The step is drawn as tall as it is loud and moved as far as it is nudged. Let go after turning and the step stays; a quick tap still turns it on or off. A step turned on is always full and on the grid.</p>
+<p>SEQ shows the whole beat as a grid: a row per voice, a column per step. The playhead is the mint column; the white keys light the selected voice's steps.</p>
+<div class="table"><table><thead><tr><th>Knob</th><th>1</th><th>2</th><th>3</th><th>4</th></tr></thead><tbody><tr><td>SEQ</td><td>SWING (50–75 %)</td><td>BARS (1, 2, 4)</td><td>BAR (the bar on the keys)</td><td>TEMPO</td></tr><tr><td>SEQ, a step held</td><td>VELOCITY</td><td>NUDGE</td><td></td><td></td></tr></tbody></table></div>
+<p><strong>Longer beats.</strong> Turn <strong>BARS</strong> on SEQ to make the beat 2 or 4 bars long. A new bar starts as a copy of the ones before, so a variation is just a few steps changed: a kick moved in bar 2, a snare fill at the end of bar 4. The white keys always show one bar: <strong>BAR</strong> (KNOB 3 on SEQ) pages through them. Over the SEQ grid a strip shows the bars: pink the one on the keys, mint the one playing. Turn BARS back down and the extra bars are kept: turn it up again and they come back as they were. Live recording records into every bar.</p>
+<div class="figs"><figure class="shot"><img src="img/amen-bars.gif" alt="BARS: the beat made two bars long, OCT+ to bar 2, a snare fill added there; the strip over the grid shows the bar playing." loading="lazy"><figcaption>Two bars</figcaption></figure></div>
+<p><strong>Live record:</strong> press REC, then PLAY, and play the pads (in DRUM). Each hit is kept <strong>as you played it</strong>: on its nearest step, with that step's nudge set to how early or late it came (up to 7/16 of a step, so the feel stays). Want it tight on the grid instead? Set GLO &gt; <strong>REC QUANTIZE</strong> to ON. Press REC again to stop recording.</p>
+<p><strong>Tap tempo:</strong> on the home page, tap HOME in time. From the third tap the tempo follows (60–200 BPM). The first HOME from another page only takes you home.</p>
+<h3 id="mixer">Mixer</h3>
+<div class="figs"><figure class="shot"><img src="img/amen-mute.gif" alt="MIXER: a fader per track in its knob&#x27;s colour; the drums muted and back, then the snare." loading="lazy"><figcaption>Mixer</figcaption></figure></div>
+<p>Press SEQ again for the <strong>MIXER</strong>: a fader per track, <strong>KNOB 1–4 = DRUM, BASS, CHORDS, LEAD</strong> (each knob in its own colour), with each track's sound as a meter beside it. <strong>White keys 1–4 mute</strong> the tracks (a muted track is crossed out); the <strong>black keys mute</strong> the drum voices, as chips under the faders. The lit keys are what plays. SEQ goes back to the steps.</p>
+<h3 id="changing-the-kit">Changing the kit</h3>
+<p>Turn PRESETS to change the drum instrument. The beat moves over voice by voice, with its mutes, so your groove keeps playing on the new kit. Instrument and preset are saved with the project.</p>
+<hr>
+<h2 id="s5"><span class="num">5</span>Synths</h2>
+<div class="figs"><figure class="shot"><img src="img/amen-synth.gif" alt="KEYS RHODES played: a tine over every key strikes, the chord name appears (Fmaj7), the small keyboard lights the held keys." loading="lazy"><figcaption>Playing KEYS</figcaption></figure></div>
+<p>Every synth instrument has its own moving picture: the RHODES opened up with a tine over each key, the bells on their rail, the organ's drawbars and Leslie, the REESE's two drifting saws, and so on. The parts a knob changes are drawn in that knob's colour, and while you turn a knob its part lights up and the rest steps back. On RHODES, WURLI and HOUSE PNO each key strikes its own tine, reed or string; on BELL each note name rings its own tube.</p>
+<p>Turn SELECT on HOME to a synth track: BASS, CHORDS or LEAD. All 27 keys play its instrument, every key its own voice (up to eight at once, shared by the three tracks). PRESETS picks the instrument in the track, ALGORITHM its preset: three factory presets each, then USER 1–4.</p>
+<div class="table"><table><thead><tr><th>Group</th><th>Instrument</th><th>Factory presets</th><th>Engine</th></tr></thead><tbody><tr><td>BASS</td><td>SUB</td><td>DEEP · PUNCH · GLIDE</td><td>ANALOG</td></tr><tr><td></td><td>REESE</td><td>CLASSIC · WIDE · GROWL</td><td>ANALOG</td></tr><tr><td></td><td>808 BASS</td><td>LONG · SHORT · DIRTY</td><td>ANALOG</td></tr><tr><td></td><td>ACID</td><td>CLASSIC · SQUELCH · DEEP</td><td>X0X's 303</td></tr><tr><td></td><td>FM</td><td>CLASSIC · SOFT · HARD</td><td>FM</td></tr><tr><td>KEYS</td><td>RHODES</td><td>CLASSIC · SOFT · DIRTY</td><td>FM</td></tr><tr><td></td><td>WURLI</td><td>CLASSIC · MELLOW · BARK</td><td>FM</td></tr><tr><td></td><td>ORGAN</td><td>FULL · JAZZ · ROCK</td><td>WHEEL (tonewheel organ)</td></tr><tr><td></td><td>HOUSE ORG</td><td>CLASSIC · STAB · BRIGHT</td><td>WHEEL</td></tr><tr><td></td><td>HOUSE PNO</td><td>CLASSIC · BRIGHT · MELLOW</td><td>FM</td></tr><tr><td>PAD</td><td>WARM</td><td>CLASSIC · DARK · SLOW</td><td>ANALOG</td></tr><tr><td></td><td>AIR</td><td>CLASSIC · BRIGHT · SOFT</td><td>ANALOG</td></tr><tr><td></td><td>STRINGS</td><td>CLASSIC · WIDE · STACC</td><td>ANALOG</td></tr><tr><td></td><td>FM PAD</td><td>CLASSIC · GLASS · WARM</td><td>FM</td></tr><tr><td>LEAD</td><td>BELL</td><td>CLASSIC · SOFT · CHIME</td><td>FM</td></tr><tr><td></td><td>PLUCK</td><td>CLASSIC · SHORT · SQUARE</td><td>ANALOG</td></tr><tr><td></td><td>SOFT LEAD</td><td>CLASSIC · BRIGHT · VIBRATO</td><td>ANALOG</td></tr><tr><td></td><td>MARIMBA</td><td>CLASSIC · SOFT · HARD</td><td>FM</td></tr><tr><td></td><td>NYLON</td><td>CLASSIC · SOFT · BRIGHT</td><td>FM</td></tr></tbody></table></div>
+<p>The basses and SOFT LEAD play one note at a time: hold a key and press another to glide into it. OCT− and OCT+ move the keyboard by octaves; the lowest key plays F1 at octave 0. The beat keeps playing while you jam.</p>
+<p><strong>Knobs.</strong> On the play page the four knobs are the instrument's macros: the four things that change it most (for example DETUNE, CUTOFF, RESO and GLIDE on REESE; BRIGHT, FEEDBK, RELEASE and VIBRATO on the FM keys). EDIT has three more of the instrument's own, and goes in close: the track's own waveform across the screen (the drums left out; a short sound's last wave stays, paler), and each knob draws what it does over it, in its colour. DETUNE doubles the wave and lets the copies drift apart, DRIVE brings clip lines in from top and bottom, CUTOFF draws the filter's curve with the highs in shadow, NOISE scatters grit round the line, WAVE shows the ideal shape behind the real one, MIX the second oscillator, the envelope knobs a hull round the wave, RATE and DEPTH the LFO's sine the wave rides on, VIBRATO a sideways sway, the organ's SUB, BODY and TOP its three partials, ACID's ACCENT spikes on the beats and SLIDE a gliding pitch line.</p>
+<div class="figs"><figure class="shot"><img src="img/amen-synthedit.gif" alt="Synth EDIT: REESE&#x27;s drive and depth, RHODES detuned, WARM&#x27;s noise, ACID&#x27;s slide." loading="lazy"><figcaption>Synth EDIT</figcaption></figure></div>
+<p>ENV is the envelope (ATTACK, DECAY, SUSTAIN, RELEASE), LFO the wobble (RATE, DEPTH, TARGET: pitch, cutoff, volume or shape) and VOICES (POLY or MONO). RATE turned left past its slowest free rate goes <strong>in time</strong>: 8 BAR, 4 BAR, 2 BAR, 1 BAR, 1/2, 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32, starting with the beat when you press PLAY. Ideas: AMP at 1/8T or 1/16 is a Rhodes tremolo, CUTOFF at 2 BAR a filter breathing over the chords, PITCH at 1/16 with a little DEPTH a worn record's warble. The FM sounds bring their own envelopes: ENV can only make them shorter.</p>
+<p>Each of these pages draws what its knobs do. <strong>ENV</strong> is a hill in the knobs' colours (the climb is ATTACK, the fall DECAY, the plateau SUSTAIN, the slope RELEASE), each part's time under it, and a light rides it in real time when you play. <strong>LFO</strong> shows the wave at its rate, its depth, and the target moving with it. <strong>ARP</strong> shows the held notes as steps, the one playing lit. <strong>SEL</strong> turns the ring of twelve notes to the key and lights the scale.</p>
+<div class="figs"><figure class="shot"><img src="img/amen-env.gif" alt="ENV on PAD WARM: the envelope as a hill in the knobs&#x27; colours; a light rides it while a key is held, and the climb gets shorter as ATTACK turns down." loading="lazy"><figcaption>ENV</figcaption></figure></div>
+<p>ACID keeps the 303's knobs (CUTOFF, RESO, ENV MOD, DECAY; EDIT: ACCENT, DRIVE, SLIDE; ENV: ENV MOD, DECAY, ACCENT, SLIDE). LFO and ARP do not work on ACID and say so.</p>
+<p><strong>Saved.</strong> The instrument, the preset and every knob as you left it are saved with the settings (autosave) and come back after power-off. A new preset starts from its own sound again; to keep a sound for good, SAVE it to a USER place.</p>
+<div class="figs"><figure class="shot"><img src="img/amen-scale.gif" alt="SEL: the ring of twelve notes turns to the key, the scale&#x27;s notes light up." loading="lazy"><figcaption>Key and scale</figcaption></figure></div>
+<p><strong>Key and scale (SEL).</strong> KEY (C to B), SCALE (MINOR, MAJOR, DORIAN, PHRYGIAN, LYDIAN, MIXOLYD, HARM MIN) and MODE: <strong>OFF</strong> (the default) leaves every key free and unlit; <strong>HINT</strong> lights the scale on the keys (the key's own notes bright, the others dim) and every key still plays; <strong>LOCK</strong> plays only the lit keys. The page shows the twelve notes round, the scale's lit, the key largest. Saved with the settings.</p>
+<p><strong>Chords (ARP &gt; CHORD).</strong> OFF, TRIAD, 7TH, 9TH, 11TH: one key plays the chord on that scale tone, stacked in thirds from SEL's scale (a key between scale tones takes the one below). In D# MINOR with 9TH, D# plays D#m9, B Bmaj9, F# F#maj9; with 11TH, A# plays A#m11 (11TH leaves out a minor ninth, it only clashes). The screen names what you play in Ableton's spelling, chords too (D#m9, A#m11), also when you hold several keys yourself. Not on ACID (the 303 plays one note).</p>
+<div class="figs"><figure class="shot"><img src="img/amen-arp.gif" alt="ARP: four held notes as steps, the playing one lit in turn." loading="lazy"><figcaption>Arpeggiator</figcaption></figure></div>
+<p><strong>Arpeggiator (ARP).</strong> ARP (OFF, UP, DOWN, UP/DN, RANDOM) plays the held notes one after another, RATE sets how fast (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 of the tempo). While the beat plays, the arp starts again on every beat, so it sits on the drums; stopped, it runs at the tempo by itself. With CHORD on, one key arpeggiates the whole chord. HOLD ON keeps the notes going after you let go; the next key you press starts a new set. Not on ACID.</p>
+<h3 id="recording-the-synth">Recording the synth</h3>
+<div class="figs"><figure class="shot"><img src="img/amen-synthrec.gif" alt="The synth&#x27;s SEQ: the recorded notes as a roll, chords stacked, each as long as it was held; the step playing lit mint." loading="lazy"><figcaption>Synth notes</figcaption></figure></div>
+<p>The beat holds three tracks of synth notes next to the drums: <strong>BASS</strong>, <strong>CHORDS</strong> and <strong>LEAD</strong>. You play and record the track SELECT is on; each keeps its own synth, preset and knobs, and the others play on. Record a bass on REESE, turn SELECT to CHORDS and record RHODES chords over it, then a lead. The three share eight voices: a bass and a lead keep one each, a chord gets the rest.</p>
+<p>Press <strong>REC</strong>, then <strong>PLAY</strong>, and play the keys: each key's notes (its whole chord with CHORD on) are kept as you played them, as the pads are (GLO &gt; REC QUANTIZE ON: on the grid), and each note keeps as long as you held it. Up to six notes per step. Press REC again to stop.</p>
+<p>The beat plays each layer back on its synth, also while you are on a kit, as if the keys were pressed again: with the arp on, the arp plays the layer you are on; on ACID, the 303 plays the bass. Change the synth within a layer and its notes play on the new one. They are saved with the beat, follow BARS like the drums, and CLEAR BEAT (GLO) clears them too.</p>
+<p><strong>Step edit: notes without playing in time.</strong> On the synth track's SEQ, stop the beat and press <strong>REC</strong>: the roll marks a step in red. <strong>KNOB 1 (STEP)</strong> chooses the step; the screen names its notes and <strong>their keys light up</strong>. Now <strong>each key you press adds its note</strong> to the step (with CHORD on, its chord); press a lit key again and its note goes off. Up to six notes. <strong>KNOB 2 (LENGTH)</strong> says how many steps the notes last, and turns the step's notes longer or shorter too, so a chord can ring over a bar. <strong>KNOB 3</strong> is the step's <strong>velocity</strong>, <strong>KNOB 4</strong> its <strong>nudge</strong>. REC again ends it; PLAY instead starts live recording. Notes only go off in step edit.</p>
+<p><strong>SEQ</strong> in SYNTH shows the layer you are on as a roll, the other layers' notes as faint outlines behind: a column per step of the bar, higher notes higher, the lowest and highest named on the left. The keys play the track as on HOME (steps are chosen in step edit, on KNOB 1). <strong>BAR</strong> (KNOB 3) pages the bars. SEQ again goes to the MIXER.</p>
+<hr>
+<h2 id="s6"><span class="num">6</span>Effects</h2>
+<div class="figs"><figure class="shot"><img src="img/amen-fx.gif" alt="FX DELAY under a beat: the echoes pulse in time and spread further as FEEDBACK turns up and TIME changes." loading="lazy"><figcaption>FX, the DELAY slot</figcaption></figure></div>
+<p><strong>Tap FX</strong> for the effects of the track you are on (DRUM, BASS, CHORDS or LEAD): FILTER, EQ, DUSTY, COMP and SENDS, each track its own. <strong>Hold FX</strong> for the global effects, which work on the whole mix. There, <strong>KNOB 1 (EFFECT)</strong> scrolls through them as a list (FILTER, COLOR, DELAY, REVERB, PUMP, PERFORM) and KNOBS 2–4 turn the effect's settings. COLOR, DELAY and REVERB have four settings: KNOB 1 stops twice on them, first on the first three, then (shown as COLOR+, DELAY+, VERB+) on the last three. SELECT stays the track.</p>
+<p>The track's effects (FX tapped) work like the global ones: <strong>KNOB 1 (EFFECT)</strong> picks one, in the order they play, KNOBS 2–4 turn it (EQ and DUSTY have four settings: KNOB 1 stops twice, the second shown as EQ+, DUSTY+). The tabs on top show where you are.</p>
+<div class="table"><table><thead><tr><th>Effect</th><th>1st</th><th>2nd</th><th>3rd</th><th>4th</th><th>Picture</th></tr></thead><tbody><tr><td>FILTER</td><td>FILTER (DJ: left low-pass, right high-pass, middle off)</td><td>RESO</td><td>DRIVE</td><td></td><td>the track as a tone, the filter's curve over it, the other three small below</td></tr><tr><td>EQ</td><td>LOW</td><td>MID</td><td>FREQ (where the mid sits, 150 Hz–6 kHz)</td><td>HIGH</td><td>the track's sound as bars, the EQ's curve bending them</td></tr><tr><td>DUSTY</td><td>BITS (fewer: grittier)</td><td>RATE (lower: as an old sampler)</td><td>WOBBLE (a worn record's wow)</td><td>NOISE (crackle and hiss, only while the track plays)</td><td>a record turning, the track's wave in steps, dust</td></tr><tr><td>COMP</td><td>COMP (one knob: the hit comes through, then it is held down)</td><td>LEVEL</td><td></td><td></td><td>the track's loudness going by, what goes in and what comes out, how much is taken in dB</td></tr><tr><td>SENDS</td><td>DELAY</td><td>REVERB</td><td></td><td></td><td>how much of the track goes into the delay and the reverb</td></tr></tbody></table></div>
+<p>EQ is an isolator: the sound split into three bands, LOW, MID and HIGH, at the middle (64) the sound as it is, up to +12 dB to the right, all the way left <strong>gone</strong> (KILL): turn LOW off for a sample-style thin loop, HIGH off for dark, dusty drums. EQ and DUSTY work on the track's dry sound; its sends hear it before them.</p>
+<div class="figs"><figure class="shot"><img src="img/amen-trackfx.gif" alt="Track FX: the drums&#x27; LOW killed on the EQ, then DUSTY, COMP and the SENDS." loading="lazy"><figcaption>FX, the track's effects</figcaption></figure></div>
+<p>The global effects, setting by setting (KNOBS 2–4 show three of them at a time):</p>
+<div class="table"><table><thead><tr><th>Effect</th><th>1st</th><th>2nd</th><th>3rd</th><th>4th</th><th>Picture</th></tr></thead><tbody><tr><td>FILTER</td><td>FILTER (TYPE DJ: left low-pass, right high-pass, middle off) or CUTOFF (LP, BP, HP)</td><td>RESO</td><td>TYPE: DJ, LP, BP, HP</td><td></td><td>the filter's curve over the spectrum, and your sound through it</td></tr><tr><td>COLOR</td><td>DRIVE</td><td>TYPE: OFF, DIODE, SOFT, SAT, FUZZ, PDIST, FOLD, CRUSH, TAPE</td><td>WOBBLE (wow and flutter, as a worn tape)</td><td>COMP</td><td>your sound's wave through the character; tape reels for TAPE and WOBBLE</td></tr><tr><td>DELAY</td><td>TIME</td><td>FEEDBACK</td><td>TONE</td><td>PING (the echoes left and right)</td><td>the echoes, spaced by the time, pulsing in its rhythm</td></tr><tr><td>REVERB</td><td>TYPE: ROOM, HALL, SPRING</td><td>SIZE</td><td>TONE</td><td>MIX</td><td>a room, a hall's arches or a spring, with your hits rippling through</td></tr><tr><td>PUMP</td><td>AMOUNT</td><td>RELEASE</td><td></td><td></td><td>the synth tracks (and their sends) ducking on the kick, over time; the drums stay as they are</td></tr><tr><td>PERFORM</td><td></td><td></td><td></td><td></td><td>the white keys 1–8 play effects on the whole mix (below)</td></tr></tbody></table></div>
+<h3 id="track-effects">Track effects</h3>
+<p>Each of the four tracks has its own drive and DJ filter, before its sends, so the delay and the reverb hear it as it sounds. Filter only the drums while the bass stays open, or drown the lead in reverb and keep the bass dry. The delay and the reverb themselves (their time, size, type) are shared: there is memory for one of each. Each track's volume is on the MIXER (SEQ twice).</p>
+<h3 id="perform">PERFORM</h3>
+<div class="figs"><figure class="shot"><img src="img/amen-perform.gif" alt="FX PERFORM: REPEAT 1/8, then GATE, DRUMS and REVERSE held over the beat." loading="lazy"><figcaption>FX, the PERFORM slot</figcaption></figure></div>
+<p>On the PERFORM slot (hold FX, then KNOB 1 to PERFORM) the white keys 1–16 are effects for the whole mix, over every track. They work on what plays: with the beat stopped they say PLAY FIRST. <strong>Hold</strong> a key: the effect plays; let go: it stops (even if you have left the page in between).</p>
+<div class="table"><table><thead><tr><th>Key</th><th>Effect</th><th>What it does</th></tr></thead><tbody><tr><td>1–4</td><td>REPEAT 1/4 · 1/8 · 1/16 · 1/32</td><td>Catches what plays and loops it at that length, in time. Go from a longer to a shorter one while holding for a stutter that gets faster</td></tr><tr><td>5</td><td>LOW FILTER</td><td>A low-pass closes over one bar; let go and it is open again</td></tr><tr><td>6</td><td>HIGH FILTER</td><td>A high-pass opens over one bar, the bass fades away</td></tr><tr><td>7</td><td>ECHO THROW</td><td>Everything into the delay with more feedback; let go and the echoes ring out</td></tr><tr><td>8</td><td>TAPE STOP</td><td>The mix slows to a stop over one beat, like a tape machine switched off</td></tr><tr><td>9</td><td>GATE</td><td>The mix cut in 16ths: open, shut, open, from the moment you press</td></tr><tr><td>10</td><td>CRUSH</td><td>Fewer bits, a lower rate: the mix gone gritty and digital</td></tr><tr><td>11</td><td>REVERB</td><td>Everything into the reverb; let go and it rings out</td></tr><tr><td>12</td><td>DRUMS</td><td>Only the drums: the synth tracks out while held</td></tr><tr><td>13</td><td>DROP</td><td>No drums: the drums out while held, the synths go on</td></tr><tr><td>14</td><td>REVERSE</td><td>The last beat caught and played backwards, over and over</td></tr><tr><td>15</td><td>VINYL</td><td>An old record: thin, warm, crackling</td></tr><tr><td>16</td><td>RISE</td><td>Noise swelling up over one bar, brighter and louder: a build before the drop</td></tr></tbody></table></div>
+<p>REPEAT, REVERSE and TAPE STOP borrow the delay's memory while they play: the delay fades out and starts fresh afterwards.</p>
+<p>The master limiter is always on, and a gentle tape-like saturation with a soft top-end roll-off warms the whole mix.</p>
+<hr>
+<h2 id="s7"><span class="num">7</span>Settings and saving</h2>
+<div class="figs"><figure class="shot"><img src="img/amen-glo.png" alt="GLO: the settings as a list, the selected row lit." loading="lazy"><figcaption>Settings</figcaption></figure></div>
+<p>GLO opens the settings. <strong>KNOB 1</strong> moves through the rows, <strong>KNOB 2</strong> changes the value. Rows that do something (CLEAR BEAT, FACTORY RESET) ask for a second turn within two seconds, so nothing happens by accident. <strong>MIDI</strong> and <strong>SYSTEM</strong> open a list of their own (turn KNOB 2; BACK on top goes back). GLO again leaves.</p>
+<div class="table"><table><thead><tr><th>Row</th><th>What it does</th></tr></thead><tbody><tr><td>CLEAR BEAT</td><td>Every step off (turn twice)</td></tr><tr><td>REC QUANTIZE</td><td>OFF (default): live recording keeps your timing (the step and its nudge). ON: every hit and note on the nearest 16th</td></tr><tr><td>SPEAKER</td><td>OFF (default): silent unless headphones or a cable are in the jack; or ON (the FM-1 cannot switch its speaker off on its own; USB audio always plays)</td></tr><tr><td>OUTPUT</td><td>NORMAL, or LOUD (6 dB hotter)</td></tr><tr><td>KEY VELOCITY</td><td>How hard every played note sounds: SOFT, MEDIUM, HARD. The FM-1's keys are plain switches and cannot tell how hard they are struck; the FM sounds get brighter with HARD</td></tr><tr><td>MIDI &gt;</td><td>DRUM MIDI CH, SYNTH MIDI CH (the channels, or OFF), CLOCK OUT (send MIDI clock and start/stop), NOTES OUT (send what plays as MIDI notes)</td></tr><tr><td>SYSTEM &gt;</td><td>ABOUT (the version, how full the memory is), PERF TEST (a 15-second load test that puts your project back), PERFORMANCE (how hard the FM-1 works), 2ND CORE (the second processor core, from the next power-on), USB AUDIO (BY KNOB, or always FULL)</td></tr><tr><td>FACTORY RESET</td><td>The factory sound and an empty beat (turn twice)</td></tr></tbody></table></div>
+<p>The key lights are always on.</p>
+<h3 id="saving">Saving</h3>
+<p>AMEN-1 keeps <strong>one project</strong>: the beat, the sound, the tempo and the settings. It saves by itself when the beat is stopped and nothing has been touched for four seconds (AUTOSAVED). SAVE saves at once, and a cassette labelled with your instrument winds its tape across the screen. On a USER preset, SAVE also stores the sound there (section 2).</p>
+<div class="figs"><figure class="shot"><img src="img/amen-save.gif" alt="SAVE: a cassette labelled 808 rises, its reels turn, the tape winds over, and it drops away." loading="lazy"><figcaption>Saving</figcaption></figure><figure class="shot"><img src="img/amen-idle.gif" alt="At rest: four dim circles in the knob colours drift and breathe in tempo, the instrument&#x27;s name and BPM below." loading="lazy"><figcaption>At rest</figcaption></figure></div>
+<p><strong>At rest:</strong> after 30 seconds untouched, with nothing playing, the screen dims to four slow circles in the knob colours that breathe once a bar at your tempo, under the instrument's name. Any key, button or knob brings everything back (and does what it does).</p>
+<div class="callout"><p><strong>AMEN-1 never saves while playing.</strong> Saving pauses the sound for a moment, because the FM-1 plays from the same memory it saves to. SAVE while playing says SAVES WHEN STOPPED and saves when you stop.</p></div>
+<p>What you want to keep, record into Ableton (see USB audio below), or save the project to a file on the <a href="https://janschnurr.github.io/AMEN-1/backup/">backup page</a>.</p>
+<h3 id="performance">Performance</h3>
+<p>GLO &gt; SYSTEM &gt; PERFORMANCE shows the audio load, its peak, dropouts and each engine's share of the processor. GLO &gt; SYSTEM &gt; PERF TEST plays three patterns of its own (and holds all eight synth voices) for 15 seconds and shows the results, then puts your project back. HOME or PLAY stops it early. When the FM-1 gets close to its limit, it lightens the sound by itself instead of dropping out (GUARD lights up in amber). The graphics always give way first: the screen draws fewer frames when the audio is busy.</p>
+<hr>
+<h2 id="s8"><span class="num">8</span>MIDI and USB audio</h2>
+<p>Over USB the FM-1 is a MIDI device and a two-channel audio input at 44.1 kHz; there's no driver to install.</p>
+<ul><li><strong>USB audio</strong> carries what the headphones hear, in stereo. Record it in Ableton or any audio app.</li><li><strong>MIDI clock:</strong> AMEN-1 follows an incoming MIDI clock by itself (start, stop, continue), and goes back to its own tempo half a second after the clock stops. With CLOCK OUT on, it sends clock and start/stop.</li><li><strong>Notes in</strong> (USB and the TRS MIDI IN jack): the drums on their channel (default 10: General MIDI drum notes, 36 kick, 38 snare, 39 clap, 42 closed hat, 46 open hat …), the synth on its channel (default 2). The synth plays the instrument that is chosen, chords included; on ACID, overlapping notes glide and velocity 100 or more plays an accent.</li><li><strong>Notes out</strong> (GLO &gt; MIDI &gt; NOTES OUT): the beat's steps and what you play on the keys go out on the same channels, so you can record them as MIDI in Ableton.</li></ul>
+<hr>
+<h2 id="s9"><span class="num">9</span>Troubleshooting</h2>
+<p>To put the FM-1 in update mode, hold OCT− and OCT+ together for five seconds. A countdown appears; let go before it ends to cancel.</p>
+<p>If a button or knob does the wrong thing, calibrate the FM-1: hold OCT− and OCT+ while you switch it on, and the screen asks you to press each button and turn each knob in turn.</p>
+<p>If AMEN-1 crashes, it shows a red CRASH screen and restarts by itself. If it crashes twice in a row while starting, it starts in <strong>SAFE MODE</strong>: no sound, but USB works, so the web installer can reach it. Reinstall AMEN-1, or put the stock firmware back from the same page. If even safe mode fails, the FM-1 drops into the chip's own update mode; X0X's <a href="https://github.com/charlesvestal/fm1-x0x/blob/main/tools/fm1_rescue.sh">rescue script</a> (macOS) or Felucca's <a href="https://github.com/kurogedelic/FM-1-transporter">FM-1-transporter</a> can still reach it. FIRST-FLASH.md walks through all of this.</p>
+<hr>
+<h2 id="s10"><span class="num">10</span>Credits</h2>
+<p>AMEN-1 is free software under the GNU General Public License, version 3. If you share the firmware, you must also share its source code.</p>
+<ul><li>AMEN-1 is a fork of <strong>X0X</strong> by Charles Vestal.</li><li>The platform (hardware layer, USB, update loader, installer and storage) comes from <strong>Felucca</strong> by Leo Kuroshita, Hügelton Instruments.</li><li>The 909 comes from <strong>9W9</strong> by athousanddetails, based on <strong>ER-99</strong> by Matthew Cieplak; its hat and cymbal samples are ER-99's.</li><li>The 808 comes from <strong>8W8</strong> by athousanddetails.</li><li>The reverb is by <strong>luchak</strong>.</li><li>The 303 comes from <strong>schwung-303</strong>, built on Open303 by Robin Schmidt (MIT license), with extensions based on jc303 and dm-Rat.</li><li>The fonts are Barlow Semi Condensed and Terminus (SIL Open Font License).</li></ul>
+<p>M-VAVE and FM-1 are trademarks of their owners; TR-808, TR-909 and TB-303 are Roland trademarks. AMEN-1 is not affiliated with M-VAVE, Roland, Teenage Engineering or Hügelton Instruments.</p>
+</main>
+<script>
+(() => {
+  const tables = [...document.querySelectorAll(".table")];
+  tables.forEach((t) => {
+    const th = t.querySelector("th");
+    t.setAttribute("aria-label", "Table" + (th ? ": " + th.textContent : ""));
+  });
+  const fit = () => tables.forEach((t) => {
+    if (t.scrollWidth > t.clientWidth + 1) { t.tabIndex = 0; t.setAttribute("role", "region"); }
+    else { t.removeAttribute("tabindex"); t.removeAttribute("role"); }
+  });
+  fit();
+  addEventListener("resize", fit);
+  // the contents marks the section on screen
+  const links = new Map([...document.querySelectorAll("nav.contents a")].map((a) => [a.getAttribute("href").slice(1), a]));
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    links.forEach((a) => a.classList.remove("on"));
+    const a = links.get(e.target.id); if (a) a.classList.add("on");
+  }), { rootMargin: "0px 0px -70% 0px" });
+  links.forEach((_, id) => { const h = document.getElementById(id); if (h) io.observe(h); });
+})();
+</script>
+</body>
+</html>
