@@ -1,0 +1,23 @@
+# 1.8.4: PUMP turned up must not duck the kick itself (on the master it did: a kick-only beat lost
+# ~4 dB of peak at full PUMP, the kick all but vanished). It ducks the synth tracks now.
+wait 300
+tapkey b0
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+tap PLAY
+wait 600
+peakreset
+wait 1200
+expect peak_db_min -16
+press FX
+wait 500
+release FX
+turn K1 7
+turn K2 127
+wait 300
+expect fx 5
+peakreset
+wait 1200
+expect peak_db_min -16

@@ -809,8 +809,8 @@ static void fx_delay_run(fxbus_t *f, const float *in, float *out, float *out_r, 
 /* AMEN-1: the delay, or while PERFORM borrows its line, its fade-out, nothing, and its clearing */
 void fxbus_lend(fxbus_t *f, int on)
 {
-    if (on && f->lend == 0)
-        f->lend = 1;
+    if (on && (f->lend == 0 || f->lend == 3))       /* (asked again while clearing: lent again at once, */
+        f->lend = 1;                                  /* PERFORM writes the line before it reads it) */
     else if (!on && f->lend) {
         f->lend = 3;
         f->lend_clr = 0;

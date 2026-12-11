@@ -1478,10 +1478,11 @@ __attribute__((noinline)) static void kit_sends(int b, const float *m, uint32_t 
 /* one stretch: the 909 (into the mix, in place) and the 303s here while the second core renders the
  * 808 and the break; then those are mixed in, in the order one core always used (909, 808, 303 A,
  * 303 B, break): the same sums either way */
+static float pump_g[256] POOL;
 static void render_sub(float *out_l, float *out_r, uint32_t n)
 {
     float *bb[NBASS] = {out_l, out_r};
-    int idle[NBASS], b;
+    int idle[NBASS], b, pump_on;
     uint32_t arg = n & 0xFFu, i, pt;
     int on2 = plat_cpu2_run(core2_job, arg | 0x100u);
     for (i = 0; i < n; i++)
@@ -1543,6 +1544,7 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
             t0[i] = (t0[i] + tr[i]) * 0.5f;
         kit_sends(PART_808, t0, n);
     }
+    pump_on = master_pump_curve(&mst, pump_g, (int)n);   /* 1.8.4: PUMP ducks the synth tracks, not the kick */
     for (b = 0; b < NBASS; b++) {
         int p = PART_303A + b, sp = b ? 4 : 1;
         if (!idle[b])
@@ -1561,6 +1563,9 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
         if (idle[b])
             continue;
         trk_process(p, &bb[b], 1, n);                  /* AMEN-1: its insert */
+        if (pump_on)
+            for (i = 0; i < n; i++)
+                bb[b][i] *= pump_g[i];
         mix_targets(p, plevel(p));
         add_glide(dry_l, bb[b], &mix_glide[p][GL_L], n);
         add_glide(dry_r, bb[b], &mix_glide[p][GL_R], n);
@@ -1574,6 +1579,9 @@ static void render_sub(float *out_l, float *out_r, uint32_t n)
             float *const ch[1] = {kbuf};
             trk_process(PART_BRK, ch, 1, n);          /* AMEN-1: its insert (the synth) */
         }
+        if (pump_on)
+            for (i = 0; i < n; i++)
+                kbuf[i] *= pump_g[i];
         mix_targets(PART_BRK, g);
         add_glide(dry_l, kbuf, &mix_glide[PART_BRK][GL_L], n);
         add_glide(dry_r, kbuf, &mix_glide[PART_BRK][GL_R], n);

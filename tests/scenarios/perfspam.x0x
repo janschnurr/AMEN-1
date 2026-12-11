@@ -1,0 +1,46 @@
+# 1.8.4: PERFORM keys spammed must keep working. A REPEAT or TAPE STOP pressed while the delay's line
+# was still being cleared from the last one asked for the line once, was ignored, and waited for it
+# forever: REPEAT and TAPE STOP were dead until a restart (the filters and ECHO, which need no line, went on).
+wait 300
+tapkey w0
+tapkey w4
+tapkey w8
+tapkey w12
+press FX
+wait 500
+release FX
+turn K1 9
+expect page 8
+tap PLAY
+wait 500
+key w1 down
+wait 60
+key w1 up
+wait 5
+key w2 down
+wait 30
+key w2 up
+wait 5
+key w7 down
+wait 30
+key w7 up
+wait 5
+key w0 down
+wait 40
+key w0 up
+wait 5
+key w3 down
+wait 20
+key w3 up
+wait 5
+# now TAPE STOP held: the mix must stop
+key w7 down
+wait 1200
+peakreset
+wait 400
+expect peak_db_max -60
+key w7 up
+wait 800
+peakreset
+wait 400
+expect peak_db_min -40

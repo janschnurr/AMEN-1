@@ -57,6 +57,7 @@ const x0x_param_t *master_param(int i);
 void master_set(master_t *m, int i, int value);
 int master_get(const master_t *m, int i);
 /* a kick was triggered (kit 0 = 909, 1 = 808; vel 0..1): the PUMP's key */
+int master_pump_curve(master_t *m, float *g, int n);   /* PUMP's gain for a block (synth tracks); 0: none */
 void master_key(master_t *m, int kit, float vel);
 /* in place, mono: compressor, filter, volume (0..1+), limiter */
 void master_process(master_t *m, float *x, int n, float volume);

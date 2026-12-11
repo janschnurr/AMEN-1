@@ -170,6 +170,37 @@ void master_set(master_t *m, int i, int v)
         filt_coefs(m);
 }
 
+/* PUMP, 1.8.4: the kick ducks the synth tracks and their sends, not the whole mix (on the master it
+ * ducked the kick itself: turned up, the kick all but vanished). The envelope (dB) a sample at a time as
+ * before; out: the linear gain for each sample of the block (the dB to linear every 8, ramped). Returns 0
+ * when nothing is ducked (g untouched) */
+int master_pump_curve(master_t *m, float *g, int n)
+{
+    int i;
+    float g0, g1 = 1.0f;
+    if (m->pump_tgt <= 0.0f && m->pump < 0.01f) {
+        m->pump = 0.0f;
+        return 0;
+    }
+    g0 = fm_db2lin(-m->pump);
+    for (i = 0; i < n; i++) {
+        if (m->pump_tgt > m->pump) {                         /* rise to the kick's depth ... */
+            m->pump = m->a_pump * m->pump + (1.0f - m->a_pump) * m->pump_tgt;
+            if (m->pump_tgt - m->pump < 0.05f)
+                m->pump_tgt = 0.0f;                          /* ... then let go: the release swells back */
+        } else
+            m->pump = fm_flush(m->a_rel * m->pump);
+        if ((i & 7) == 7 || i == n - 1) {
+            int j, j0 = i & ~7;
+            g1 = fm_db2lin(-m->pump);
+            for (j = j0; j <= i; j++)
+                g[j] = g0 + (g1 - g0) * (float)(j - j0 + 1) / (float)(i - j0 + 1);
+            g0 = g1;
+        }
+    }
+    return 1;
+}
+
 int master_get(const master_t *m, int i) { return (i >= 0 && i < MST_NPARAMS) ? m->pot[i] : 0; }
 
 void master_key(master_t *m, int kit, float vel)
@@ -211,14 +242,7 @@ void master_process(master_t *m, float *x, int n, float volume)
             want = m->want;
             m->gr = want > m->gr ? m->a_att * m->gr + (1.0f - m->a_att) * want
                                  : m->a_rel * m->gr + (1.0f - m->a_rel) * want;
-            if (m->pump_tgt > m->pump) {                     /* PUMP: rise to the kick's depth ... */
-                m->pump = m->a_pump * m->pump + (1.0f - m->a_pump) * m->pump_tgt;
-                if (m->pump_tgt - m->pump < 0.05f)
-                    m->pump_tgt = 0.0f;                      /* ... then let go: the release swells back */
-            } else {
-                m->pump = fm_flush(m->a_rel * m->pump);
-            }
-            total = m->gr + m->pump;
+            total = m->gr;                                   /* (PUMP: before the mix, master_pump_curve) */
             if (total > grmax)
                 grmax = total;
             if (m->cr == 0) {                                /* the gain, linear, ramped over MST_CR samples */
@@ -313,14 +337,7 @@ void master_process_st(master_t *m, float *xl, float *xr, int n, float volume)
             want = m->want;
             m->gr = want > m->gr ? m->a_att * m->gr + (1.0f - m->a_att) * want
                                  : m->a_rel * m->gr + (1.0f - m->a_rel) * want;
-            if (m->pump_tgt > m->pump) {                     /* PUMP: rise to the kick's depth ... */
-                m->pump = m->a_pump * m->pump + (1.0f - m->a_pump) * m->pump_tgt;
-                if (m->pump_tgt - m->pump < 0.05f)
-                    m->pump_tgt = 0.0f;                      /* ... then let go: the release swells back */
-            } else {
-                m->pump = fm_flush(m->a_rel * m->pump);
-            }
-            total = m->gr + m->pump;
+            total = m->gr;                                   /* (PUMP: before the mix, master_pump_curve) */
             if (total > grmax)
                 grmax = total;
             if (m->cr == 0) {                                /* the gain, linear, ramped over MST_CR samples */

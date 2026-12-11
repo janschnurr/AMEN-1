@@ -39,6 +39,20 @@ static void run(float *x, int n)
         master_process(&M, x + i, n - i < 256 ? n - i : 256, 1.0f);
 }
 
+/* 1.8.4: PUMP is applied before the mix (to the synth tracks, by the engine): its gain, then the master */
+static void run_pump(float *x, int n)
+{
+    static float g[256];
+    int i, j, k;
+    for (i = 0; i < n; i += 256) {
+        k = n - i < 256 ? n - i : 256;
+        if (master_pump_curve(&M, g, k))
+            for (j = 0; j < k; j++)
+                x[i + j] *= g[j];
+        master_process(&M, x + i, k, 1.0f);
+    }
+}
+
 static float peak_db(const float *x, int n)
 {
     float p = 0;
@@ -120,22 +134,22 @@ int main(void)
         CHECK(half > -12.0f && half < -6.5f, "parallel mix 50%%: %.2f dB, between wet -19.5 and dry -6", half);
     }
 
-    /* 5. PUMP: a kick ducks the mix by its depth, easing in over ~12 ms, then swells back */
+    /* 5. PUMP: a kick ducks what it is applied to (the synth tracks) by its depth, easing in over ~12 ms, then swells back */
     {
         float before, dip, later;
         setup(127, 0, 60, 60);                                           /* ratio 1:1: PUMP alone */
         master_set(&M, MST_PUMP, 64);                                    /* ~12 dB */
         master_set(&M, MST_PUMPSRC, PUMP_909);
         sine(buf, N, -6.0f, 0);
-        run(buf, 4410);
+        run_pump(buf, 4410);
         before = peak_db(buf + 2205, 2205);
         master_key(&M, 1, 1.0f);                                         /* an 808 kick: not the source */
         sine(buf, 441, -6.0f, 4410);
-        run(buf, 441);
+        run_pump(buf, 441);
         CHECK(fabsf(peak_db(buf + 220, 220) - before) < 0.1f, "PUMP keyed by 909 ignores an 808 kick");
         master_key(&M, 0, 1.0f);
         sine(buf, N, -6.0f, 4851);
-        run(buf, N);
+        run_pump(buf, N);
         dip = peak_db(buf + 1940, 110);                                  /* 44 - 46.5 ms after the kick */
         later = peak_db(buf + 40000, 1000);                              /* ~0.9 s later */
         CHECK(before - peak_db(buf + 132, 44) < 5.0f,

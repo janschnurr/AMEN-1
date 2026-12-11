@@ -106,6 +106,8 @@ void perf_process(amen_perf_t *p, fxbus_t *f, float *l, float *r, int n, float b
         }
     }
     if (p->phase == 1) {
+        if (f->lend == 0 || f->lend == 3)             /* (never left waiting for a line nobody lends) */
+            fxbus_lend(f, 1);
         if (f->lend != 2) {                           /* the delay fades out this block */
             pf_filter(p, l, r, n, bpm);
             return;
